@@ -77,14 +77,13 @@ const linkItem = (kind, item) =>
   '<a href="' + detail(kind, item) + '">' + item.name + "</a>";
 const postCategory = (post) =>
   post.category?.toLowerCase() === "field notes" ? "Posts" : post.category;
-const related = (label, html) =>
-  html
-    ? '<section class="paper block"><div class="wrap"><h2>' +
-      label +
-      "</h2>" +
-      html +
-      "</div></section>"
-    : "";
+const related = (label, html) => {
+  if (!html) return "";
+  const grid = html.startsWith('<article class="show-tile')
+    ? "show-grid"
+    : html.startsWith('<article class="story-card') ? "stories" : "related-links";
+  return `<section class="paper block related-content"><div class="wrap"><h2>${label}</h2><div class="${grid}">${html}</div></div></section>`;
+};
 const contactPage = () => [
   "About and contact",
   `${heading("About Off Route", "Get in touch.", "Off Route Presents brings people together through independent electronic shows and artist management in Colorado.")}<section class="paper block"><div class="wrap"><h2>Contact Brie<span>.</span></h2><p>For a set, a collaboration or a question about a show.</p><a class="email" href="mailto:${email}">${email}</a><div class="inquiries">${["Artist management", "Artist booking", "Events and partnerships", "General inquiry"].map((label) => `<a class="rule-link" href="${contactLink(label)}">${label}</a>`).join("")}</div></div></section>`,
@@ -279,7 +278,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
           .map(([k, v]) => "<dt>" + k + "</dt><dd>" + v + "</dd>")
           .join("") +
         "</dl>" +
-        show.body +
+        '<div class="prose">' + show.body + "</div>" +
         "<p>" +
         tickets +
         "</p></div></div></section>" +
@@ -313,7 +312,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
           : "") +
         "<div>" +
         kicker("Biography") +
-        a.body +
+        '<div class="prose">' + a.body + "</div>" +
         "<p>" +
         a.links.map(([k, url]) => button(k, url)).join(" ") +
         "</p></div></div></section>" +
@@ -355,7 +354,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
         (p.byline ? " · " + p.byline : "") +
         "</p>" +
         photoTag(p, { eager: true, sizes: "(max-width:740px) 89vw, 740px" }) +
-        p.body +
+        '<div class="prose">' + p.body + "</div>" +
         '<a class="rule-link" href="/posts/">Back to posts</a></div></article>' +
         related("Related events", relatedEvents) +
         related("Related artists", relatedArtists),

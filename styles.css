@@ -401,26 +401,10 @@ p + .button {
   bottom: -4.6rem;
   width: clamp(180px, 18vw, 270px);
   z-index: 1;
-  transform: rotate(7deg);
+
 }
 .poster {
-  background: #eddfbc;
-  color: #1b2e22;
-  padding: 0.55rem 0.55rem 0.35rem;
-  box-shadow: 1px 9px 15px #0004;
   position: relative;
-}
-.pinned:before {
-  content: "";
-  position: absolute;
-  z-index: 2;
-  left: 37%;
-  top: -0.7rem;
-  width: 28%;
-  height: 1.45rem;
-  background: #dfcea9ce;
-  transform: rotate(-12deg);
-  clip-path: polygon(0 5%, 100% 0, 98% 99%, 2% 95%);
 }
 .paper {
   background: var(--paper);
@@ -454,21 +438,21 @@ p + .button {
 .duo,
 .story-card {
   display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  align-items: center;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: start;
   gap: clamp(2rem, 7vw, 7rem);
 }
-.portrait {
-  padding: 0.6rem;
-  background: #dfd4b7;
-  transform: rotate(-2deg);
-  box-shadow: 6px 6px 0 #0c1c16;
+.portrait,
+.frame {
+  display: block;
+  min-width: 0;
 }
 .portrait img,
 .frame img {
   width: 100%;
-  aspect-ratio: 1.55;
+  height: clamp(180px, 25vw, 420px);
   object-fit: cover;
+  object-position: left top;
 }
 .duo p:not(.kicker),
 .intro p:not(.kicker),
@@ -493,7 +477,8 @@ p + .button {
 }
 .story-card h3 {
   margin-top: 0.8rem;
-  font-size: clamp(2rem, 3.4vw, 4rem);
+  font-size: clamp(1.75rem, 2.6vw, 2.8rem);
+  line-height: 1.12;
 }
 .story-card .rule-link {
   margin-top: 1rem;
@@ -535,7 +520,11 @@ p + .button {
 }
 .article img {
   margin: 1rem 0 2rem;
-  width: 100%;
+  width: auto;
+  height: auto;
+  max-height: min(600px, 75vh);
+  object-fit: contain;
+  object-position: left top;
 }
 .article p:not(.meta) {
   font-size: 1.2rem;
@@ -616,9 +605,6 @@ p + .button {
   .story-card {
     grid-template-columns: 1fr;
   }
-  .portrait {
-    margin: 0 0.4rem;
-  }
   .foot nav {
     width: 100%;
   }
@@ -645,7 +631,7 @@ p + .button {
 .show-grid,
 .people-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr));
   gap: 2.8rem 1.8rem;
 }
 @media (min-width: 1000px) {
@@ -656,19 +642,25 @@ p + .button {
 }
 .show-tile img,
 .full-flyer img {
-  width: 100%;
+  width: auto;
   height: auto;
+  object-fit: contain;
+  object-position: left top;
 }
+.show-tile img { max-height: 440px; }
+.full-flyer img { max-height: min(75vh, 700px); }
 .flyer-link {
   display: block;
-  background: #15291f;
-  padding: 0.35rem;
-  box-shadow: 3px 4px 0 #10241c36;
+  width: fit-content;
+  max-width: 100%;
 }
 .person img {
   width: 100%;
+  height: auto;
   aspect-ratio: 3/2;
+  max-height: 420px;
   object-fit: cover;
+  object-position: left top;
 }
 .show-tile .meta,
 .person .meta {
@@ -694,8 +686,7 @@ p + .button {
   gap: clamp(2rem, 6vw, 6rem);
 }
 .full-flyer {
-  padding: 0.5rem;
-  background: var(--ink);
+  min-width: 0;
 }
 .facts {
   display: grid;
@@ -728,8 +719,8 @@ p + .button {
     grid-template-columns: 1fr;
   }
   .full-flyer {
-    width: min(85%, 320px);
-    margin: auto;
+    width: min(100%, 420px);
+    margin: 0;
   }
   .facts {
     gap: 0.6rem 1rem;
@@ -903,17 +894,29 @@ p + .button {
   display: none;
 }
 
-/* Bound every content image independently of uploaded intrinsic dimensions. */
+
+/* Shared content rhythm: transparent frames, natural poster proportions, and
+   consistent left edges at every viewport. */
 .story-card > *, .duo > *, .show-grid > *, .people-grid > * { min-width: 0; }
-.frame { display: block; overflow: hidden; }
-.story-card .frame img { width: 100%; height: clamp(180px, 25vw, 340px); aspect-ratio: auto; object-fit: cover; }
-.portrait img, .person img { height: auto; max-height: 420px; object-fit: cover; }
-.show-tile img { height: auto; max-height: 440px; object-fit: contain; }
-.full-flyer img { max-height: min(75vh, 700px); object-fit: contain; }
-.article img { height: auto; max-height: 600px; object-fit: contain; }
-.article figure { margin: 1.5rem 0; }
-.pinned img { max-height: 380px; object-fit: contain; }
+.story-card .frame img { height: clamp(180px, 25vw, 340px); }
+.related-content { padding-block: clamp(2.5rem, 5vw, 5rem); }
+.related-content h2 { font-size: clamp(2.1rem, 4vw, 3.4rem); margin-bottom: 2rem; }
+.related-content + .related-content { padding-top: 0; }
+.related-links { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.related-links a { text-decoration: underline; text-underline-offset: 0.2em; }
+.event-layout h2 { font-size: clamp(1.8rem, 3vw, 3rem); line-height: 1.15; margin-bottom: 1.5rem; }
+.prose { line-height: 1.65; overflow-wrap: anywhere; }
+.prose > * + * { margin-top: 1.25rem; }
+.prose h2 { font-size: clamp(1.8rem, 3vw, 2.8rem); }
+.prose h3 { font-size: 1.5rem; }
+.prose figure { margin: 1.5rem 0; }
+.prose img { width: auto; height: auto; max-height: min(600px, 75vh); object-fit: contain; object-position: left top; margin: 0; }
+.prose figcaption { margin-top: 0.65rem; font-size: 0.9rem; opacity: 0.8; }
+.prose + p { margin-top: 1.5rem; }
+.prose + .rule-link { margin-top: 2rem; }
+.pinned img { max-height: 380px; object-fit: contain; object-position: left top; }
 @media (max-width:700px) {
-  .story-card .frame img { height: clamp(180px, 56vw, 300px); }
-  .article img { max-height: 70vh; }
+  .story-card .frame img, .portrait img { height: clamp(180px, 56vw, 300px); }
+  .duo, .story-card { gap: 1.5rem; }
+  .article img, .prose img { max-height: 70vh; }
 }
