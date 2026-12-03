@@ -31,40 +31,14 @@ const nav = (current) =>
 const routeLines = `<svg class="contours" viewBox="0 0 500 620" preserveAspectRatio="none" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<path transform="translate(${i * 11 - 100},${i * 5 - 50})" d="M20 -40 C 280 60,-180 105,80 210 S 290 315,125 390 S 85 535,210 660"/>`).join("")}</svg>`;
 const contactLink = (topic) =>
   "mailto:" + email + "?subject=" + encodeURIComponent(topic);
-const socialIcons = [
-  [
-    "Instagram",
-    "https://www.instagram.com/",
-    '<rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.2" cy="6.9" r="1.1"/>',
-  ],
-  [
-    "SoundCloud",
-    "https://soundcloud.com/",
-    '<path d="M11 16.8V8a5.2 5.2 0 0 1 9.5 2.9 3 3 0 1 1 .1 6H11Z"/><path d="M2 14v1m2.5-3.5v5M7 10v6.5m2-9v9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
-  ],
-  [
-    "YouTube",
-    "https://www.youtube.com/",
-    '<path fill-rule="evenodd" d="M4 5.4c2.9-.7 13.1-.7 16 0 2.1.5 2.5 2.8 2.5 6.6s-.4 6.1-2.5 6.6c-2.9.7-13.1.7-16 0C1.9 18.1 1.5 15.8 1.5 12S1.9 5.9 4 5.4Zm6 3.3v6.6l5.7-3.3Z"/>',
-  ],
-];
-const socialNav =
-  '<nav class="social-nav" aria-label="Example social links">' +
-  socialIcons
-    .map(
-      ([name, url, icon]) =>
-        `<a href="${url}" aria-label="${name} (example link to platform homepage)" title="${name} · example link"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">${icon}</svg></a>`,
-    )
-    .join("") +
-  "</nav>";
 function layout(path, title, content, cssVersion) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex"><meta name="theme-color" content="#10241c"><meta name="description" content="Independent electronic music events and artist management in Colorado. Explore Off Route shows, artists and posts.">
+  <meta name="theme-color" content="#10241c"><meta name="description" content="Independent electronic music events and artist management in Colorado. Explore Off Route shows, artists and posts.">
   <title>${title === "Home" ? "Off Route Presents" : title + " | Off Route Presents"}</title><link rel="preload" href="/Resources/Type/shrikhand.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/styles.css?v=${cssVersion}"></head>
   <body><a class="skip" href="#main">Skip to content</a><header class="masthead"><div class="wrap bar">
     <a class="brand sleeve" href="/" aria-label="Off Route Presents home"><span class="vinyl" aria-hidden="true"></span><span class="sleeve-face">${logo(true)}</span></a>
     <button class="menu-toggle" type="button" aria-label="Navigation menu" aria-expanded="false" aria-controls="header-links"><span aria-hidden="true"></span></button>
-    <div class="header-links" id="header-links"><nav class="ticket-nav" aria-label="Main">${nav(path)}</nav>${socialNav}</div>
+    <div class="header-links" id="header-links"><nav class="ticket-nav" aria-label="Main">${nav(path)}</nav></div>
   </div></header><script src="/menu.js" defer></script>
   <main id="main">${content}</main><footer><div class="wrap foot"><a class="brand" href="/">${logo()}</a><p>Independent electronic music<br>Colorado</p><nav aria-label="Footer">${nav(path)}</nav></div></footer></body></html>`;
 }
@@ -101,7 +75,6 @@ const location = (show) =>
   [show.venue, show.area, show.city, show.state].filter(Boolean).join(" · ");
 const linkItem = (kind, item) =>
   '<a href="' + detail(kind, item) + '">' + item.name + "</a>";
-const badge = (item) => (item.sample ? "Example · " : "");
 const postCategory = (post) =>
   post.category?.toLowerCase() === "field notes" ? "Posts" : post.category;
 const related = (label, html) =>
@@ -185,7 +158,6 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
           "</a>"
         : "") +
       '<p class="meta">' +
-      badge(show) +
       dateTag(show.start) +
       "</p><h3>" +
       linkItem("events", show) +
@@ -203,7 +175,6 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
         ? '<a href="' + detail("artists", a) + '">' + photoTag(a) + "</a>"
         : "") +
       '<p class="meta">' +
-      badge(a) +
       a.genre +
       "</p><h3>" +
       linkItem("artists", a) +
@@ -223,7 +194,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
           "</a>"
         : "") +
       "<div>" +
-      kicker(badge(p) + postCategory(p)) +
+      kicker(postCategory(p)) +
       dateTag(p.date) +
       "<h3>" +
       linkItem("posts", p) +
@@ -281,9 +252,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       ["Price", show.price],
       ["Lineup", lineup(show)],
     ];
-    const tickets = show.sample
-      ? "Example event and venue. No tickets are on sale."
-      : show.ticket && show.ticketStatus !== "Sold out"
+    const tickets = show.ticket && show.ticketStatus !== "Sold out"
         ? button(
             show.ticketStatus === "Free" ? "Event information" : "Tickets",
             show.ticket,
@@ -291,7 +260,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
         : show.ticketStatus;
     [title, body] = [
       show.name,
-      heading(badge(show) + "Event", show.name, location(show)) +
+      heading("Event", show.name, location(show)) +
         `<section class="paper block"><div class="wrap event-layout${show.image ? "" : " no-cover"}">` +
         (show.image
           ? '<div class="full-flyer">' +
@@ -329,7 +298,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
     [title, body] = [
       a.name,
       heading(
-        badge(a) + "Artist profile",
+        "Artist profile",
         a.name,
         [a.genre, a.home].filter(Boolean).join(" · "),
       ) +
@@ -380,7 +349,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       .join(" · ");
     [title, body] = [
       p.name,
-      heading(badge(p) + postCategory(p), p.name, p.summary) +
+      heading(postCategory(p), p.name, p.summary) +
         '<article class="paper block"><div class="wrap article"><p class="meta">' +
         dateTag(p.date) +
         (p.byline ? " · " + p.byline : "") +

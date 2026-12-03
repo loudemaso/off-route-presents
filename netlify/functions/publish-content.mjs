@@ -3,19 +3,21 @@ import {
   recordValidationFailure,
 } from "../../validation.mjs";
 import { authenticated, privateHeaders } from "../../auth.mjs";
-import { api, sources, loadPage } from "../../notion.mjs";
+import { api, sources, loadPage, preparePage } from "../../notion.mjs";
 import { writableStore } from "../../content-store.mjs";
-import { publishRecord } from "../../published-content.mjs";
+import { PUBLISHED_KEY, publishRecord } from "../../published-content.mjs";
 import { defaultProperties } from "../../publishing-defaults.mjs";
 
 export function createPublisher({
   fetchPage = (id) => api("pages/" + id),
   openStore = writableStore,
   load = loadPage,
+  prepare = load === loadPage ? preparePage : async () => null,
+  authorize = authenticated,
   updatePage = (id, properties) => api("pages/" + id, { properties }, "PATCH"),
 } = {}) {
   return async function publishContent(request, context) {
-    if (!authenticated(request))
+    if (!authorize(request))
       return new Response("Unauthorized", {
         status: 401,
         headers: privateHeaders,
@@ -73,7 +75,12 @@ export function createPublisher({
             continue;
           }
         }
-        const item = published ? await load(page, store) : null;
+        const prepared = published ? await prepare(page) : null;
+        const previous = (await store.get(PUBLISHED_KEY, {type: "json"}))?.records?.[page.id];
+        if (previous && previous.revision >= page.last_edited_time && (published ? previous.fingerprint === prepared?.fingerprint && Boolean(prepared) : !previous.item))
+          return Response.json({applied:false, unchanged:true}, {headers:privateHeaders});
+        const unchanged = published && prepared && previous?.fingerprint === prepared.fingerprint;
+        const item = published ? (unchanged ? previous.item : await load(page, store, prepared)) : null;
         const latest = await fetchPage(id);
         if (latest.last_edited_time !== page.last_edited_time) {
           page = latest;
@@ -84,6 +91,7 @@ export function createPublisher({
           id: page.id,
           revision: page.last_edited_time,
           item,
+          ...(prepared && {fingerprint: prepared.fingerprint}),
         });
         if (applied) await store.delete("publishing-errors/" + page.id);
         return Response.json(

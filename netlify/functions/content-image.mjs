@@ -1,8 +1,4 @@
-import {
-  contentStore,
-  isPreview,
-  productionStore,
-} from "../../content-store.mjs";
+import { contentStore } from "../../content-store.mjs";
 
 export default async function image(request, context) {
   const name = new URL(request.url).pathname.split("/").pop();
@@ -11,10 +7,6 @@ export default async function image(request, context) {
   let bytes = await contentStore(context).get("media/" + name, {
     type: "arrayBuffer",
   });
-  if (!bytes && isPreview(context))
-    bytes = await productionStore().get("media/" + name, {
-      type: "arrayBuffer",
-    });
   if (!bytes)
     return new Response("Image unavailable", {
       status: 404,

@@ -291,3 +291,40 @@ test("related events stay chronological and posts newest first regardless of sto
   assert.ok(html.indexOf("NEWER POST") < html.indexOf("OLDER POST"));
   assert.deepEqual(content, original);
 });
+
+test('webhooks verify raw-body signatures and reject changed payloads', async () => {
+  const {createWebhook} = await import('../netlify/functions/notion-events.mjs');
+  const {createHmac} = await import('node:crypto');
+  const store = new MemoryStore(); let calls = 0;
+  const hook = createWebhook({openStore:async()=>store, setupSecret:()=> 'setup', publish:async req=>{ calls++; assert.equal((await req.json()).page_id,'abc'); return Response.json({applied:true}); }});
+  const req = (body,signature) => new Request('https://example.com/notion-events/setup',{method:'POST',body,headers:signature?{'x-notion-signature':signature}:{}});
+  await hook(req(JSON.stringify({verification_token:'token'})));
+  const raw = JSON.stringify({type:'page.content_updated',entity:{id:'abc'}});
+  const sig = 'sha256='+createHmac('sha256','token').update(raw).digest('hex');
+  assert.equal((await hook(req(raw))).status,401);
+  assert.equal((await hook(req(raw+' ',sig))).status,401);
+  assert.equal((await hook(req(raw,sig))).status,200);
+  assert.equal(calls,1);
+  assert.equal((await hook(new Request('https://example.com/notion-events/setup',{headers:{'x-setup-secret':'setup'}}))).status,403);
+});
+
+test('production rendering removes example overrides and allows indexing', () => {
+  const content = structuredClone(fixture.content); content.events[0].sample = true;
+  content.events[0].ticketStatus = 'Coming soon'; content.events[0].ticket = '';
+  const html = page('/events/test-event/',content);
+  assert.doesNotMatch(html,/Example event|Example ·|name="robots" content="noindex"/);
+  assert.match(html,/Coming soon/);
+});
+
+test('duplicate events skip loading media and body edits update without a status change', async t => {
+  process.env.PUBLISH_SECRET = 'test-secret'; t.after(()=>delete process.env.PUBLISH_SECRET);
+  const id = '22222222-2222-2222-2222-222222222222';
+  const store = new MemoryStore(); await store.setJSON(PUBLISHED_KEY,{version:1,records:{}});
+  let fingerprint = 'first', loads = 0;
+  const current = {id,parent:{data_source_id:sources.events},last_edited_time:'2026-12-03T01:00:00Z',properties:{Name:{title:[{plain_text:'Event'}]},Slug:{rich_text:[{plain_text:'event'}]},Status:{status:{name:'Published'}}}};
+  const publish = createPublisher({fetchPage:async()=>structuredClone(current),openStore:async()=>store,prepare:async()=>({fingerprint}),load:async()=>{loads++;return {id,slug:'event',body:fingerprint};}});
+  const req=()=>new Request('https://example.com/publish',{method:'POST',headers:{'x-publish-secret':'test-secret'},body:JSON.stringify({page_id:id})});
+  await publish(req()); await publish(req()); assert.equal(loads,1);
+  fingerprint='edited body'; current.last_edited_time='2026-12-03T01:01:00Z'; await publish(req());
+  assert.equal(loads,2); assert.equal((await store.get(PUBLISHED_KEY)).records[id].item.body,'edited body');
+});

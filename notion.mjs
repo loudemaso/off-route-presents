@@ -90,6 +90,8 @@ async function media(file, store) {
   }
   if (url.protocol !== "https:")
     throw new ContentValidationError("Image requires HTTPS");
+  const cacheKey = file.type === "file" ? "media-source/" + createHash("sha256").update(url.origin + url.pathname).digest("hex") : null;
+  if (cacheKey) { const cached = await store.get(cacheKey, {type: "json"}); if (cached) return cached; }
   const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
   if (!res.ok) {
     if ([400, 404, 410].includes(res.status))
@@ -113,15 +115,32 @@ async function media(file, store) {
   const name =
     createHash("sha256").update(bytes).digest("hex").slice(0, 24) + "." + ext;
   await store.set("media/" + name, bytes, { onlyIfNew: true });
-  return {
+  const result = {
     image: "/content-images/" + name,
     imageWidth: dimensions.width,
     imageHeight: dimensions.height,
   };
+  if (cacheKey) await store.setJSON(cacheKey, result);
+  return result;
 }
-async function body(id, store) {
+export async function readBlocks(id) {
+  const blocks = await all("blocks/" + id + "/children");
+  for (const block of blocks) if (block.has_children) block.children = await readBlocks(block.id);
+  return blocks;
+}
+export async function preparePage(row) {
+  const blocks = await readBlocks(row.id);
+  const properties = Object.fromEntries(Object.entries(row.properties).filter(([name, val]) => !["formula", "created_time", "last_edited_time", "created_by", "last_edited_by"].includes(val.type) && name !== "Sample Content"));
+  const canonical = JSON.stringify({ properties, cover: row.cover, blocks }, (key, value) => {
+    if (["created_time", "last_edited_time", "created_by", "last_edited_by", "expiry_time", "request_id"].includes(key)) return undefined;
+    if (key === "file" && value?.url) { const url = new URL(value.url); return {url: url.origin + url.pathname}; }
+    return value;
+  });
+  return {blocks, fingerprint: createHash("sha256").update(canonical).digest("hex")};
+}
+async function body(id, store, blocks) {
   let html = "";
-  for (const block of await all("blocks/" + id + "/children")) {
+  for (const block of blocks ?? await readBlocks(id)) {
     const type = block.type,
       val = block[type];
     const tags = {
@@ -159,11 +178,11 @@ async function body(id, store) {
       throw new ContentValidationError(
         "Unsupported public page block " + type + " on " + id,
       );
-    if (block.has_children) html += await body(block.id, store);
+    if (block.has_children) html += await body(block.id, store, block.children);
   }
   return html;
 }
-export async function loadPage(row, store) {
+export async function loadPage(row, store, prepared) {
   const kind = Object.keys(sources).find(
     (kind) => sources[kind] === row.parent?.data_source_id,
   );
@@ -188,8 +207,7 @@ export async function loadPage(row, store) {
     name,
     summary: get("Summary"),
     alt: get("Image Alt"),
-    sample: p["Sample Content"]?.checkbox,
-    body: await body(row.id, store),
+    body: await body(row.id, store, prepared?.blocks),
     ...((p["Cover Image"]?.files?.[0] ?? row.cover)
       ? await media(p["Cover Image"]?.files?.[0] ?? row.cover, store)
       : {}),
