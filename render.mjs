@@ -81,7 +81,9 @@ const related = (label, html) => {
   if (!html) return "";
   const grid = html.startsWith('<article class="show-tile')
     ? "show-grid"
-    : html.startsWith('<article class="story-card') ? "stories" : "related-links";
+    : html.startsWith('<article class="person')
+      ? "people-grid"
+      : html.startsWith('<article class="story-card') ? "stories" : "related-links";
   return `<section class="paper block related-content"><div class="wrap"><h2>${label}</h2><div class="${grid}">${html}</div></div></section>`;
 };
 const contactPage = () => [
@@ -339,13 +341,13 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
     const relatedEvents = events
       .filter((e) => p.events.includes(e.id))
       .sort(eventOrder)
-      .map((e) => linkItem("events", e))
-      .join(" · ");
+      .map(showCard)
+      .join("");
     const relatedArtists = artists
       .filter((a) => p.artists.includes(a.id))
       .sort((a, b) => a.name.localeCompare(b.name))
-      .map((a) => linkItem("artists", a))
-      .join(" · ");
+      .map(artistCard)
+      .join("");
     [title, body] = [
       p.name,
       heading(postCategory(p), p.name, p.summary) +

@@ -328,3 +328,20 @@ test('duplicate events skip loading media and body edits update without a status
   fingerprint='edited body'; current.last_edited_time='2026-12-03T01:01:00Z'; await publish(req());
   assert.equal(loads,2); assert.equal((await store.get(PUBLISHED_KEY)).records[id].item.body,'edited body');
 });
+
+test('post related events and artists render linked image cards, with optional-cover fallback', () => {
+  const html = page('/posts/test-post/');
+  const events = html.split('<h2>Related events</h2>')[1].split('</section>')[0];
+  const artists = html.split('<h2>Related artists</h2>')[1].split('</section>')[0];
+  assert.match(events, /class="show-grid"/);
+  assert.match(events, /href="\/events\/test-event\/"[^>]*><img/);
+  assert.match(events, /alt="Poster"/);
+  assert.match(artists, /class="people-grid"/);
+  assert.match(artists, /href="\/artists\/test-artist\/"[^>]*><img/);
+  assert.match(artists, /alt="Test portrait"/);
+  const noImages = structuredClone(fixture.content);
+  delete noImages.events[0].image; delete noImages.artists[0].image;
+  const fallback = page('/posts/test-post/', noImages);
+  assert.match(fallback, /class="show-tile no-cover"/);
+  assert.match(fallback, /class="person no-cover"/);
+});
