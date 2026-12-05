@@ -84,7 +84,9 @@ const related = (label, html) => {
     ? "show-grid"
     : html.startsWith('<article class="person')
       ? "people-grid"
-      : html.startsWith('<article class="story-card') ? "stories" : "related-links";
+      : html.startsWith('<article class="story-card')
+        ? "stories"
+        : "related-links";
   return `<section class="paper block related-content"><div class="wrap"><h2>${label}</h2><div class="${grid}">${html}</div></div></section>`;
 };
 const contactPage = () => [
@@ -94,7 +96,8 @@ const contactPage = () => [
 
 export function parseRoute(path) {
   const normalized = path.endsWith("/") ? path : path + "/";
-  if (["/", "/contact/", "/gallery/"].includes(normalized)) return { path: normalized };
+  if (["/", "/contact/", "/gallery/"].includes(normalized))
+    return { path: normalized };
   const match =
     /^\/(events|artists|posts)(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?\/$/.exec(
       normalized,
@@ -102,19 +105,40 @@ export function parseRoute(path) {
   return match ? { path: normalized, kind: match[1], slug: match[2] } : null;
 }
 
-export function renderPage(path, content, cssVersion, now = new Date(), filters = new URLSearchParams()) {
+export function renderPage(
+  path,
+  content,
+  cssVersion,
+  now = new Date(),
+  filters = new URLSearchParams(),
+) {
   const route = parseRoute(path);
   if (!route) return null;
   path = route.path;
   if (path === "/contact/") return layout(path, ...contactPage(), cssVersion);
   if (path === "/gallery/") {
-    const kind = ["events", "artists", "posts"].find(k => filters.get(k));
+    const kind = ["events", "artists", "posts"].find((k) => filters.get(k));
     const id = kind && filters.get(kind);
-    const selected = kind && content[kind].find(item => item.id === id);
+    const selected = kind && content[kind].find((item) => item.id === id);
     const items = kind && !selected ? [] : galleryItems(content, kind, id);
-    const options = k => content[k].map(i => `<option value="${i.id}" ${kind === k && id === i.id ? "selected" : ""}>${i.name}</option>`).join("");
-    return layout(path, "Gallery", heading("Off Route", "Gallery.", selected ? selected.name : "Moments from the dance floor.") +
-      `<section class="paper block"><div class="wrap"><form class="gallery-filters" action="/gallery/"><label>Event<select name="events"><option value="">All events</option>${options("events")}</select></label><label>Artist<select name="artists"><option value="">All artists</option>${options("artists")}</select></label><button class="button">Filter</button><a href="/gallery/">Clear filters</a></form>${items.length ? galleryGrid(items) : "<p>Photos coming soon.</p>"}</div></section>`, cssVersion);
+    const options = (k) =>
+      content[k]
+        .map(
+          (i) =>
+            `<option value="${i.id}" ${kind === k && id === i.id ? "selected" : ""}>${i.name}</option>`,
+        )
+        .join("");
+    return layout(
+      path,
+      "Gallery",
+      heading(
+        "Off Route",
+        "Gallery.",
+        selected ? selected.name : "Moments from the dance floor.",
+      ) +
+        `<section class="paper block"><div class="wrap"><form class="gallery-filters" action="/gallery/"><label>Event<select name="events"><option value="">All events</option>${options("events")}</select></label><label>Artist<select name="artists"><option value="">All artists</option>${options("artists")}</select></label><button class="button">Filter</button><a href="/gallery/">Clear filters</a></form>${items.length ? galleryGrid(items) : "<p>Photos coming soon.</p>"}</div></section>`,
+      cssVersion,
+    );
   }
   const { artists, events, posts } = content;
   const item = route.slug
@@ -263,7 +287,8 @@ export function renderPage(path, content, cssVersion, now = new Date(), filters 
       ["Price", show.price],
       ["Lineup", lineup(show)],
     ];
-    const tickets = show.ticket && show.ticketStatus !== "Sold out"
+    const tickets =
+      show.ticket && show.ticketStatus !== "Sold out"
         ? button(
             show.ticketStatus === "Free" ? "Event information" : "Tickets",
             show.ticket,
@@ -290,7 +315,9 @@ export function renderPage(path, content, cssVersion, now = new Date(), filters 
           .map(([k, v]) => "<dt>" + k + "</dt><dd>" + v + "</dd>")
           .join("") +
         "</dl>" +
-        '<div class="prose">' + show.body + "</div>" +
+        '<div class="prose">' +
+        show.body +
+        "</div>" +
         "<p>" +
         tickets +
         "</p></div></div></section>" +
@@ -324,7 +351,9 @@ export function renderPage(path, content, cssVersion, now = new Date(), filters 
           : "") +
         "<div>" +
         kicker("Biography") +
-        '<div class="prose">' + a.body + "</div>" +
+        '<div class="prose">' +
+        a.body +
+        "</div>" +
         "<p>" +
         a.links.map(([k, url]) => button(k, url)).join(" ") +
         "</p></div></div></section>" +
@@ -366,7 +395,9 @@ export function renderPage(path, content, cssVersion, now = new Date(), filters 
         (p.byline ? " · " + p.byline : "") +
         "</p>" +
         photoTag(p, { eager: true, sizes: "(max-width:740px) 89vw, 740px" }) +
-        '<div class="prose">' + p.body + "</div>" +
+        '<div class="prose">' +
+        p.body +
+        "</div>" +
         '<a class="rule-link" href="/posts/">Back to posts</a></div></article>' +
         related("Related events", relatedEvents) +
         related("Related artists", relatedArtists),
