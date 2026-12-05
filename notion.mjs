@@ -5,7 +5,9 @@ import { imageSize } from "image-size";
 import { imageTag } from "./images.mjs";
 
 export const sources = {
-  ...(process.env.NOTION_GALLERY_SOURCE ? {gallery: process.env.NOTION_GALLERY_SOURCE} : {}),
+  ...(process.env.NOTION_GALLERY_SOURCE
+    ? { gallery: process.env.NOTION_GALLERY_SOURCE }
+    : {}),
   artists: "41d27987-1128-808d-ad88-000bf5cc8e34",
   events: "41d27987-1128-80e9-abab-000b80711202",
   posts: "41d27987-1128-8044-8361-000b549a7527",
@@ -92,8 +94,17 @@ async function media(file, store) {
   }
   if (url.protocol !== "https:")
     throw new ContentValidationError("Image requires HTTPS");
-  const cacheKey = file.type === "file" ? "media-source/" + createHash("sha256").update(url.origin + url.pathname).digest("hex") : null;
-  if (cacheKey) { const cached = await store.get(cacheKey, {type: "json"}); if (cached) return cached; }
+  const cacheKey =
+    file.type === "file"
+      ? "media-source/" +
+        createHash("sha256")
+          .update(url.origin + url.pathname)
+          .digest("hex")
+      : null;
+  if (cacheKey) {
+    const cached = await store.get(cacheKey, { type: "json" });
+    if (cached) return cached;
+  }
   const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
   if (!res.ok) {
     if ([400, 404, 410].includes(res.status))
@@ -127,22 +138,53 @@ async function media(file, store) {
 }
 export async function readBlocks(id) {
   const blocks = await all("blocks/" + id + "/children");
-  for (const block of blocks) if (block.has_children) block.children = await readBlocks(block.id);
+  for (const block of blocks)
+    if (block.has_children) block.children = await readBlocks(block.id);
   return blocks;
 }
 export async function preparePage(row) {
   const blocks = await readBlocks(row.id);
-  const properties = Object.fromEntries(Object.entries(row.properties).filter(([name, val]) => !["formula", "created_time", "last_edited_time", "created_by", "last_edited_by"].includes(val.type) && name !== "Sample Content"));
-  const canonical = JSON.stringify({ properties, cover: row.cover, blocks }, (key, value) => {
-    if (["created_time", "last_edited_time", "created_by", "last_edited_by", "expiry_time", "request_id"].includes(key)) return undefined;
-    if (key === "file" && value?.url) { const url = new URL(value.url); return {url: url.origin + url.pathname}; }
-    return value;
-  });
-  return {blocks, fingerprint: createHash("sha256").update(canonical).digest("hex")};
+  const properties = Object.fromEntries(
+    Object.entries(row.properties).filter(
+      ([name, val]) =>
+        ![
+          "formula",
+          "created_time",
+          "last_edited_time",
+          "created_by",
+          "last_edited_by",
+        ].includes(val.type) && name !== "Sample Content",
+    ),
+  );
+  const canonical = JSON.stringify(
+    { properties, cover: row.cover, blocks },
+    (key, value) => {
+      if (
+        [
+          "created_time",
+          "last_edited_time",
+          "created_by",
+          "last_edited_by",
+          "expiry_time",
+          "request_id",
+        ].includes(key)
+      )
+        return undefined;
+      if (key === "file" && value?.url) {
+        const url = new URL(value.url);
+        return { url: url.origin + url.pathname };
+      }
+      return value;
+    },
+  );
+  return {
+    blocks,
+    fingerprint: createHash("sha256").update(canonical).digest("hex"),
+  };
 }
 async function body(id, store, blocks) {
   let html = "";
-  for (const block of blocks ?? await readBlocks(id)) {
+  for (const block of blocks ?? (await readBlocks(id))) {
     const type = block.type,
       val = block[type];
     const tags = {
@@ -252,10 +294,25 @@ export async function loadPage(row, store, prepared) {
     const upload = p.Upload?.files?.[0];
     const video = source && videoEmbed(source);
     if (upload) Object.assign(item, await media(upload, store));
-    else if (source && !video) Object.assign(item, await media({type:"external", external:{url:source}}, store));
-    if (!item.image && !video) throw new ContentValidationError("Add an upload or supported Content Source URL");
-    Object.assign(item, {video, caption:get("Caption"), credit:get("Credit"), order:p["Display Order"]?.number ?? null,
-      created:row.created_time, events:await rel("Events"), artists:await rel("Artists"), posts:await rel("Posts")});
+    else if (source && !video)
+      Object.assign(
+        item,
+        await media({ type: "external", external: { url: source } }, store),
+      );
+    if (!item.image && !video)
+      throw new ContentValidationError(
+        "Add an upload or supported Content Source URL",
+      );
+    Object.assign(item, {
+      video,
+      caption: get("Caption"),
+      credit: get("Credit"),
+      order: p["Display Order"]?.number ?? null,
+      created: row.created_time,
+      events: await rel("Events"),
+      artists: await rel("Artists"),
+      posts: await rel("Posts"),
+    });
   }
   return item;
 }
