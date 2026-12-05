@@ -1,4 +1,5 @@
 import { previewContent } from "./preview-content.mjs";
+import { isSamplePreview } from "./deploy-context.mjs";
 import { getStore } from "@netlify/blobs";
 import { PUBLISHED_KEY, snapshotContent } from "./published-content.mjs";
 export const isProduction = (context) =>
@@ -12,7 +13,7 @@ export function contentStore(context) {
   });
 }
 export async function readPublished(context) {
-  if (context?.deploy?.context === "deploy-preview") return previewContent();
+  if (isSamplePreview(context?.deploy?.context)) return previewContent();
   return snapshotContent(
     await contentStore(context).get(PUBLISHED_KEY, { type: "json" }),
   );

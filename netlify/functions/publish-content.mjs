@@ -4,7 +4,7 @@ import {
 } from "../../validation.mjs";
 import { authenticated, privateHeaders } from "../../auth.mjs";
 import { api, sources, loadPage, preparePage } from "../../notion.mjs";
-import { writableStore } from "../../content-store.mjs";
+import { isProduction, writableStore } from "../../content-store.mjs";
 import { PUBLISHED_KEY, publishRecord } from "../../published-content.mjs";
 import { defaultProperties } from "../../publishing-defaults.mjs";
 
@@ -112,5 +112,10 @@ export function createPublisher({
     }
   };
 }
-export default createPublisher();
+const publisher = createPublisher();
+export default function publish(request, context) {
+  if (!isProduction(context))
+    return new Response("Forbidden", { status: 403, headers: privateHeaders });
+  return publisher(request, context);
+}
 export const config = { path: "/publish", method: "POST" };

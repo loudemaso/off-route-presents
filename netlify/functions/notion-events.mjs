@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { writableStore } from '../../content-store.mjs';
+import { isProduction, writableStore } from '../../content-store.mjs';
 import { privateHeaders } from '../../auth.mjs';
 import { createPublisher } from './publish-content.mjs';
 const TOKEN_KEY = 'webhook/verification';
@@ -35,5 +35,10 @@ export function createWebhook({openStore = writableStore, publish = createPublis
     return response;
   };
 }
-export default createWebhook();
+const webhook = createWebhook();
+export default function notionEvents(request, context) {
+  if (!isProduction(context))
+    return new Response('Forbidden', {status:403, headers:privateHeaders});
+  return webhook(request, context);
+}
 export const config = {path:'/notion-events/:key', method:['POST','GET']};

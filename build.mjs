@@ -1,5 +1,6 @@
 import { cp, mkdir, rm, writeFile, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { isSamplePreview } from "./deploy-context.mjs";
 
 // Code builds never read Notion or modify published content.
 await rm("dist", { recursive: true, force: true });
@@ -28,7 +29,7 @@ for (const file of [
   await cp(file, "dist/" + file);
 }
 
-if (process.env.CONTEXT === "deploy-preview")
+if (isSamplePreview(process.env.CONTEXT))
   await cp("Resources/Placeholders", "dist/Resources/Placeholders", {
     recursive: true,
   });
