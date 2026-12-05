@@ -1,13 +1,11 @@
 import { ContentValidationError, requiredFields } from "./validation.mjs";
 import { createHash } from "node:crypto";
-import { videoEmbed } from "./gallery.mjs";
+import { videoEmbed } from "./video.mjs";
 import { imageSize } from "image-size";
 import { imageTag } from "./images.mjs";
 
 export const sources = {
-  ...(process.env.NOTION_GALLERY_SOURCE
-    ? { gallery: process.env.NOTION_GALLERY_SOURCE }
-    : {}),
+  gallery: process.env.NOTION_GALLERY_SOURCE || "42d27987-1128-8191-877a-000bee6a2fef",
   artists: "41d27987-1128-808d-ad88-000bf5cc8e34",
   events: "41d27987-1128-80e9-abab-000b80711202",
   posts: "41d27987-1128-8044-8361-000b549a7527",

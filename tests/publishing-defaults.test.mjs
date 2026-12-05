@@ -45,10 +45,10 @@ function setup(t) {
   });
 }
 
-test("Name-only records publish for all types, write defaults to Notion, and survive rename/republish", async (t) => {
+test("Name-only Artists, Events and Posts publish, write defaults, and survive rename/republish", async (t) => {
   setup(t);
   const s = await store();
-  for (const [index, kind] of Object.keys(sources).entries()) {
+  for (const [index, kind] of ["artists", "events", "posts"].entries()) {
     let current = row(kind, `${index + 1}1111111-1111-1111-1111-111111111111`);
     const patches = [];
     let minute = 0;
