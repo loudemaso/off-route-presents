@@ -6,10 +6,17 @@ import { readPublished, contentStore, writableStore } from "../content-store.mjs
 import site from "../netlify/functions/site.mjs";
 import publish from "../netlify/functions/publish-content.mjs";
 import webhook from "../netlify/functions/notion-events.mjs";
+import { publicCatalog, CATALOG_URL } from "../shared-catalog.mjs";
+import { previewContent } from "../preview-content.mjs";
 
 for (const contextName of ["deploy-preview", "branch-deploy"]) {
   const context = { deploy: { context: contextName } };
-  test(`${contextName} serves sample gallery, filters and associated pages`, async () => {
+  test(`${contextName} renders shared catalog, filters and associated pages without storage access`, async (t) => {
+    t.mock.method(globalThis, "fetch", async (url, options) => {
+      assert.equal(url, CATALOG_URL);
+      assert.equal(options.cache, "no-store");
+      return Response.json(publicCatalog(previewContent()));
+    });
     const content = await readPublished(context);
     assert.equal(content.gallery.length, 6);
     for (const path of ["/gallery/", "/gallery/?events=event-1", "/gallery/?artists=artist-1", "/gallery/?posts=post-1",
@@ -51,12 +58,11 @@ test("unknown runtime contexts fail closed instead of reading sample or producti
     await assert.rejects(readPublished({deploy:{context:name}}), /only on the production/);
 });
 
-test("preview builds bundle all sample images while production does not", async () => {
+test("builds do not copy a sample content library into any deploy", async () => {
   for (const context of ["deploy-preview", "branch-deploy", "production"]) {
     execFileSync(process.execPath, ["build.mjs"], {env:{...process.env, CONTEXT:context}});
     const sample = access("dist/Resources/Placeholders/season/copper-latch.webp");
-    if (context === "production") await assert.rejects(sample);
-    else await sample;
+    await assert.rejects(sample);
     await access("dist/Resources/Placeholders/forest-dance-floor.webp");
   }
 });

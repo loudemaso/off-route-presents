@@ -1,13 +1,15 @@
 // All displayed images use the same CDN transformation path. Source URLs are
 // immutable for published media; the originals stay in Blobs or the repository.
+import { CONTENT_ORIGIN } from "./shared-catalog.mjs";
 export function imageURL(source, width) {
+  const shared = source.startsWith(CONTENT_ORIGIN + "/");
   const query = new URLSearchParams({
-    url: source,
+    url: shared ? source.slice(CONTENT_ORIGIN.length) : source,
     w: String(width),
     fm: "webp",
     q: "82",
   });
-  return "/.netlify/images?" + query.toString().replaceAll("&", "&amp;");
+  return (shared ? CONTENT_ORIGIN : "") + "/.netlify/images?" + query.toString().replaceAll("&", "&amp;");
 }
 
 export function imageTag(

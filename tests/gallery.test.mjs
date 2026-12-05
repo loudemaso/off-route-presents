@@ -4,6 +4,7 @@ import { galleryItems, videoEmbed } from "../gallery.mjs";
 import { previewContent } from "../preview-content.mjs";
 import { renderPage } from "../render.mjs";
 import { readPublished, writableStore } from "../content-store.mjs";
+import { publicCatalog } from "../shared-catalog.mjs";
 test("gallery ordering and explicit associations", () => {
   const content = {
     gallery: [
@@ -31,7 +32,8 @@ test("provider URLs are constrained to supported embed hosts", () => {
     null,
   );
 });
-test("preview reads examples and production storage writes remain gated", async () => {
+test("preview reads shared public content and production storage writes remain gated", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => Response.json(publicCatalog(previewContent())));
   assert.equal(
     (await readPublished({ deploy: { context: "deploy-preview" } })).gallery
       .length,
