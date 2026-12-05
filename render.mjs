@@ -1,3 +1,4 @@
+import { galleryItems, galleryGrid, gallerySection } from "./gallery.mjs";
 import { imageTag } from "./images.mjs";
 
 const graffiti = "/Resources/Brand/off-route-white-wordmark.png";
@@ -5,7 +6,7 @@ const photo = (name) => "/Resources/Placeholders/" + name + ".webp";
 const stage = photo("forest-dance-floor");
 
 const email = "brie@offroutepresents.com";
-const navigation = ["Events", "Artists", "Posts", "Contact"];
+const navigation = ["Events", "Artists", "Posts", "Gallery", "Contact"];
 const pageURL = (name) => "/" + name.toLowerCase() + "/";
 const logo = (eager = false) =>
   imageTag(
@@ -39,7 +40,7 @@ function layout(path, title, content, cssVersion) {
     <a class="brand sleeve" href="/" aria-label="Off Route Presents home"><span class="vinyl" aria-hidden="true"></span><span class="sleeve-face">${logo(true)}</span></a>
     <button class="menu-toggle" type="button" aria-label="Navigation menu" aria-expanded="false" aria-controls="header-links"><span aria-hidden="true"></span></button>
     <div class="header-links" id="header-links"><nav class="ticket-nav" aria-label="Main">${nav(path)}</nav></div>
-  </div></header><script src="/menu.js" defer></script>
+  </div></header><script src="/menu.js" defer></script><script src="/gallery.js" defer></script>
   <main id="main">${content}</main><footer><div class="wrap foot"><a class="brand" href="/">${logo()}</a><p>Independent electronic music<br>Colorado</p><nav aria-label="Footer">${nav(path)}</nav></div></footer></body></html>`;
 }
 const heading = (label, title, summary) =>
@@ -93,7 +94,7 @@ const contactPage = () => [
 
 export function parseRoute(path) {
   const normalized = path.endsWith("/") ? path : path + "/";
-  if (["/", "/contact/"].includes(normalized)) return { path: normalized };
+  if (["/", "/contact/", "/gallery/"].includes(normalized)) return { path: normalized };
   const match =
     /^\/(events|artists|posts)(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?\/$/.exec(
       normalized,
@@ -101,11 +102,20 @@ export function parseRoute(path) {
   return match ? { path: normalized, kind: match[1], slug: match[2] } : null;
 }
 
-export function renderPage(path, content, cssVersion, now = new Date()) {
+export function renderPage(path, content, cssVersion, now = new Date(), filters = new URLSearchParams()) {
   const route = parseRoute(path);
   if (!route) return null;
   path = route.path;
   if (path === "/contact/") return layout(path, ...contactPage(), cssVersion);
+  if (path === "/gallery/") {
+    const kind = ["events", "artists", "posts"].find(k => filters.get(k));
+    const id = kind && filters.get(kind);
+    const selected = kind && content[kind].find(item => item.id === id);
+    const items = kind && !selected ? [] : galleryItems(content, kind, id);
+    const options = k => content[k].map(i => `<option value="${i.id}" ${kind === k && id === i.id ? "selected" : ""}>${i.name}</option>`).join("");
+    return layout(path, "Gallery", heading("Off Route", "Gallery.", selected ? selected.name : "Moments from the dance floor.") +
+      `<section class="paper block"><div class="wrap"><form class="gallery-filters" action="/gallery/"><label>Event<select name="events"><option value="">All events</option>${options("events")}</select></label><label>Artist<select name="artists"><option value="">All artists</option>${options("artists")}</select></label><button class="button">Filter</button><a href="/gallery/">Clear filters</a></form>${items.length ? galleryGrid(items) : "<p>Photos coming soon.</p>"}</div></section>`, cssVersion);
+  }
   const { artists, events, posts } = content;
   const item = route.slug
     ? content[route.kind].find((item) => item.slug === route.slug)
@@ -363,5 +373,6 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
     ];
   }
 
+  if (item) body += gallerySection(content, route.kind, item);
   return layout(path, title, body, cssVersion);
 }
