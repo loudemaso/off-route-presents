@@ -16,6 +16,7 @@ await writeFile(
 for (const file of [
   "styles.css",
   "menu.js",
+  "gallery.js",
   "Resources/Brand/off-route-white-wordmark.png",
   "Resources/Placeholders/forest-dance-floor.webp",
   "Resources/Type/shrikhand.ttf",
@@ -26,3 +27,5 @@ for (const file of [
   });
   await cp(file, "dist/" + file);
 }
+
+if (process.env.CONTEXT === "deploy-preview") await cp("Resources/Placeholders", "dist/Resources/Placeholders", {recursive:true});
