@@ -1,3 +1,4 @@
+import { previewContent } from "./preview-content.mjs";
 import { getStore } from "@netlify/blobs";
 import { PUBLISHED_KEY, snapshotContent } from "./published-content.mjs";
 export const isProduction = (context) => context?.deploy?.context === "production";
@@ -6,6 +7,7 @@ export function contentStore(context) {
   return getStore({name:"off-route-content-production", consistency:"strong"});
 }
 export async function readPublished(context) {
+  if (context?.deploy?.context === "deploy-preview") return previewContent();
   return snapshotContent(await contentStore(context).get(PUBLISHED_KEY, {type:"json"}));
 }
 export async function writableStore(context) { return contentStore(context); }
