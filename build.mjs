@@ -28,4 +28,7 @@ for (const file of [
   await cp(file, "dist/" + file);
 }
 
-if (process.env.CONTEXT === "deploy-preview") await cp("Resources/Placeholders", "dist/Resources/Placeholders", {recursive:true});
+if (process.env.CONTEXT === "deploy-preview")
+  await cp("Resources/Placeholders", "dist/Resources/Placeholders", {
+    recursive: true,
+  });
