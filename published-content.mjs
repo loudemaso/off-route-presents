@@ -1,7 +1,7 @@
 import { ContentValidationError } from "./validation.mjs";
 
 export const PUBLISHED_KEY = "published-content";
-export const emptyContent = () => ({ artists: [], events: [], posts: [] });
+export const emptyContent = () => ({ artists: [], events: [], posts: [], gallery: [] });
 
 export function snapshotContent(snapshot) {
   if (snapshot?.version !== 1 || !snapshot.records)
