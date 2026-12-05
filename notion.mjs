@@ -1,9 +1,11 @@
 import { ContentValidationError, requiredFields } from "./validation.mjs";
 import { createHash } from "node:crypto";
+import { videoEmbed } from "./gallery.mjs";
 import { imageSize } from "image-size";
 import { imageTag } from "./images.mjs";
 
 export const sources = {
+  ...(process.env.NOTION_GALLERY_SOURCE ? {gallery: process.env.NOTION_GALLERY_SOURCE} : {}),
   artists: "41d27987-1128-808d-ad88-000bf5cc8e34",
   events: "41d27987-1128-80e9-abab-000b80711202",
   posts: "41d27987-1128-8044-8361-000b549a7527",
@@ -245,5 +247,15 @@ export async function loadPage(row, store, prepared) {
       events: await rel("Related Events"),
       artists: await rel("Related Artists"),
     });
+  if (kind === "gallery") {
+    const source = p["Content Source URL"]?.url;
+    const upload = p.Upload?.files?.[0];
+    const video = source && videoEmbed(source);
+    if (upload) Object.assign(item, await media(upload, store));
+    else if (source && !video) Object.assign(item, await media({type:"external", external:{url:source}}, store));
+    if (!item.image && !video) throw new ContentValidationError("Add an upload or supported Content Source URL");
+    Object.assign(item, {video, caption:get("Caption"), credit:get("Credit"), order:p["Display Order"]?.number ?? null,
+      created:row.created_time, events:await rel("Events"), artists:await rel("Artists"), posts:await rel("Posts")});
+  }
   return item;
 }
