@@ -66,7 +66,7 @@ test("mock recovery works before intake setup and changes only the password afte
   await assert.rejects(completeAccountPassword(sdk, result, "short"));
   const html = renderUploadPage({ mode: "setup" });
   assert.doesNotMatch(html, /id="upload-recovery"/);
-  assert.ok(html.includes('href="/sign-in/"'));
+  assert.ok(!html.includes('href="/sign-in/"'));
   assert.match(html, /id="upload-fields" disabled/);
   assert.match(renderAccountPage(), /id="upload-signin" class="upload-auth" >/);
   assert.doesNotMatch(

@@ -4,7 +4,6 @@ import {
   restrictIntakeClient,
 } from "./media-intake-policy.mjs";
 import { deployment } from "./generated/deployment.mjs";
-import { getUser } from "@netlify/identity";
 import { getStore } from "@netlify/blobs";
 import {
   IntakeError,
@@ -44,7 +43,6 @@ export function intakeConfig(env) {
   if (env.MEDIA_UPLOAD_MODE === "active-media-drafts") {
     const token = env.MEDIA_UPLOAD_ACTIVE_NOTION_TOKEN;
     if (
-      env.MEDIA_UPLOAD_IDENTITY_READY !== "invite-only" ||
       !token ||
       token !== token.trim() ||
       token === env.NOTION_TOKEN?.trim() ||
@@ -73,7 +71,6 @@ export function intakeConfig(env) {
   const denied = [...productionIDs, idKey(env.NOTION_GALLERY_SOURCE)];
   if (
     env.MEDIA_UPLOAD_TEST_ENABLED !== "isolated" ||
-    env.MEDIA_UPLOAD_IDENTITY_READY !== "invite-only" ||
     !env.MEDIA_UPLOAD_TEST_NOTION_TOKEN ||
     env.MEDIA_UPLOAD_TEST_NOTION_TOKEN === env.NOTION_TOKEN ||
     !isID(sources.media)
@@ -105,19 +102,21 @@ export const privateHeaders = {
 };
 export const json = (body, status = 200, extra = {}) =>
   Response.json(body, { status, headers: { ...privateHeaders, ...extra } });
-export async function requireUploader(identity = getUser) {
-  const user = await identity();
-  if (!user?.id)
+// Netlify supplies this verified user after the existing team-login perimeter.
+// Never accept an Identity cookie, request header, or body as a substitute.
+export const teamUser = (context) => context?.user;
+export async function requireUploader(identity = teamUser, context) {
+  const user = await identity(context);
+  if (
+    typeof user?.id !== "string" ||
+    !user.id.trim() ||
+    (user.expiresAt !== undefined &&
+      !(new Date(user.expiresAt).getTime() > Date.now()))
+  )
     throw new IntakeError(
-      "Sign in with an invited uploader account.",
+      "Your Netlify preview session is missing or expired. Reload this page to sign in to Netlify.",
       401,
       "signin",
-    );
-  if (!Array.isArray(user.roles) || !user.roles.includes("uploader"))
-    throw new IntakeError(
-      "This account does not have uploader access. Ask the site owner.",
-      403,
-      "forbidden",
     );
   return user;
 }
@@ -182,7 +181,7 @@ export async function relationOptions(client, sources) {
 export function createIntakeAPI({
   env = process.env,
   build = deployment,
-  identity = getUser,
+  identity = teamUser,
   storeFactory = (settings) =>
     getStore({ name: settings.receiptStore, consistency: "strong" }),
   clientFactory = createNotionClient,
@@ -190,7 +189,7 @@ export function createIntakeAPI({
   return async (request, context) => {
     if (!previewOnly(context, build)) return json({ error: "Not found" }, 404);
     try {
-      const user = await requireUploader(identity);
+      const user = await requireUploader(identity, context);
       const owner = fingerprint(Buffer.from(user.id));
       const settings = intakeConfig(env);
       if (!settings)

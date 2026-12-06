@@ -62,7 +62,7 @@ const apiFor = (f, options = {}) =>
     ...options,
   });
 
-test("every intake data endpoint authenticates and checks server roles before body, store or Notion access", async () => {
+test("every intake data endpoint checks the verified preview user before body, store or Notion access", async () => {
   for (const action of [
     "options",
     "status?hash=" + fingerprint(photo),
@@ -72,6 +72,7 @@ test("every intake data endpoint authenticates and checks server roles before bo
       async () => null,
       async () => ({
         id: "outsider",
+        expiresAt: new Date(0),
         roles: ["Reviewer"],
         user_metadata: { roles: ["uploader"] },
       }),
@@ -134,7 +135,6 @@ test("production, other branches and missing or production-like setup fail close
         media: "42d27987-1128-8191-877a-000bee6a2fef",
       }),
     },
-    { ...testEnv, MEDIA_UPLOAD_IDENTITY_READY: "open" },
   ]) {
     assert.equal(intakeConfig(env), null);
     assert.equal((await apiFor(f, { env })(request("options"))).status, 503);
@@ -284,10 +284,10 @@ test("ambiguous page creation never blindly retries and a committed response-los
   assert.equal((await (await other(upload())).json()).state, "duplicate");
   assert.equal(g.rows.length, 1);
 });
-test("private page exposes no public navigation link, disables unconfigured intake and gates the ready form by role", async () => {
+test("private page exposes no public navigation link, disables unconfigured intake and uses the preview user without an Identity role", async () => {
   for (const [identity, expected] of [
     [async () => null, "signin"],
-    [async () => ({ id: "viewer", roles: [] }), "forbidden"],
+    [async () => ({ id: "viewer", roles: [] }), "ready"],
     [async () => user, "ready"],
   ]) {
     const html = await (
@@ -404,9 +404,76 @@ test("hosted scope uses bundled build metadata with no runtime BRANCH or CONTEXT
     (
       await apiFor(fake, {
         env,
-        identity: async () => ({ id: "bad", roles: [] }),
+        identity: async () => ({ id: "bad", expiresAt: new Date(0) }),
       })(upload(), runtime)
     ).status,
-    403,
+    401,
   );
+});
+
+test("default uploader trusts only the platform team user, with no website account or role", async () => {
+  const f = intakeFixture();
+  const env = { ...testEnv };
+  delete env.MEDIA_UPLOAD_IDENTITY_READY;
+  const api = rawCreateIntakeAPI({
+    env,
+    build: testBuild,
+    storeFactory: () => f.store,
+    clientFactory: f.clientFactory,
+  });
+  const page = rawCreateUploadPage({ env, build: testBuild });
+  const runtime = {
+    ...testRuntime,
+    user: {
+      id: "netlify-team-fixture",
+      expiresAt: new Date(Date.now() + 60000),
+    },
+  };
+  assert.equal((await api(request("options"), runtime)).status, 200);
+  assert.equal((await api(upload(), runtime)).status, 200);
+  assert.equal(f.rows.length, 1);
+  assert.equal(f.rows[0].properties.Status.status.name, "Draft");
+  const html = await (
+    await page(new Request("https://preview.example/media-upload/"), runtime)
+  ).text();
+  assert.match(html, /data-upload-mode="ready"/);
+  assert.doesNotMatch(
+    html,
+    /href="\/sign-in\/"|href="\/reset-password\/"|upload-logout/,
+  );
+  for (const user of [
+    undefined,
+    {},
+    { id: "" },
+    { id: "expired", expiresAt: new Date(0) },
+    { id: "invalid", expiresAt: "bad" },
+  ]) {
+    for (const action of [
+      "options",
+      "photo",
+      "status?hash=" + fingerprint(photo),
+    ]) {
+      const r = await api(
+        request(action, {
+          headers: {
+            "x-user-id": "forged",
+            authorization: "Bearer forged",
+            cookie: "nf_jwt=forged",
+          },
+        }),
+        { ...testRuntime, user },
+      );
+      assert.equal(r.status, 401);
+    }
+  }
+  assert.equal(
+    (
+      await api(request("options"), {
+        ...runtime,
+        deploy: { context: "production" },
+      })
+    ).status,
+    404,
+  );
+  assert.equal(f.rows.length, 1);
 });

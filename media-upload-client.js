@@ -1,4 +1,3 @@
-import { logout, getSettings } from "@netlify/identity";
 // Keep old emailed callbacks in the fragment on a fixed same-origin destination.
 if (
   location.hash &&
@@ -231,27 +230,9 @@ if (workspace) {
     e.preventDefault();
     run(items.filter((i) => ["queued", "failed"].includes(i.state)));
   });
-  document
-    .querySelector("#upload-logout")
-    .addEventListener("click", async () => {
-      try {
-        await logout();
-        location.reload();
-      } catch {
-        say("Sign out could not finish. Please try again.");
-      }
-    });
   async function boot() {
     try {
       if (mode === "setup") return;
-      const settings = await getSettings();
-      if (!settings.disableSignup) {
-        fields.disabled = true;
-        say(
-          "Invite-only sign-in must be configured before intake can be used.",
-        );
-        return;
-      }
       if (mode === "ready") {
         fields.disabled = true;
         const data = await request("options");
@@ -277,7 +258,7 @@ if (workspace) {
     } catch {
       fields.disabled = true;
       say(
-        "Invite-only sign-in or media intake is unavailable. No uploads can be sent. Please ask the site owner to finish setup.",
+        "Media intake is unavailable. Reload to refresh your Netlify preview session; if this persists, the dedicated Notion connection needs owner setup.",
       );
     }
   }

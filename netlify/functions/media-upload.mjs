@@ -1,8 +1,9 @@
 import { deployment } from "../../generated/deployment.mjs";
-import { getUser } from "@netlify/identity";
 import { renderUploadPage } from "../../media-upload-page.mjs";
 import {
   intakeConfig,
+  teamUser,
+  requireUploader,
   previewOnly,
   privateHeaders,
 } from "../../media-upload-service.mjs";
@@ -10,7 +11,7 @@ import { assetVersion } from "../../generated/assets.mjs";
 export function createUploadPage({
   env = process.env,
   build = deployment,
-  identity = getUser,
+  identity = teamUser,
 } = {}) {
   return async (request, context) => {
     if (!previewOnly(context, build))
@@ -22,13 +23,11 @@ export function createUploadPage({
     const settings = intakeConfig(env);
     if (settings)
       try {
-        const user = await identity();
-        mode = !user?.id
-          ? "signin"
-          : Array.isArray(user.roles) && user.roles.includes("uploader")
-            ? "ready"
-            : "forbidden";
-      } catch {}
+        await requireUploader(identity, context);
+        mode = "ready";
+      } catch {
+        mode = "signin";
+      }
     const headers = {
       ...privateHeaders,
       ...(build.commit ? { "X-Intake-Commit": build.commit } : {}),
