@@ -46,10 +46,25 @@ test("Gallery media flows through publisher, public catalog and the real branch-
   assert.match(html, /data-video="https:\/\/www.youtube-nocookie.com\/embed\/abcdefghijk"/);
   assert.ok(html.includes('data-image="' + CONTENT_ORIGIN + '/content-images/'));
   assert.match(html, /class="play-label">Play video/);
+  assert.match(html, /alt="Video with Upload poster"/);
   withPoster = false;
   await publish(request());
   response = await site(new Request("https://preview.example/gallery/"), context);
   html = await response.text();
   assert.match(html, /data-image="" data-video="https:\/\/www.youtube-nocookie.com/);
   assert.match(html, /class="video-poster">Play video/);
+});
+
+test("real branch reader renders legacy catalog images with Name alt text, never an old Image Alt override", async t => {
+  t.mock.method(globalThis, "fetch", async url => {
+    assert.equal(url, CATALOG_URL);
+    return Response.json({version:1,content:{artists:[],events:[],posts:[],gallery:[{
+      id:"legacy",name:"Notion page title",alt:"Old separate alt override",image:CONTENT_ORIGIN+"/content-images/0123456789abcdef01234567.webp",
+    }]}});
+  });
+  const response=await site(new Request("https://preview.example/gallery/"),{deploy:{context:"branch-deploy"}});
+  const html=await response.text();
+  assert.equal(response.status,200);
+  assert.match(html,/alt="Notion page title"/);
+  assert.doesNotMatch(html,/Old separate alt override/);
 });

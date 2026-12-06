@@ -248,7 +248,7 @@ export async function loadPage(row, store, prepared) {
     slug,
     name,
     summary: get("Summary"),
-    alt: get("Image Alt"),
+    alt: kind === "gallery" ? name : get("Image Alt"),
     body: await body(row.id, store, prepared?.blocks),
     ...(kind !== "gallery" && (p["Cover Image"]?.files?.[0] ?? row.cover)
       ? await media(p["Cover Image"]?.files?.[0] ?? row.cover, store)

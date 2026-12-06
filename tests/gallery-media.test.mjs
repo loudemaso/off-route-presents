@@ -34,9 +34,11 @@ for (const source of ["https://youtu.be/abcdefghijk", "https://vimeo.com/123456"
     const requests = await mockImages(t);
     const page = row("gallery", source, "https://media.example/upload.webp");
     Object.defineProperty(page.properties, "Cover Image", { get() { throw Error("Removed Gallery Cover Image was read"); } });
+    Object.defineProperty(page.properties, "Image Alt", { get() { throw Error("Removed Gallery Image Alt was read"); } });
     Object.defineProperty(page, "cover", { get() { throw Error("Gallery page cover was read"); } });
     const item = await loadPage(page, new MemoryStore(), { blocks: [] });
     assert.ok(item.video); assert.match(item.image, /^\/content-images\//);
+    assert.equal(item.alt, "Media");
     assert.deepEqual(requests, ["https://media.example/upload.webp"]);
   });
   test(`${source}: no Upload keeps the video fallback even if a legacy cover is supplied`, async t => {
@@ -86,8 +88,11 @@ test("Artists, Events and Posts retain their Cover Image and page-cover behavior
   const requests = await mockImages(t);
   for (const kind of ["artists", "events", "posts"]) {
     const page = row(kind);
+    page.properties["Image Alt"] = { rich_text: [{ plain_text: "Custom alt for " + kind }] };
     page.properties["Cover Image"] = { files: [file("https://media.example/cover.webp")] };
-    assert.ok((await loadPage(page, new MemoryStore(), { blocks: [] })).image);
+    const item = await loadPage(page, new MemoryStore(), { blocks: [] });
+    assert.ok(item.image);
+    assert.equal(item.alt, "Custom alt for " + kind);
     page.properties["Cover Image"].files = [];
     page.cover = file("https://media.example/cover.webp");
     assert.ok((await loadPage(page, new MemoryStore(), { blocks: [] })).image);
