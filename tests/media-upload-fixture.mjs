@@ -15,7 +15,7 @@ export const testEnv = {
   MEDIA_UPLOAD_TEST_NOTION_TOKEN: "fake-isolated-test-token",
   MEDIA_UPLOAD_TEST_SOURCES: JSON.stringify(testSources),
 };
-export function intakeFixture() {
+export function intakeFixture(sources = testSources) {
   const store = new MemoryStore(),
     rows = [],
     calls = [],
@@ -34,7 +34,7 @@ export function intakeFixture() {
     calls.push({ path, body, headers: options.headers });
     if (path.startsWith("data_sources/")) {
       const source = path.split("/")[1];
-      if (source === testSources.media)
+      if (source === sources.media)
         return Response.json({
           results: rows.filter(
             (row) =>

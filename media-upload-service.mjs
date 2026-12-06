@@ -1,3 +1,8 @@
+import {
+  ACTIVE_MEDIA_SOURCES,
+  ACTIVE_RECEIPT_STORE,
+  restrictIntakeClient,
+} from "./media-intake-policy.mjs";
 import { deployment } from "./generated/deployment.mjs";
 import { getUser } from "@netlify/identity";
 import { getStore } from "@netlify/blobs";
@@ -36,6 +41,27 @@ export function previewOnly(context, build = deployment) {
   return true;
 }
 export function intakeConfig(env) {
+  if (env.MEDIA_UPLOAD_MODE === "active-media-drafts") {
+    const token = env.MEDIA_UPLOAD_ACTIVE_NOTION_TOKEN;
+    if (
+      env.MEDIA_UPLOAD_IDENTITY_READY !== "invite-only" ||
+      !token ||
+      token !== token.trim() ||
+      token === env.NOTION_TOKEN?.trim() ||
+      token === env.MEDIA_UPLOAD_TEST_NOTION_TOKEN?.trim() ||
+      env.MEDIA_UPLOAD_ACTIVE_SOURCE ||
+      env.MEDIA_UPLOAD_ACTIVE_SOURCES
+    )
+      return null;
+    return {
+      token,
+      sources: ACTIVE_MEDIA_SOURCES,
+      mode: "active-media-drafts",
+      receiptStore: ACTIVE_RECEIPT_STORE,
+    };
+  }
+  if (env.MEDIA_UPLOAD_MODE && env.MEDIA_UPLOAD_MODE !== "isolated-test")
+    return null;
   let sources;
   try {
     sources = JSON.parse(env.MEDIA_UPLOAD_TEST_SOURCES || "{}");
@@ -64,7 +90,12 @@ export function intakeConfig(env) {
       Object.values(sources).length
   )
     return null;
-  return { token: env.MEDIA_UPLOAD_TEST_NOTION_TOKEN, sources };
+  return {
+    token: env.MEDIA_UPLOAD_TEST_NOTION_TOKEN,
+    sources,
+    mode: "isolated-test",
+    receiptStore: RECEIPT_STORE,
+  };
 }
 export const privateHeaders = {
   "Cache-Control": "private, no-store",
@@ -152,7 +183,8 @@ export function createIntakeAPI({
   env = process.env,
   build = deployment,
   identity = getUser,
-  storeFactory = () => getStore({ name: RECEIPT_STORE, consistency: "strong" }),
+  storeFactory = (settings) =>
+    getStore({ name: settings.receiptStore, consistency: "strong" }),
   clientFactory = createNotionClient,
 } = {}) {
   return async (request, context) => {
@@ -163,7 +195,7 @@ export function createIntakeAPI({
       const settings = intakeConfig(env);
       if (!settings)
         throw new IntakeError(
-          "Uploads are not activated. The owner must configure isolated test intake and invite-only sign-in.",
+          "Uploads are not activated. The owner must configure a dedicated uploader connection and invite-only sign-in.",
           503,
           "setup",
         );
@@ -190,7 +222,7 @@ export function createIntakeAPI({
         const hash = new URL(request.url).searchParams.get("hash");
         if (!/^[a-f0-9]{64}$/.test(hash || ""))
           throw new IntakeError("Invalid photo receipt.");
-        const receipt = await storeFactory().get(
+        const receipt = await storeFactory(settings).get(
           idKey(settings.sources.media) + "/" + hash,
           { type: "json", consistency: "strong" },
         );
@@ -198,7 +230,10 @@ export function createIntakeAPI({
           return json({ error: "Receipt not found" }, 404);
         return json({ state: receipt.phase });
       }
-      const client = clientFactory(settings.token);
+      const client = restrictIntakeClient(
+        clientFactory(settings.token),
+        settings.sources,
+      );
       if (action === "options")
         return json({
           options: await relationOptions(client, settings.sources),
@@ -236,7 +271,7 @@ export function createIntakeAPI({
         if (error instanceof IntakeError) throw error;
         throw new IntakeError("Invalid batch details.");
       }
-      // Relation IDs must resolve to Published pages in the explicitly isolated tables.
+      // Relation IDs must resolve to Published pages in this mode's fixed allowed sources.
       const options = await relationOptions(client, settings.sources);
       for (const kind of ["events", "artists", "posts"])
         if (
@@ -256,8 +291,12 @@ export function createIntakeAPI({
           metadata,
           source: settings.sources.media,
           client,
-          receipts: storeFactory(),
+          receipts: storeFactory(settings),
           owner,
+          destinationLabel:
+            settings.mode === "active-media-drafts"
+              ? "Media"
+              : "isolated Media",
         }),
       );
     } catch (error) {

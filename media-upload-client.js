@@ -1,12 +1,24 @@
 import {
+  processAccountCallback,
+  requestAccountRecovery,
+  completeAccountPassword,
+} from "./media-upload-account.mjs";
+import {
   login,
   logout,
   getSettings,
   handleAuthCallback,
   acceptInvite,
   updateUser,
+  requestPasswordRecovery,
 } from "@netlify/identity";
 const workspace = document.querySelector("[data-upload-mode]");
+const accountSDK = {
+  handleAuthCallback,
+  acceptInvite,
+  updateUser,
+  requestPasswordRecovery,
+};
 if (workspace) {
   const notice = document.querySelector("#upload-notice"),
     fields = document.querySelector("#upload-fields"),
@@ -268,12 +280,21 @@ if (workspace) {
         button = form.querySelector("button");
       button.disabled = true;
       try {
-        if (callback?.type === "invite")
-          await acceptInvite(callback.token, form.elements.password.value);
-        else if (callback?.type === "recovery")
-          await updateUser({ password: form.elements.password.value });
-        else throw Error("No invitation");
+        if (
+          form.elements.password.value !== form.elements.passwordConfirm.value
+        ) {
+          say("Those passwords do not match. Please try again.");
+          button.disabled = false;
+          return;
+        }
+        await completeAccountPassword(
+          accountSDK,
+          callback,
+          form.elements.password.value,
+        );
         form.elements.password.value = "";
+        form.elements.passwordConfirm.value = "";
+        callback = null;
         location.reload();
       } catch {
         say(
@@ -283,29 +304,61 @@ if (workspace) {
         button.disabled = false;
       }
     });
+  document
+    .querySelector("#upload-recovery")
+    .addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.currentTarget,
+        button = form.querySelector("button"),
+        status = document.querySelector("#upload-recovery-status");
+      button.disabled = true;
+      try {
+        await requestAccountRecovery(
+          accountSDK,
+          form.elements.email.value,
+          location.href,
+        );
+        status.textContent =
+          "If this account exists, a recovery email was requested. Check your inbox and the instructions below; allow 15 minutes before another request.";
+      } catch {
+        status.textContent =
+          "Recovery could not be requested. Use the protected branch address, check your email, or wait 15 minutes after the previous request.";
+      } finally {
+        button.disabled = false;
+      }
+    });
   async function boot() {
-    if (mode === "setup") return;
     try {
+      // Account recovery works independently of intake credentials and upload roles.
+      callback = await processAccountCallback(accountSDK, location.href);
+      if (
+        (callback?.type === "invite" && callback.token) ||
+        (callback?.type === "recovery" && callback.user)
+      ) {
+        const form = document.querySelector("#upload-invite");
+        document.querySelector("#upload-signin").hidden = true;
+        document.querySelector("#upload-recovery-help").hidden = true;
+        form.hidden = false;
+        fields.disabled = true;
+        if (callback.type === "recovery") {
+          form.querySelector("h2").textContent = "Choose a new password";
+          form.querySelector("p").textContent =
+            "Set your password here. This does not grant upload access.";
+          form.querySelector("button").textContent = "Save new password";
+        }
+        return;
+      }
+      if (callback?.user) {
+        location.replace("/media-upload/");
+        return;
+      }
+      if (mode === "setup") return;
       const settings = await getSettings();
       if (!settings.disableSignup) {
         fields.disabled = true;
         say(
           "Invite-only sign-in must be configured before intake can be used.",
         );
-        return;
-      }
-      callback = await handleAuthCallback();
-      if (
-        (callback?.type === "invite" && callback.token) ||
-        (callback?.type === "recovery" && callback.user)
-      ) {
-        document.querySelector("#upload-signin").hidden = true;
-        document.querySelector("#upload-invite").hidden = false;
-        fields.disabled = true;
-        return;
-      }
-      if (callback?.user) {
-        location.replace("/media-upload/");
         return;
       }
       if (mode === "ready") {
@@ -333,7 +386,7 @@ if (workspace) {
     } catch {
       fields.disabled = true;
       say(
-        "Invite-only sign-in or isolated intake is unavailable. No uploads can be sent. Please ask the site owner to finish setup.",
+        "Invite-only sign-in or media intake is unavailable. No uploads can be sent. Please ask the site owner to finish setup.",
       );
     }
   }

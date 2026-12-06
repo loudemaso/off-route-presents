@@ -318,8 +318,8 @@ test("private page exposes no public navigation link, disables unconfigured inta
   );
   const source = await readFile("media-upload-client.js", "utf8");
   assert.doesNotMatch(source, /signup\(/);
-  assert.match(source, /handleAuthCallback\(\)/);
-  assert.match(source, /acceptInvite\(callback.token/);
+  assert.match(source, /processAccountCallback\(accountSDK/);
+  assert.match(source, /completeAccountPassword\(\s*accountSDK/);
 });
 
 test("malformed isolated source configuration remains disabled", () => {

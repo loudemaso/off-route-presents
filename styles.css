@@ -1119,3 +1119,6 @@ p + .button {
 .upload-auth .button { margin-top:1.25rem; }
 .upload-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 @media (max-width:700px) { .upload-columns { grid-template-columns:minmax(0,1fr); } .upload-drop { padding:1.25rem; } .upload-tools { align-items:start; } }
+.upload-auth summary { cursor:pointer; font-weight:bold; padding:.75rem 0; min-height:44px; }
+.upload-auth .upload-hint, #upload-recovery-status { overflow-wrap:anywhere; margin-top:1rem; }
+.upload-auth summary:focus-visible { outline:3px solid #0088ff; outline-offset:4px; }

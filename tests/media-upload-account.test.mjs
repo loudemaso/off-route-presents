@@ -1,0 +1,77 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import {
+  ACCOUNT_CALLBACK,
+  allowedAccountPage,
+  processAccountCallback,
+  requestAccountRecovery,
+  completeAccountPassword,
+} from "../media-upload-account.mjs";
+import { renderUploadPage } from "../media-upload-page.mjs";
+
+test("account callbacks are pinned to the stable protected branch with no arbitrary redirect", async () => {
+  assert.equal(
+    allowedAccountPage(ACCOUNT_CALLBACK + "#synthetic-test-fragment"),
+    true,
+  );
+  let calls = 0;
+  const sdk = {
+    handleAuthCallback: async () => {
+      calls++;
+      return { type: "recovery", user: { id: "mock-user", roles: [] } };
+    },
+    requestPasswordRecovery: async () => {
+      calls++;
+    },
+  };
+  for (const url of [
+    "https://off-route-presents.netlify.app/",
+    "https://evil.example/media-upload/",
+    "https://old--off-route-presents.netlify.app/media-upload/",
+  ]) {
+    await assert.rejects(processAccountCallback(sdk, url));
+    await assert.rejects(
+      requestAccountRecovery(sdk, "fixture@example.test", url),
+    );
+  }
+  assert.equal(calls, 0);
+  await requestAccountRecovery(sdk, "fixture@example.test", ACCOUNT_CALLBACK);
+  assert.equal(calls, 1);
+});
+test("mock recovery works before intake setup and changes only the password after user submission", async () => {
+  const changes = [];
+  let requests = 0;
+  const callback = { type: "recovery", user: { id: "mock-user", roles: [] } };
+  const sdk = {
+    handleAuthCallback: async () => callback,
+    requestPasswordRecovery: async () => requests++,
+    updateUser: async (update) => changes.push(update),
+    acceptInvite: async () => {
+      throw Error("Not an invite");
+    },
+  };
+  const result = await processAccountCallback(sdk, ACCOUNT_CALLBACK);
+  assert.equal(requests, 0);
+  assert.equal(changes.length, 0);
+  await completeAccountPassword(sdk, result, "synthetic test password");
+  assert.deepEqual(changes, [{ password: "synthetic test password" }]);
+  assert.deepEqual(callback.user.roles, []);
+  await assert.rejects(
+    completeAccountPassword(sdk, null, "synthetic test password"),
+  );
+  await assert.rejects(completeAccountPassword(sdk, result, "short"));
+  const html = renderUploadPage({ mode: "setup" });
+  assert.match(html, /id="upload-recovery"/);
+  assert.match(html, /id="upload-fields" disabled/);
+  assert.match(html, /id="upload-signin" class="upload-auth" >/);
+  const source = await readFile("media-upload-client.js", "utf8");
+  assert.ok(
+    source.indexOf("processAccountCallback(accountSDK") <
+      source.indexOf('if (mode === "setup") return'),
+  );
+  assert.doesNotMatch(
+    await readFile("media-upload-account.mjs", "utf8"),
+    /localStorage|sessionStorage|console\.|signup\(/,
+  );
+});

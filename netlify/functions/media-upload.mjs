@@ -19,7 +19,8 @@ export function createUploadPage({
         headers: privateHeaders,
       });
     let mode = "setup";
-    if (intakeConfig(env))
+    const settings = intakeConfig(env);
+    if (settings)
       try {
         const user = await identity();
         mode = !user?.id
@@ -38,7 +39,12 @@ export function createUploadPage({
     return new Response(
       request.method === "HEAD"
         ? null
-        : renderUploadPage({ mode, version: assetVersion }),
+        : renderUploadPage({
+            mode,
+            version: assetVersion,
+            destination:
+              settings?.mode === "isolated-test" ? "isolated Media" : "Media",
+          }),
       { status: 200, headers },
     );
   };

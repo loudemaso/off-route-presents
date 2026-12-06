@@ -17,8 +17,19 @@ export const idKey = (id) =>
 export const isID = (id) => /^[a-f0-9]{32}$/i.test(idKey(id));
 export const fingerprint = (bytes) =>
   createHash("sha256").update(bytes).digest("hex");
-const types = { jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", avif: "image/avif" };
-export async function inspectPhoto(bytes, filename, maxBytes = TRANSFER_LIMIT, allowedFormats = ["jpeg", "png", "webp"]) {
+const types = {
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  avif: "image/avif",
+};
+export async function inspectPhoto(
+  bytes,
+  filename,
+  maxBytes = TRANSFER_LIMIT,
+  allowedFormats = ["jpeg", "png", "webp"],
+) {
   if (!bytes.length || bytes.length > maxBytes)
     throw new IntakeError(
       `Each photo must be ${maxBytes / 1_000_000} MB or smaller. Export a smaller copy; originals are never resized here.`,
@@ -161,6 +172,7 @@ export async function importPhoto({
   client,
   receipts,
   owner = "cli",
+  destinationLabel = "isolated Media",
   maxBytes = TRANSFER_LIMIT,
   allowedFormats = ["jpeg", "png", "webp"],
 }) {
@@ -255,7 +267,7 @@ export async function importPhoto({
     return {
       state: "draft",
       hash: photo.hash,
-      message: "Saved as Draft. Ready for review in the isolated Media table.",
+      message: `Saved as Draft. Ready for review in the ${destinationLabel} table.`,
     };
   } catch (error) {
     // Retain a lock after an ambiguous page create; the hash query reconciles a later retry without creating twice.
