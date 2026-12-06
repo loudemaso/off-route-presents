@@ -167,21 +167,6 @@ export function renderPage(
       .filter(Boolean)
       .map((a) => linkItem("artists", a))
       .join(" · ");
-  const featuredPoster = () => {
-    const shows = upcoming().filter((e) => e.image);
-    const featured = shows.find((e) => e.featured) ?? shows[0];
-    return featured
-      ? '<a class="pinned poster" href="' +
-          detail("events", featured) +
-          '">' +
-          photoTag(featured, {
-            eager: true,
-            widths: [200, 400, 600],
-            sizes: "(max-width:700px) 27vw, 270px",
-          }) +
-          "</a>"
-      : "";
-  };
   function showCard(show) {
     return (
       `<article class="show-tile${show.image ? "" : " no-cover"}">` +
@@ -245,7 +230,7 @@ export function renderPage(
     "/": () => [
       "Home",
       `<section class="hero">${photoTag({ image: stage, alt: "A crowd gathered under amber lights at an outdoor electronic show" }, { className: "crowd", eager: true, widths: [768, 1280, 1920], sizes: "100vw" })}<div class="wash"></div>${routeLines}
-  <div class="wrap hero-inner"><div class="hero-copy">${kicker("Colorado / Independent electronic music")}<h1>Take the<br><em>long way.</em></h1><p>Underground shows and artist management.<br>For the ones who follow the sound.</p>${button("Explore events", "/events/")}</div>${featuredPoster()}</div></section>
+  <div class="wrap hero-inner"><div class="hero-copy">${kicker("Colorado / Independent electronic music")}<h1>Take the<br><em>long way.</em></h1><p>Underground shows and artist management.<br>For the ones who follow the sound.</p>${button("Explore events", "/events/")}</div></div></section>
   <section class="paper shows"><div class="wrap">${kicker("Shows / Colorado")}<div class="section-head"><h2>Upcoming shows<span>.</span></h2><a class="rule-link" href="/events/">All events</a></div><div class="show-grid">${upcoming().slice(0, 3).map(showCard).join("") || "<p>New dates coming soon.</p>"}</div></div></section>
   <section class="artists"><div class="wrap">${kicker("Artist management")}<div class="section-head"><h2>Behind the decks<span>.</span></h2><a class="rule-link" href="/artists/">All artists</a></div><div class="people-grid">${artists
     .toSorted((a, b) => a.name.localeCompare(b.name))

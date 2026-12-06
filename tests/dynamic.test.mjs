@@ -345,3 +345,20 @@ test('post related events and artists render linked image cards, with optional-c
   assert.match(fallback, /class="show-tile no-cover"/);
   assert.match(fallback, /class="person no-cover"/);
 });
+
+test("homepage keeps a static banner and event cards outside it", async () => {
+  const html = page("/");
+  const hero = html.split('<section class="hero">')[1].split('</section>')[0];
+  assert.match(hero, /class="crowd"/);
+  assert.ok(hero.includes("Take the<br><em>long way.</em>"));
+  assert.match(hero, /Explore events/);
+  assert.doesNotMatch(hero, /pinned|test-event/);
+  const shows = html.split('<section class="paper shows">')[1].split('</section>')[0];
+  assert.match(shows, /Upcoming shows/);
+  assert.ok(shows.includes('href="/events/test-event/"'));
+  const css = await readFile("styles.css", "utf8");
+  const bannerRules = [...css.matchAll(/\.crowd\s*\{([^}]*)\}/g)].map(match => match[1]);
+  assert.equal(bannerRules.length, 2);
+  for (const rule of bannerRules) assert.doesNotMatch(rule, /animation|transition|transform/);
+  assert.doesNotMatch(css, /@keyframes ambient|\.pinned/);
+});

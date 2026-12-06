@@ -319,12 +319,6 @@ h2 span {
   object-fit: cover;
   object-position: center 55%;
   z-index: -3;
-  animation: ambient 17s ease-in-out infinite alternate;
-}
-@keyframes ambient {
-  to {
-    object-position: 53% 48%;
-  }
 }
 .wash {
   z-index: -2;
@@ -394,13 +388,6 @@ h2 span {
 }
 p + .button {
   margin-top: 1.7rem;
-}
-.pinned {
-  position: absolute;
-  right: 1%;
-  bottom: -4.6rem;
-  width: clamp(180px, 18vw, 270px);
-  z-index: 1;
 }
 .poster {
   position: relative;
@@ -580,17 +567,11 @@ p + .button {
   }
   .crowd {
     object-position: 64% center;
-    animation: none;
   }
   .wash {
     background:
       linear-gradient(90deg, #0b1a12c9, rgba(9, 19, 13, 0.14)),
       linear-gradient(0deg, #0a181266, transparent);
-  }
-  .pinned {
-    right: 2%;
-    width: clamp(116px, 27vw, 155px);
-    bottom: -2.9rem;
   }
   .shows {
     padding-top: 4.6rem;
@@ -713,10 +694,6 @@ p + .button {
 .paper h2 + .show-grid {
   margin-top: 2rem;
 }
-.pinned img {
-  width: 100%;
-  height: auto;
-}
 @media (max-width: 700px) {
   .event-layout {
     grid-template-columns: 1fr;
@@ -731,12 +708,6 @@ p + .button {
   .shows .section-head {
     align-items: baseline;
   }
-}
-.pinned.poster {
-  position: absolute;
-}
-.pinned.poster:focus-visible {
-  outline-offset: 6px;
 }
 .header-links {
   display: flex;
@@ -966,11 +937,6 @@ p + .button {
 }
 .prose + .rule-link {
   margin-top: 2rem;
-}
-.pinned img {
-  max-height: 380px;
-  object-fit: contain;
-  object-position: left top;
 }
 @media (max-width: 700px) {
   .story-card .frame img,
