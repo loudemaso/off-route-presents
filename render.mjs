@@ -7,6 +7,13 @@ const stage = photo("forest-dance-floor");
 
 const email = "brie@offroutepresents.com";
 const navigation = ["Events", "Artists", "Posts", "Gallery", "Contact"];
+const pageHeadlines = {
+  Events: "Catch the next show",
+  Artists: "Meet our artists",
+  Posts: "See what’s new",
+  Gallery: "Relive the moment",
+  Contact: "Get in touch",
+};
 const pageURL = (name) => "/" + name.toLowerCase() + "/";
 const logo = (eager = false) =>
   imageTag(
@@ -29,8 +36,6 @@ const nav = (current) =>
         `<a href="${pageURL(name)}" ${current.startsWith(pageURL(name)) ? 'aria-current="page"' : ""}>${name}</a>`,
     )
     .join("");
-const contactLink = (topic) =>
-  "mailto:" + email + "?subject=" + encodeURIComponent(topic);
 function layout(path, title, content, cssVersion) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10241c"><meta name="description" content="Independent electronic music events and artist management in Colorado. Explore Off Route shows, artists and posts.">
@@ -43,7 +48,7 @@ function layout(path, title, content, cssVersion) {
   <main id="main">${content}</main><footer><div class="wrap foot"><a class="brand" href="/">${logo()}</a><p>Independent electronic music<br>Colorado</p><nav aria-label="Footer">${nav(path)}</nav></div></footer></body></html>`;
 }
 const heading = (label, title, summary) =>
-  `<section class="intro"><div class="wrap">${kicker(label)}<h1>${title}</h1><p>${summary}</p></div></section>`;
+  `<section class="intro"><div class="wrap">${kicker(label)}<h1>${title}</h1>${summary ? `<p>${summary}</p>` : ""}</div></section>`;
 const detail = (kind, item) => "/" + kind + "/" + item.slug + "/";
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Denver",
@@ -90,7 +95,7 @@ const related = (label, html) => {
 };
 const contactPage = () => [
   "About and contact",
-  `${heading("About Off Route", "Get in touch.", "Off Route Presents brings people together through independent electronic shows and artist management in Colorado.")}<section class="paper block"><div class="wrap"><h2>Contact Brie<span>.</span></h2><p>For a set, a collaboration or a question about a show.</p><a class="email" href="mailto:${email}">${email}</a><div class="inquiries">${["Artist management", "Artist booking", "Events and partnerships", "General inquiry"].map((label) => `<a class="rule-link" href="${contactLink(label)}">${label}</a>`).join("")}</div></div></section>`,
+  `${heading("Contact", pageHeadlines.Contact, `Questions or ideas? Email Brie at <a class="contact-email" href="mailto:${email}">${email}</a>.`)}`,
 ];
 
 export function parseRoute(path) {
@@ -119,11 +124,7 @@ export function renderPage(
     return layout(
       path,
       "Gallery",
-      heading(
-        "Off Route",
-        "Gallery.",
-        "Moments from the dance floor.",
-      ) +
+      heading("Gallery", pageHeadlines.Gallery) +
         `<section class="paper block"><div class="wrap">${items.length ? galleryGrid(items, { archive: true, content }) : "<p>Photos coming soon.</p>"}</div></section>`,
       cssVersion,
     );
@@ -219,29 +220,29 @@ export function renderPage(
       "Home",
       `<section class="hero">${photoTag({ image: stage, alt: "A crowd gathered under amber lights at an outdoor electronic show" }, { className: "crowd", eager: true, widths: [768, 1280, 1920], sizes: "100vw" })}<div class="wash"></div>
   <div class="wrap hero-inner"><div class="hero-copy">${kicker("Colorado / Independent electronic music")}<h1>Take the<br><em>long way.</em></h1><p>Underground shows and artist management.<br>For the ones who follow the sound.</p>${button("Explore events", "/events/")}</div></div></section>
-  <section class="paper shows"><div class="wrap">${kicker("Shows / Colorado")}<div class="section-head"><h2>Upcoming shows<span>.</span></h2><a class="rule-link" href="/events/">All events</a></div><div class="show-grid">${upcoming().slice(0, 3).map(showCard).join("") || "<p>New dates coming soon.</p>"}</div></div></section>
-  <section class="artists"><div class="wrap">${kicker("Artist management")}<div class="section-head"><h2>Behind the decks<span>.</span></h2><a class="rule-link" href="/artists/">All artists</a></div><div class="people-grid">${artists
+  <section class="paper shows"><div class="wrap">${kicker("Events")}<div class="section-head"><h2>${pageHeadlines.Events}</h2><a class="rule-link" href="/events/">All events</a></div><div class="show-grid">${upcoming().slice(0, 3).map(showCard).join("") || "<p>New dates coming soon.</p>"}</div></div></section>
+  <section class="artists"><div class="wrap">${kicker("Artists")}<div class="section-head"><h2>${pageHeadlines.Artists}</h2><a class="rule-link" href="/artists/">All artists</a></div><div class="people-grid">${artists
     .toSorted((a, b) => a.name.localeCompare(b.name))
     .slice(0, 3)
     .map(artistCard)
     .join("")}</div></div></section>
-  <section class="paper block"><div class="wrap"><div class="section-head"><h2>Recent posts<span>.</span></h2><a class="rule-link" href="/posts/">All posts</a></div>${posts.length ? postCard(posts.toSorted(postOrder)[0]) : ""}</div></section>
+  <section class="paper block home-posts"><div class="wrap">${kicker("Posts")}<div class="section-head"><h2>${pageHeadlines.Posts}</h2><a class="rule-link" href="/posts/">All posts</a></div>${posts.length ? postCard(posts.toSorted(postOrder)[0]) : ""}</div></section>
   <section class="contact-band"><div class="wrap section-head"><h2>Get in touch.</h2>${button("Contact Off Route", "/contact/")}</div></section>`,
     ],
     "/events/": () => [
       "Events",
-      `${heading("Shows / Colorado", "Upcoming shows.", "Explore the posters, lineups and rooms.")}<section class="paper block"><div class="wrap show-grid">${upcoming().map(showCard).join("") || "<p>New dates coming soon.</p>"}</div></section>${past().length ? '<section class="paper block"><div class="wrap"><h2>Past shows</h2><div class="show-grid">' + past().map(showCard).join("") + "</div></div></section>" : ""}`,
+      `${heading("Events", pageHeadlines.Events)}<section class="paper block"><div class="wrap show-grid">${upcoming().map(showCard).join("") || "<p>New dates coming soon.</p>"}</div></section>${past().length ? '<section class="paper block"><div class="wrap"><h2>Past shows</h2><div class="show-grid">' + past().map(showCard).join("") + "</div></div></section>" : ""}`,
     ],
     "/artists/": () => [
       "Artists",
-      `${heading("Artist management", "The artists.", "Meet the artists behind the decks.")}<section class="artists"><div class="wrap people-grid">${artists
+      `${heading("Artists", pageHeadlines.Artists)}<section class="artists"><div class="wrap people-grid">${artists
         .toSorted((a, b) => a.name.localeCompare(b.name))
         .map(artistCard)
         .join("")}</div></section>`,
     ],
     "/posts/": () => [
       "Posts",
-      `${heading("Off Route journal", "Posts.", "Announcements, studio notes and stories from Off Route.")}<section class="paper block"><div class="wrap stories">${posts.toSorted(postOrder).map(postCard).join("")}</div></section>`,
+      `${heading("Posts", pageHeadlines.Posts)}<section class="paper block"><div class="wrap stories">${posts.toSorted(postOrder).map(postCard).join("")}</div></section>`,
     ],
   };
   if (pages[path]) return layout(path, ...pages[path](), cssVersion);

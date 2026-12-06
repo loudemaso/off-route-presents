@@ -293,6 +293,8 @@ h2 span {
 .hero-copy {
   animation: reveal 0.55s ease-out;
 }
+.home-posts .kicker,
+.shows .kicker,
 .hero .kicker,
 .artists .kicker,
 .intro .kicker {
@@ -456,19 +458,11 @@ p + .button {
   font-size: 1.2rem;
   margin-bottom: 1.25rem;
 }
-.email {
+.contact-email {
   font-weight: bold;
   overflow-wrap: anywhere;
-  display: inline-block;
-  margin-top: 1rem;
   text-decoration: underline;
   text-underline-offset: 0.25rem;
-}
-.inquiries {
-  margin-top: 2rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
 }
 @keyframes reveal {
   from {
@@ -531,9 +525,6 @@ p + .button {
   .section-head {
     align-items: flex-start;
     flex-wrap: wrap;
-    gap: 1rem;
-  }
-  .inquiries {
     gap: 1rem;
   }
   .hero-copy {

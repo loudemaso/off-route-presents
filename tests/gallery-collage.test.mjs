@@ -6,7 +6,7 @@ import { collageFixture } from "./gallery-collage-fixture.mjs";
 
 test("main Gallery is an ordered image-only collage with intrinsic dimensions and accessible names",()=>{
   const content=collageFixture();const html=renderPage("/gallery/",content,"test");
-  assert.match(html, /<h1>Gallery\.<\/h1>/);
+  assert.match(html, /<h1>Relive the moment<\/h1>/);
   assert.match(html, /class="gallery-collage"/);
   assert.doesNotMatch(html, /<figcaption>|class="gallery-grid"|Cover only/);
   assert.equal((html.match(/class="gallery-open"/g)||[]).length,9);
