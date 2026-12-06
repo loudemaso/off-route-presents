@@ -11,7 +11,7 @@ test("main Gallery eagerly loads only its first two image tiles with one high pr
   const content=collageFixture();
   const site=createSite({readContent:async()=>content});
   const response=await site(new Request("https://preview.example/gallery/"));
-  const html=(await response.text()).split('<div class="gallery-collage">')[1].split('</section>')[0];
+  const html=(await response.text()).split('<div class="gallery-collage">')[1].split('</main>')[0];
   const images=tags(html);
   assert.equal(images.length,8);
   assert.match(images[0],/loading="eager"/);

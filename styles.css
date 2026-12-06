@@ -1001,26 +1001,53 @@ p + .button {
   padding: 0.5rem;
 }
 .gallery-viewer {
-  width: 90vw;
-  max-width: 1200px;
+  width: 94vw;
+  max-width: 1360px;
+  max-height: 94dvh;
+  overflow: auto;
   background: #10241c;
-  color: white;
-  border: 0;
-  padding: 1rem;
+  color: var(--paper);
+  border: 1px solid #d8b57c66;
+  padding: 4rem 1.25rem 1.25rem;
 }
 .gallery-viewer::backdrop {
   background: #000c;
 }
 .gallery-close {
-  display: block;
-  margin-left: auto;
-  padding: 0.7rem;
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 1px solid #d8b57c;
+  border-radius: 50%;
+  background: #172d22;
+  color: var(--paper);
   cursor: pointer;
+}
+.gallery-close svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.gallery-close:hover {
+  background: var(--paper);
+  color: #172d22;
+}
+.gallery-close:focus-visible {
+  outline: 3px solid #0088ff;
+  outline-offset: 3px;
 }
 .gallery-stage img {
   display: block;
   max-width: 100%;
-  max-height: 80vh;
+  max-height: 76dvh;
   margin: auto;
   object-fit: contain;
 }
@@ -1104,5 +1131,60 @@ p + .button {
   }
   .gallery-collage::after {
     display: none;
+  }
+}
+
+.gallery-viewer-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+.gallery-visual {
+  min-width: 0;
+}
+.gallery-related {
+  min-width: 0;
+  border-top: 1px solid #d8b57c66;
+  padding-top: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.gallery-related h2 {
+  font-size: 1.75rem;
+  margin: 0 0 1.25rem;
+}
+.gallery-related h3 {
+  color: #d8b57c;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 0 0 0.6rem;
+}
+.gallery-related section + section {
+  margin-top: 1.5rem;
+}
+.gallery-related ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.gallery-related li + li {
+  margin-top: 0.8rem;
+}
+.gallery-related a {
+  display: inline-block;
+  line-height: 1.4;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+@media (min-width: 900px) {
+  .gallery-viewer.has-related .gallery-viewer-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem);
+  }
+  .gallery-related {
+    border-top: 0;
+    border-left: 1px solid #d8b57c66;
+    padding: 0 0 0 1.5rem;
   }
 }

@@ -125,7 +125,7 @@ export function renderPage(
         "Gallery.",
         "Moments from the dance floor.",
       ) +
-        `<section class="paper block"><div class="wrap">${items.length ? galleryGrid(items, { archive: true }) : "<p>Photos coming soon.</p>"}</div></section>`,
+        `<section class="paper block"><div class="wrap">${items.length ? galleryGrid(items, { archive: true, content }) : "<p>Photos coming soon.</p>"}</div></section>`,
       cssVersion,
     );
   }
