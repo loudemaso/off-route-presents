@@ -323,6 +323,7 @@ export async function loadPage(row, store, prepared) {
       caption: name,
       credit: get("Credit"),
       order: p["Display Order"]?.number ?? null,
+      hideFromGallery: p["Hide from Gallery"]?.checkbox === true,
       created: row.created_time,
       events: await rel("Events"),
       artists: await rel("Artists"),

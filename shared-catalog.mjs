@@ -6,7 +6,7 @@ const fields = {
   artists: [...common, "genre", "home", "links"],
   events: [...common, "start", "doors", "venue", "area", "city", "state", "age", "price", "ticket", "ticketStatus", "featured", "lineup"],
   posts: [...common, "date", "category", "byline", "events", "artists"],
-  gallery: [...common, "video", "caption", "credit", "order", "created", "events", "artists", "posts"],
+  gallery: [...common, "video", "caption", "credit", "order", "created", "hideFromGallery", "events", "artists", "posts"],
 };
 
 // Only rendered public fields leave the publishing service. Never serialize the
