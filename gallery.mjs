@@ -10,8 +10,15 @@ export function galleryItems(content, kind, id) {
         a.id.localeCompare(b.id),
     );
 }
-export function galleryGrid(items) {
-  return `<div class="gallery-grid">${items.map((item) => `<figure><button class="gallery-open" data-image="${item.image || ""}" data-video="${item.video || ""}" aria-label="Open ${item.name}">${item.image ? imageTag({ ...item, alt: item.name }) : '<span class="video-poster">Play video</span>'}${item.video && item.image ? '<span class="play-label">Play video</span>' : ""}</button><figcaption>${item.name || ""}${item.credit ? `<small>${item.credit}</small>` : ""}</figcaption></figure>`).join("")}</div>`;
+export function galleryGrid(items, { archive = false } = {}) {
+  return '<div class="' + (archive ? "gallery-collage" : "gallery-grid") + '">' + items.map(item => {
+    const ratio = Number.isFinite(item.imageWidth) && Number.isFinite(item.imageHeight) && item.imageWidth > 0 && item.imageHeight > 0
+      ? item.imageWidth / item.imageHeight : item.video ? 16 / 9 : 1;
+    return '<figure' + (archive ? ' style="--gallery-ratio:' + ratio.toFixed(4) + '"' : "") + '><button class="gallery-open" data-image="' + (item.image || "") + '" data-video="' + (item.video || "") + '" data-credit="' + (item.credit || "") + '" aria-label="Open ' + item.name + '">' +
+      (item.image ? imageTag({ ...item, alt: item.name }, archive ? { sizes: "(max-width:540px) 89vw, (max-width:850px) 60vw, 800px", widths: [400, 800, 1280] } : {}) : '<span class="video-poster">Play video</span>') +
+      (item.video && item.image ? '<span class="play-label">Play video</span>' : "") + '</button>' +
+      (archive ? "" : '<figcaption>' + (item.name || "") + (item.credit ? '<small>' + item.credit + '</small>' : "") + '</figcaption>') + '</figure>';
+  }).join("") + '</div>';
 }
 export function gallerySection(content, kind, item) {
   const items = galleryItems(content, kind, item.id);

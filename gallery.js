@@ -1,7 +1,8 @@
 const dialog = document.createElement("dialog");
 dialog.className = "gallery-viewer";
+dialog.setAttribute("aria-label", "Gallery viewer");
 dialog.innerHTML =
-  '<button class="gallery-close" aria-label="Close gallery">Close ×</button><div class="gallery-stage"></div>';
+  '<button class="gallery-close" aria-label="Close gallery">Close ×</button><div class="gallery-stage"></div><p class="gallery-credit" hidden></p>';
 document.body.append(dialog);
 let active;
 function closeGallery() {
@@ -26,6 +27,9 @@ document.querySelectorAll(".gallery-open").forEach((button) =>
       media.allowFullscreen = true;
     } else media.alt = button.querySelector("img")?.alt || "";
     dialog.querySelector(".gallery-stage").replaceChildren(media);
+    const credit = dialog.querySelector(".gallery-credit");
+    credit.textContent = button.dataset.credit || "";
+    credit.hidden = !credit.textContent;
     dialog.showModal();
   }),
 );

@@ -47,7 +47,7 @@ test("Gallery media flows through publisher, public catalog and the real branch-
   assert.ok(html.includes('data-image="' + CONTENT_ORIGIN + '/content-images/'));
   assert.match(html, /class="play-label">Play video/);
   assert.match(html, /alt="Video with Upload poster"/);
-  assert.equal((html.match(/<figcaption>Video with Upload poster<\/figcaption>/g) || []).length, 1);
+  assert.doesNotMatch(html, /<figcaption>/);
   withPoster = false;
   await publish(request());
   response = await site(new Request("https://preview.example/gallery/"), context);
@@ -69,5 +69,6 @@ test("real branch reader renders legacy catalog images with Name alt text, never
   assert.match(html,/alt="Notion page title"/);
   assert.doesNotMatch(html,/Old separate alt override/);
   assert.doesNotMatch(html,/Old separate caption override/);
-  assert.equal((html.match(/<figcaption>Notion page title<small>Photographer<\/small><\/figcaption>/g) || []).length, 1);
+  assert.doesNotMatch(html, /<figcaption>/);
+  assert.match(html, /data-credit="Photographer"/);
 });

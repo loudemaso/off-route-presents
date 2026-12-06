@@ -1057,3 +1057,52 @@ p + .button {
 .gallery-more[open] summary {
   margin-bottom: 1rem;
 }
+
+/* The archive uses natural image ratios; related-page grids keep their layout. */
+.gallery-collage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: clamp(0.65rem, 1.4vw, 1.25rem);
+}
+.gallery-collage figure {
+  flex: var(--gallery-ratio) 1 calc(230px * var(--gallery-ratio));
+  min-width: 0;
+  margin: 0;
+}
+/* Keep a short final row at the same scale as the rest of the collage. */
+.gallery-collage::after {
+  content: "";
+  flex: 999 1 0;
+}
+.gallery-collage .gallery-open img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+.gallery-collage .video-poster {
+  aspect-ratio: 16/9;
+}
+.gallery-open:focus-visible {
+  outline: 3px solid #0088ff;
+  outline-offset: 4px;
+}
+.gallery-credit {
+  margin: 0.8rem 0 0;
+  text-align: center;
+}
+@media (max-width: 850px) {
+  .gallery-collage figure {
+    flex-basis: calc(180px * var(--gallery-ratio));
+  }
+}
+@media (max-width: 540px) {
+  .gallery-collage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gallery-collage::after {
+    display: none;
+  }
+}
