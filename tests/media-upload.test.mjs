@@ -3,18 +3,28 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import sharp from "sharp";
 import {
-  createIntakeAPI,
+  createIntakeAPI as rawCreateIntakeAPI,
   intakeConfig,
   RECEIPT_STORE,
 } from "../media-upload-service.mjs";
-import { createUploadPage } from "../netlify/functions/media-upload.mjs";
+import { createUploadPage as rawCreateUploadPage } from "../netlify/functions/media-upload.mjs";
 import { fingerprint, inspectPhoto, TRANSFER_LIMIT } from "../media-import.mjs";
 import {
   intakeFixture,
   testEnv,
+  testBuild,
+  testRuntime,
   testSources,
   relationID,
 } from "./media-upload-fixture.mjs";
+const createIntakeAPI = (options) => {
+  const handler = rawCreateIntakeAPI(options);
+  return (request, context = testRuntime) => handler(request, context);
+};
+const createUploadPage = (options) => {
+  const handler = rawCreateUploadPage(options);
+  return (request, context = testRuntime) => handler(request, context);
+};
 const user = { id: "test-uploader", roles: ["uploader"] };
 const request = (action, options = {}) =>
   new Request("https://preview.example/api/media-upload/" + action, options);
@@ -45,6 +55,7 @@ function upload(
 const apiFor = (f, options = {}) =>
   createIntakeAPI({
     env: testEnv,
+    build: testBuild,
     identity: async () => user,
     storeFactory: () => f.store,
     clientFactory: f.clientFactory,
@@ -68,6 +79,7 @@ test("every intake data endpoint authenticates and checks server roles before bo
       let touched = 0;
       const handler = createIntakeAPI({
         env: testEnv,
+        build: testBuild,
         identity,
         storeFactory: () => {
           touched++;
@@ -99,7 +111,15 @@ test("production, other branches and missing or production-like setup fail close
     { ...testEnv, CONTEXT: "deploy-preview" },
     { ...testEnv, BRANCH: "main" },
   ])
-    assert.equal((await apiFor(f, { env })(request("options"))).status, 404);
+    assert.equal(
+      (
+        await apiFor(f, {
+          env,
+          build: { ...testBuild, context: env.CONTEXT, branch: env.BRANCH },
+        })(request("options"))
+      ).status,
+      404,
+    );
   for (const env of [
     {
       CONTEXT: "branch-deploy",
@@ -271,7 +291,7 @@ test("private page exposes no public navigation link, disables unconfigured inta
     [async () => user, "ready"],
   ]) {
     const html = await (
-      await createUploadPage({ env: testEnv, identity })(
+      await createUploadPage({ env: testEnv, build: testBuild, identity })(
         new Request("https://preview.example/media-upload/"),
       )
     ).text();
@@ -280,6 +300,7 @@ test("private page exposes no public navigation link, disables unconfigured inta
   }
   const response = await createUploadPage({
     env: { CONTEXT: "branch-deploy", BRANCH: "feature/gallery" },
+    build: testBuild,
   })(new Request("https://preview.example/media-upload/"));
   const html = await response.text();
   assert.match(html, /Uploads are not activated/);
@@ -290,6 +311,7 @@ test("private page exposes no public navigation link, disables unconfigured inta
     (
       await createUploadPage({
         env: { CONTEXT: "production", BRANCH: "main" },
+        build: { ...testBuild, context: "production", branch: "main" },
       })(new Request("https://production.example/media-upload/"))
     ).status,
     404,
@@ -300,4 +322,91 @@ test("private page exposes no public navigation link, disables unconfigured inta
   assert.match(source, /acceptInvite\(callback.token/);
 });
 
-test("malformed isolated source configuration remains disabled",()=>{for(const value of ["null","[]","true","bad json"])assert.equal(intakeConfig({...testEnv,MEDIA_UPLOAD_TEST_SOURCES:value}),null);});
+test("malformed isolated source configuration remains disabled", () => {
+  for (const value of ["null", "[]", "true", "bad json"])
+    assert.equal(
+      intakeConfig({ ...testEnv, MEDIA_UPLOAD_TEST_SOURCES: value }),
+      null,
+    );
+});
+
+test("hosted scope uses bundled build metadata with no runtime BRANCH or CONTEXT", async () => {
+  const req = (url) => new Request(url);
+  const runtime = {
+    deploy: { id: testBuild.deployId, context: "branch-deploy" },
+    site: { id: testBuild.siteId },
+  };
+  const page = createUploadPage({
+    env: {},
+    build: testBuild,
+    identity: async () => {
+      throw Error("Identity must not run in setup");
+    },
+  });
+  for (const host of [
+    "feature-gallery--off-route-presents.netlify.app",
+    "fixture-deploy--off-route-presents.netlify.app",
+  ]) {
+    const response = await page(
+      req("https://" + host + "/media-upload/"),
+      runtime,
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("x-intake-commit"), testBuild.commit);
+    assert.match(await response.text(), /Uploads are not activated/);
+  }
+  for (const build of [
+    { ...testBuild, context: "production", branch: "main" },
+    { ...testBuild, branch: "other" },
+    { ...testBuild, context: "deploy-preview" },
+    { context: null, branch: null, siteId: null },
+  ])
+    assert.equal(
+      (
+        await createUploadPage({ env: testEnv, build })(
+          req(
+            "https://feature-gallery--off-route-presents.netlify.app/media-upload/",
+          ),
+          runtime,
+        )
+      ).status,
+      404,
+    );
+  for (const context of [
+    {},
+    { deploy: { context: "production" } },
+    { deploy: { id: "different-deploy", context: "branch-deploy" } },
+    { site: { id: "other-project" } },
+  ])
+    assert.equal(
+      (await page(req("https://preview.example/media-upload/"), context))
+        .status,
+      404,
+    );
+  const fake = intakeFixture(),
+    env = { ...testEnv };
+  delete env.BRANCH;
+  delete env.CONTEXT;
+  assert.equal(
+    (await apiFor(fake, { env })(request("options"), runtime)).status,
+    200,
+  );
+  assert.equal(
+    (
+      await apiFor(fake, { env, identity: async () => null })(
+        request("options"),
+        runtime,
+      )
+    ).status,
+    401,
+  );
+  assert.equal(
+    (
+      await apiFor(fake, {
+        env,
+        identity: async () => ({ id: "bad", roles: [] }),
+      })(upload(), runtime)
+    ).status,
+    403,
+  );
+});

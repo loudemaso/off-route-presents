@@ -1,3 +1,4 @@
+import { deployment } from "./generated/deployment.mjs";
 import { getUser } from "@netlify/identity";
 import { getStore } from "@netlify/blobs";
 import {
@@ -17,9 +18,23 @@ const productionIDs = [
   "41d27987112880e9abab000b80711202",
   "41d27987112880448361000b549a7527",
 ];
-export const previewOnly = (env, context) =>
-  (context?.deploy?.context ?? env.CONTEXT) === "branch-deploy" &&
-  env.BRANCH === "feature/gallery";
+export function previewOnly(context, build = deployment) {
+  if (
+    build.context !== "branch-deploy" ||
+    build.branch !== "feature/gallery" ||
+    build.siteId !== "c6219a62-546a-47c1-8bc1-d670378ec22c"
+  )
+    return false;
+  if (context?.deploy?.context !== "branch-deploy") return false;
+  if (
+    context?.deploy?.id &&
+    build.deployId &&
+    context.deploy.id !== build.deployId
+  )
+    return false;
+  if (context?.site?.id && context.site.id !== build.siteId) return false;
+  return true;
+}
 export function intakeConfig(env) {
   let sources;
   try {
@@ -27,7 +42,8 @@ export function intakeConfig(env) {
   } catch {
     return null;
   }
-  if (!sources || typeof sources !== "object" || Array.isArray(sources)) return null;
+  if (!sources || typeof sources !== "object" || Array.isArray(sources))
+    return null;
   const denied = [...productionIDs, idKey(env.NOTION_GALLERY_SOURCE)];
   if (
     env.MEDIA_UPLOAD_TEST_ENABLED !== "isolated" ||
@@ -134,12 +150,13 @@ export async function relationOptions(client, sources) {
 }
 export function createIntakeAPI({
   env = process.env,
+  build = deployment,
   identity = getUser,
   storeFactory = () => getStore({ name: RECEIPT_STORE, consistency: "strong" }),
   clientFactory = createNotionClient,
 } = {}) {
   return async (request, context) => {
-    if (!previewOnly(env, context)) return json({ error: "Not found" }, 404);
+    if (!previewOnly(context, build)) return json({ error: "Not found" }, 404);
     try {
       const user = await requireUploader(identity);
       const owner = fingerprint(Buffer.from(user.id));

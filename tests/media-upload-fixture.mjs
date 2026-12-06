@@ -105,3 +105,16 @@ export function intakeFixture() {
     ambiguousCreate: () => (ambiguousCreate = true),
   };
 }
+
+export const testBuild = {
+  context: "branch-deploy",
+  branch: "feature/gallery",
+  siteId: "c6219a62-546a-47c1-8bc1-d670378ec22c",
+  deployId: "fixture-deploy",
+  commit: "fixture-commit",
+};
+
+export const testRuntime = {
+  deploy: { id: testBuild.deployId, context: "branch-deploy" },
+  site: { id: testBuild.siteId },
+};

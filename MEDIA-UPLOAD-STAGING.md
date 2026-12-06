@@ -2,6 +2,12 @@
 
 This implementation is restricted to `feature/gallery` Branch Deploys. It is NOT activated for live uploads. No Identity configuration, credentials, invitations, Notion content/schema, production storage, production deployment or publishing was changed.
 
+## Deployment scope and route verification
+
+The build generates `generated/deployment.mjs` with non-secret CONTEXT, BRANCH, SITE_ID, DEPLOY_ID and COMMIT_REF. Functions bundle this module; they do not require build-only BRANCH/CONTEXT variables at runtime. Both the page and APIs require this project’s feature/gallery Branch Deploy artifact plus runtime `context.deploy.context === "branch-deploy"`; contradictory deploy/site IDs are rejected. Request hostnames and client headers never grant branch scope or uploader access. This handles the stable branch alias and its immutable deploy URL without a hostname bypass. A missing activation config still returns a disabled setup shell on the correct branch. Unknown runtime context, other branches and production return 404.
+
+The e97b4be deploy’s original guard incorrectly required runtime process.env.BRANCH. Netlify request logs showed function-invoked 404s on /media-upload/; anonymous requests stopped at team protection (401, no invocation). Regression tests now omit runtime BRANCH and CONTEXT, use the bundled manifest and trusted Function context, and check both URL shapes, mismatched/unknown context, plus unchanged API auth/role denial. Page responses include non-secret X-Intake-Commit for authenticated deployment matching. A ready build alone does not verify an authenticated HTTP response.
+
 ## Implemented flow
 
 Bookmark `/media-upload/`; there is no public navigation link. The existing Netlify team protection remains outside the app. The page uses the site's shared header/footer, typography and colors, with an accessible multiple-file picker, optional event/artist/post selections and credit, sequential per-photo progress, and per-photo retry. A photo is never resized. Only verified still JPEG/PNG/WebP bytes up to **3,000,000 bytes (3 MB)**, 40 megapixels and 12,000 pixels per side are accepted. Multipart overhead is separately bounded to 16 KB, keeping each transfer below Netlify's buffered binary ceiling.

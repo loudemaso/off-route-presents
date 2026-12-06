@@ -6,6 +6,18 @@ import { createHash } from "node:crypto";
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist", { recursive: true });
 await mkdir("generated", { recursive: true });
+// Non-secret build metadata is bundled with Functions; BRANCH and CONTEXT are not runtime variables.
+const deployment = {
+  context: process.env.CONTEXT || null,
+  branch: process.env.BRANCH || null,
+  siteId: process.env.SITE_ID || null,
+  deployId: process.env.DEPLOY_ID || null,
+  commit: process.env.COMMIT_REF || null,
+};
+await writeFile(
+  "generated/deployment.mjs",
+  "export const deployment = " + JSON.stringify(deployment) + ";\n",
+);
 const version = createHash("sha256")
   .update(await readFile("styles.css"))
   .digest("hex")
@@ -29,4 +41,11 @@ for (const file of [
   await cp(file, "dist/" + file);
 }
 
-await build({entryPoints:["media-upload-client.js"],bundle:true,platform:"browser",format:"esm",outfile:"dist/media-upload.js",minify:true});
+await build({
+  entryPoints: ["media-upload-client.js"],
+  bundle: true,
+  platform: "browser",
+  format: "esm",
+  outfile: "dist/media-upload.js",
+  minify: true,
+});
