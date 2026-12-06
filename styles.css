@@ -100,64 +100,17 @@ html {
 .bar {
   min-height: 94px;
 }
-.sleeve {
-  --side: 94px;
-  position: relative;
-  width: calc(var(--side) * 1.48);
-  height: var(--side);
+.masthead .header-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
-  align-self: flex-end;
-  transform: translateY(8px);
+  min-width: 96px;
+  min-height: 80px;
 }
-.sleeve-face {
-  display: grid;
-  place-items: center;
-  position: relative;
-  width: var(--side);
-  height: 100%;
-  background: #244b38;
-  border: 1px solid #82937a;
-  transform: rotate(-6deg);
-  box-shadow:
-    2px 3px #071b15,
-    4px 5px #c46b39;
-}
-.sleeve-face:after {
-  content: "";
-  position: absolute;
-  inset: 4px;
-  border: 1px solid #bbc6a14a;
-  pointer-events: none;
-}
-.sleeve .logo {
-  width: 81%;
-  height: 82%;
-  object-fit: contain;
-  transform: rotate(3deg);
-}
-.vinyl {
-  position: absolute;
-  top: 3%;
-  left: 27%;
-  height: 92%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid #89978a;
-  background:
-    radial-gradient(circle, #13281e 0 3%, #e88a54 4% 24%, transparent 25%),
-    repeating-radial-gradient(circle, transparent 0 3px, #d6d8b129 3.5px 4px),
-    conic-gradient(
-      from 30deg,
-      #0b1914,
-      #465949 14%,
-      #101d17 32% 62%,
-      #526455 80%,
-      #0b1914
-    );
-  transition: transform 0.3s ease-out;
-}
-.sleeve:is(:hover, :focus-visible) .vinyl {
-  transform: translateX(6px) rotate(24deg);
+.header-brand .logo {
+  width: 88px;
+  height: 74px;
 }
 .ticket-nav {
   position: relative;
@@ -746,12 +699,13 @@ p + .button {
     padding: 14px clamp(20px, 5.5vw, 36px);
     gap: 18px;
   }
-  .sleeve {
-    --side: 84px;
-    align-self: center;
-    margin-block: -14px;
-    transform: translateY(15px);
-    z-index: 1;
+  .masthead .header-brand {
+    min-width: 76px;
+    min-height: 56px;
+  }
+  .header-brand .logo {
+    width: 68px;
+    height: 56px;
   }
   .masthead:not(.menu-ready) .bar {
     flex-wrap: wrap;
