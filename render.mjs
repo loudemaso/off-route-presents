@@ -36,7 +36,7 @@ const nav = (current) =>
         `<a href="${pageURL(name)}" ${current.startsWith(pageURL(name)) ? 'aria-current="page"' : ""}>${name}</a>`,
     )
     .join("");
-function layout(path, title, content, cssVersion) {
+export function layout(path, title, content, cssVersion) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10241c"><meta name="description" content="Independent electronic music events and artist management in Colorado. Explore Off Route shows, artists and posts.">
   <title>${title === "Home" ? "Off Route Presents" : title + " | Off Route Presents"}</title><link rel="preload" href="/Resources/Type/shrikhand.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/styles.css?v=${cssVersion}"></head>

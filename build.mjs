@@ -1,4 +1,5 @@
 import { cp, mkdir, rm, writeFile, readFile } from "node:fs/promises";
+import { build } from "esbuild";
 import { createHash } from "node:crypto";
 
 // Code builds never read Notion or modify published content.
@@ -27,3 +28,5 @@ for (const file of [
   });
   await cp(file, "dist/" + file);
 }
+
+await build({entryPoints:["media-upload-client.js"],bundle:true,platform:"browser",format:"esm",outfile:"dist/media-upload.js",minify:true});

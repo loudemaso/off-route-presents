@@ -1,0 +1,107 @@
+import { MemoryStore } from "./helpers.mjs";
+import { createNotionClient } from "../media-import.mjs";
+export const testSources = {
+  media: "11111111-1111-4111-8111-111111111111",
+  events: "22222222-2222-4222-8222-222222222222",
+  artists: "33333333-3333-4333-8333-333333333333",
+  posts: "44444444-4444-4444-8444-444444444444",
+};
+export const relationID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+export const testEnv = {
+  CONTEXT: "branch-deploy",
+  BRANCH: "feature/gallery",
+  MEDIA_UPLOAD_TEST_ENABLED: "isolated",
+  MEDIA_UPLOAD_IDENTITY_READY: "invite-only",
+  MEDIA_UPLOAD_TEST_NOTION_TOKEN: "fake-isolated-test-token",
+  MEDIA_UPLOAD_TEST_SOURCES: JSON.stringify(testSources),
+};
+export function intakeFixture() {
+  const store = new MemoryStore(),
+    rows = [],
+    calls = [],
+    files = [];
+  let failSend = false,
+    failCreate = false,
+    ambiguousCreate = false;
+  const fetchImpl = async (url, options) => {
+    const path = new URL(url).pathname.replace("/v1/", "");
+    const body =
+      options.body instanceof FormData
+        ? options.body
+        : options.body
+          ? JSON.parse(options.body)
+          : null;
+    calls.push({ path, body, headers: options.headers });
+    if (path.startsWith("data_sources/")) {
+      const source = path.split("/")[1];
+      if (source === testSources.media)
+        return Response.json({
+          results: rows.filter(
+            (row) =>
+              row.properties["Import ID"].rich_text[0].text.content ===
+              body.filter.rich_text.equals,
+          ),
+          has_more: false,
+        });
+      return Response.json({
+        results: [
+          {
+            id: relationID,
+            parent: { data_source_id: source },
+            properties: {
+              Name: { title: [{ plain_text: "Test <night> & friends" }] },
+              Status: { status: { name: "Published" } },
+            },
+          },
+          {
+            id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            parent: { data_source_id: source },
+            properties: {
+              Name: { title: [{ plain_text: "Private draft" }] },
+              Status: { status: { name: "Draft" } },
+            },
+          },
+        ],
+        has_more: false,
+      });
+    }
+    if (path === "file_uploads") return Response.json({ id: "upload-test" });
+    if (path === "file_uploads/upload-test/send") {
+      if (failSend) {
+        failSend = false;
+        return new Response(null, {
+          status: 429,
+          headers: { "Retry-After": "1" },
+        });
+      }
+      files.push(Buffer.from(await body.get("file").arrayBuffer()));
+      return Response.json({ status: "uploaded" });
+    }
+    if (path === "pages") {
+      if (failCreate) {
+        failCreate = false;
+        throw Error("network lost");
+      }
+      rows.push({
+        id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        properties: body.properties,
+      });
+      if (ambiguousCreate) {
+        ambiguousCreate = false;
+        throw Error("response lost after commit");
+      }
+      return Response.json(rows.at(-1));
+    }
+    throw Error("Unexpected fake request " + path);
+  };
+  return {
+    store,
+    rows,
+    calls,
+    files,
+    clientFactory: (token) => createNotionClient(token, fetchImpl),
+    failSend: () => (failSend = true),
+    failCreate: () => (failCreate = true),
+    ambiguousCreate: () => (ambiguousCreate = true),
+  };
+}
