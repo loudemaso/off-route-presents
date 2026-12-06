@@ -8,6 +8,9 @@ import {
   requestAccountRecovery,
   completeAccountPassword,
 } from "../media-upload-account.mjs";
+import { renderAccountPage } from "../account-page.mjs";
+import { createAccountPage } from "../netlify/functions/account.mjs";
+import { testBuild, testRuntime } from "./media-upload-fixture.mjs";
 import { renderUploadPage } from "../media-upload-page.mjs";
 
 test("account callbacks are pinned to the stable protected branch with no arbitrary redirect", async () => {
@@ -62,16 +65,34 @@ test("mock recovery works before intake setup and changes only the password afte
   );
   await assert.rejects(completeAccountPassword(sdk, result, "short"));
   const html = renderUploadPage({ mode: "setup" });
-  assert.match(html, /id="upload-recovery"/);
+  assert.doesNotMatch(html, /id="upload-recovery"/);
+  assert.ok(html.includes('href="/sign-in/"'));
   assert.match(html, /id="upload-fields" disabled/);
-  assert.match(html, /id="upload-signin" class="upload-auth" >/);
-  const source = await readFile("media-upload-client.js", "utf8");
-  assert.ok(
-    source.indexOf("processAccountCallback(accountSDK") <
-      source.indexOf('if (mode === "setup") return'),
-  );
+  assert.match(renderAccountPage(), /id="upload-signin" class="upload-auth" >/);
   assert.doesNotMatch(
     await readFile("media-upload-account.mjs", "utf8"),
     /localStorage|sessionStorage|console\.|signup\(/,
   );
+});
+
+test('dedicated account pages are independent of intake credentials and stay branch protected',async()=>{
+const handle=createAccountPage({build:testBuild});
+for(const path of ['/sign-in/','/reset-password/']) {
+const response=await handle(new Request('https://fixture.test'+path),testRuntime);
+assert.equal(response.status,200);
+assert.equal(response.headers.get('cache-control').includes('no-store'),true);
+const html=await response.text();
+assert.match(html,/data-account-page/);
+assert.doesNotMatch(html,/id="upload-batch"|id="upload-fields"/);
+assert.ok(html.includes('src="/account.js"'));
+assert.equal((await handle(new Request('https://fixture.test'+path),{deploy:{context:'production'}})).status,404);
+}
+const reset=renderAccountPage({reset:true});
+assert.match(reset,/id="upload-recovery-help" open/);
+assert.match(reset,/id="upload-signin" class="upload-auth" hidden/);
+assert.equal(allowedAccountPage(ACCOUNT_CALLBACK.replace('/reset-password/','/sign-in/')),true);
+assert.equal(allowedAccountPage(ACCOUNT_CALLBACK.replace('/reset-password/','/media-upload/')),false);
+const client=await readFile('account-client.js','utf8');
+assert.match(client,/Your password was not saved/);
+assert.doesNotMatch(client,/intakeConfig|MEDIA_UPLOAD_|returnTo|searchParams/);
 });

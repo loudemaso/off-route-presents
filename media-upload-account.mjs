@@ -1,11 +1,14 @@
 // Exact, stable branch callback. No redirect/next parameter is accepted.
 export const ACCOUNT_CALLBACK =
-  "https://feature-gallery--off-route-presents.netlify.app/media-upload/";
+  "https://feature-gallery--off-route-presents.netlify.app/reset-password/";
 export function allowedAccountPage(href) {
   try {
     const url = new URL(href);
     return (
-      url.origin + url.pathname === ACCOUNT_CALLBACK &&
+      [
+        ACCOUNT_CALLBACK,
+        ACCOUNT_CALLBACK.replace("/reset-password/", "/sign-in/"),
+      ].includes(url.origin + url.pathname) &&
       !url.username &&
       !url.password
     );
@@ -16,14 +19,14 @@ export function allowedAccountPage(href) {
 export async function processAccountCallback(sdk, href) {
   if (!allowedAccountPage(href))
     throw Error(
-      "Use the protected branch Media Upload address for account actions.",
+      "Use the protected branch account address for account actions.",
     );
   return sdk.handleAuthCallback();
 }
 export async function requestAccountRecovery(sdk, email, href) {
   if (!allowedAccountPage(href))
     throw Error(
-      "Use the protected branch Media Upload address for account actions.",
+      "Use the protected branch account address for account actions.",
     );
   if (
     typeof email !== "string" ||

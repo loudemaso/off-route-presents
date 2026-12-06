@@ -61,3 +61,9 @@ The build bundles non-secret branch/context/site/deploy/commit metadata into Fun
 Optional `MEDIA_UPLOAD_MODE=isolated-test` retains the prior test-only mode with `MEDIA_UPLOAD_TEST_ENABLED=isolated`, `MEDIA_UPLOAD_TEST_NOTION_TOKEN`, and `MEDIA_UPLOAD_TEST_SOURCES` JSON. Those sources must be distinct from all known active IDs, and the test credential must be separate. Automated tests inject fake Identity, Notion and stores; no duplicate live table or live credential is required for them. Active mode never falls back to isolated mode on invalid configuration.
 
 Artists, Events and Posts keep direct Cover Image fields/uploads permanently. Optional Cover Media coexists; neither deployment nor intake renames, clears or removes them.
+
+## Dedicated account pages
+
+Sign-in now lives at /sign-in/ and requesting/completing recovery lives at /reset-password/ on the stable protected feature-gallery branch. Neither page depends on intake configuration or an uploader role. Both retain the strict build/runtime branch guard and outer Netlify protection. Successful login returns only to /media-upload/; no arbitrary next URL is accepted. Old /media-upload/ callback fragments move in-browser to the fixed reset page without sending tokens to application endpoints or storing them.
+
+The official SDK still controls emails and recovery. Default emails may point to the production homepage; the self-service address-bar procedure above now uses https://feature-gallery--off-route-presents.netlify.app/reset-password/ before the fragment. No email templates or production pages were changed. Moving forms does not resolve or prove resolution of Netlify authorization errors: observed recovery verification succeeded, but subsequent password-update requests received 401. The reset page explicitly reports unsaved passwords; live completion remains unverified and requires the owner in their own browser. Do not collect their password or recovery link.

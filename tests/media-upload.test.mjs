@@ -316,7 +316,7 @@ test("private page exposes no public navigation link, disables unconfigured inta
     ).status,
     404,
   );
-  const source = await readFile("media-upload-client.js", "utf8");
+  const source = await readFile("account-client.js", "utf8");
   assert.doesNotMatch(source, /signup\(/);
   assert.match(source, /processAccountCallback\(accountSDK/);
   assert.match(source, /completeAccountPassword\(\s*accountSDK/);

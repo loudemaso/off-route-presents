@@ -49,3 +49,12 @@ await build({
   outfile: "dist/media-upload.js",
   minify: true,
 });
+
+await build({
+  entryPoints: ["account-client.js"],
+  bundle: true,
+  platform: "browser",
+  format: "esm",
+  outfile: "dist/account.js",
+  minify: true,
+});
