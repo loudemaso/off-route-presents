@@ -11,6 +11,8 @@ Notion edits content. GitHub owns code and brand assets. One Netlify project ser
 - CMS images use content-addressed `/content-images/` originals. Netlify Image CDN supplies responsive WebP derivatives, with lazy loading below the fold. Brand originals stay in `Resources/Brand/` unchanged.
 - Functions deploy directly from `netlify/functions`. Each bundle contains only its imported code and dependencies. Build output contains only the design assets the site uses.
 
+Artists, Events and Posts keep their direct `Cover Image` fields and existing uploads permanently. Optional `Cover Media` can coexist; deployment does not rename, clear or delete these fields. See [cover staging](COVER-MEDIA-STAGING.md).
+
 ## Editing and publishing
 
 The editor-facing instructions are in the [Publishing Guide](https://www.notion.so/41d27987112881249b59c922918684a7).
