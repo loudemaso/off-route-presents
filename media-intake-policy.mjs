@@ -1,10 +1,5 @@
-import {
-  IntakeError,
-  idKey,
-  isID,
-  fingerprint,
-  TRANSFER_LIMIT,
-} from "./media-import.mjs";
+import { createHash } from "node:crypto";
+import { IntakeError, idKey, isID, PHOTO_LIMIT } from "./media-import.mjs";
 
 // Verified against the existing Off Route Notion schemas. Never supplied by a browser or destination env var.
 export const ACTIVE_MEDIA_SOURCES = Object.freeze({
@@ -28,7 +23,11 @@ const denied = () => {
     "policy",
   );
 };
-export function restrictIntakeClient(transport, sources) {
+export function restrictIntakeClient(
+  transport,
+  sources,
+  { plainIntake = false } = {},
+) {
   const uploads = new Map();
   const related = Object.fromEntries(kinds.map((kind) => [kind, new Set()]));
   return async (path, payload, options = {}) => {
@@ -62,6 +61,7 @@ export function restrictIntakeClient(transport, sources) {
         )
           denied();
       } else if (
+        plainIntake ||
         !kind ||
         !onlyKeys(filter, ["property", "status"]) ||
         filter.property !== "Status" ||
@@ -84,14 +84,30 @@ export function restrictIntakeClient(transport, sources) {
     }
     if (path === "file_uploads") {
       if (
-        !onlyKeys(payload, ["mode", "filename", "content_type"]) ||
-        payload.mode !== "single_part" ||
+        !onlyKeys(payload, [
+          "mode",
+          "filename",
+          "content_type",
+          "number_of_parts",
+        ]) ||
+        !["single_part", "multi_part"].includes(payload.mode) ||
+        (payload.mode === "multi_part"
+          ? !Number.isInteger(payload.number_of_parts) ||
+            payload.number_of_parts < 2 ||
+            payload.number_of_parts > 10
+          : payload.number_of_parts !== undefined) ||
         typeof payload.filename !== "string" ||
         !mimeTypes.includes(payload.content_type)
       )
         denied();
       const result = await transport(path, payload, options);
-      uploads.set(result.id, { type: payload.content_type });
+      uploads.set(result.id, {
+        type: payload.content_type,
+        parts: payload.number_of_parts || 1,
+        next: 1,
+        size: 0,
+        digest: createHash("sha256"),
+      });
       return result;
     }
     const send = /^file_uploads\/([a-z0-9-]+)\/send$/i.exec(path);
@@ -105,17 +121,50 @@ export function restrictIntakeClient(transport, sources) {
         payload ||
         !file ||
         typeof file.arrayBuffer !== "function" ||
-        file.size > TRANSFER_LIMIT ||
+        file.size > 20 * 1024 * 1024 ||
+        upload.size + file.size > PHOTO_LIMIT ||
+        (upload.parts > 1 &&
+          (form.get("part_number") !== String(upload.next) ||
+            upload.next > upload.parts ||
+            (upload.next < upload.parts && file.size < 5 * 1024 * 1024))) ||
         !file.size ||
         file.type !== upload.type ||
-        [...form.keys()].some((key) => key !== "file") ||
+        [...form.keys()].some(
+          (key) =>
+            !["file", ...(upload.parts > 1 ? ["part_number"] : [])].includes(
+              key,
+            ),
+        ) ||
+        (upload.parts > 1 && form.getAll("part_number").length !== 1) ||
         form.getAll("file").length !== 1
       )
         denied();
-      const hash = fingerprint(Buffer.from(await file.arrayBuffer()));
+      const bytes = Buffer.from(await file.arrayBuffer());
+      const result = await transport(path, payload, options);
+      upload.digest.update(bytes);
+      upload.size += bytes.length;
+      upload.next++;
+      if (upload.parts === 1 && result.status === "uploaded") {
+        upload.hash = upload.digest.digest("hex");
+        upload.sent = true;
+      }
+      return result;
+    }
+    const complete = /^file_uploads\/([a-z0-9-]+)\/complete$/i.exec(path);
+    if (complete) {
+      const upload = uploads.get(complete[1]);
+      if (
+        !upload ||
+        upload.sent ||
+        upload.parts < 2 ||
+        upload.next !== upload.parts + 1 ||
+        !onlyKeys(payload, []) ||
+        options.form
+      )
+        denied();
       const result = await transport(path, payload, options);
       if (result.status === "uploaded") {
-        upload.hash = hash;
+        upload.hash = upload.digest.digest("hex");
         upload.sent = true;
       }
       return result;
@@ -150,7 +199,12 @@ export function restrictIntakeClient(transport, sources) {
         p["Import ID"]?.rich_text?.[0]?.text?.content !== upload.hash
       )
         denied();
-      for (const kind of kinds) {
+      if (
+        plainIntake &&
+        ["Credit", "Events", "Artists", "Posts"].some((key) => key in p)
+      )
+        denied();
+      for (const kind of plainIntake ? [] : kinds) {
         const relation = p[kind[0].toUpperCase() + kind.slice(1)]?.relation;
         if (
           !Array.isArray(relation) ||

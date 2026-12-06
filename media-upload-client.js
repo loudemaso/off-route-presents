@@ -27,16 +27,11 @@ if (workspace) {
       ...options,
     });
     const data = await response.json();
-    if (!response.ok) throw Error(data.error || "Intake is unavailable.");
+    if (!response.ok)
+      throw Object.assign(Error(data.error || "Intake is unavailable."), {
+        code: data.code,
+      });
     return data;
-  };
-  const details = () => {
-    const result = { credit: batch.elements.credit.value.trim() };
-    for (const kind of ["events", "artists", "posts"])
-      result[kind] = [...batch.elements[kind].selectedOptions].map(
-        (o) => o.value,
-      );
-    return result;
   };
   function update() {
     start.disabled =
@@ -88,18 +83,24 @@ if (workspace) {
       remove.addEventListener("click", () => {
         if (busy) return;
         items = items.filter((i) => i !== item);
+        if (item.session)
+          request("chunks/cancel", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: item.session }),
+          }).catch(() => {});
         li.remove();
         update();
       });
       if (
         !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
         !file.size ||
-        file.size > 3_000_000
+        file.size > 50_000_000
       )
         state(
           item,
           "rejected",
-          "Choose a JPEG, PNG or WebP photo up to 3 MB. Export a smaller copy; no resizing happens here.",
+          "Choose a JPEG, PNG or WebP photo up to 50 MB. Originals are not resized.",
         );
       else state(item, "queued", "Ready to upload");
     }
@@ -114,55 +115,84 @@ if (workspace) {
       if (mode !== "ready" || fields.disabled || busy) return;
       if (event === "drop") addFiles(e.dataTransfer.files);
     });
-  function transfer(item, metadata) {
-    return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/api/media-upload/photo");
-      xhr.timeout = 55000;
-      xhr.responseType = "json";
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) {
-          item.progress.value = Math.round((e.loaded / e.total) * 100);
-          item.status.textContent =
-            e.loaded === e.total
-              ? "Transfer complete — saving Draft in Notion…"
-              : `Uploading ${item.progress.value}%`;
-        }
-      };
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.response);
-        else
-          reject(
-            Object.assign(
-              Error(
-                xhr.response?.error ||
-                  "Upload did not finish. Check status before retrying.",
-              ),
-              {
-                code: xhr.response?.code,
-                retryAfter: Number(xhr.getResponseHeader("Retry-After")),
-              },
-            ),
-          );
-      };
-      xhr.onerror = xhr.ontimeout = () =>
-        reject(
-          Object.assign(
-            Error("Connection interrupted. Check status before retrying."),
-            { code: "reconcile" },
-          ),
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  async function transfer(item) {
+    if (!item.session) {
+      const session = await request("chunks/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: item.file.name,
+          size: item.file.size,
+          hash: item.hash,
+        }),
+      });
+      item.session = session.id;
+      item.chunkSize = session.chunkSize;
+    }
+    const current = await request("chunks/status?id=" + item.session);
+    if (["draft", "duplicate"].includes(current.state)) return current;
+    if (["failed", "review"].includes(current.state)) {
+      item.session = null;
+      if (current.state === "review")
+        throw Object.assign(Error(current.message), { code: "reconcile" });
+      return transfer(item);
+    }
+    if (current.state === "transferring") {
+      for (
+        let offset = 0, index = 0;
+        offset < item.file.size;
+        offset += item.chunkSize, index++
+      ) {
+        const chunk = item.file.slice(offset, offset + item.chunkSize);
+        await request(`chunks/chunk?id=${item.session}&index=${index}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: chunk,
+        });
+        item.progress.value = Math.round(
+          (Math.min(item.file.size, offset + chunk.size) / item.file.size) *
+            100,
         );
-      const form = new FormData();
-      form.append("photo", item.file, item.file.name);
-      form.append("metadata", JSON.stringify(metadata));
-      xhr.send(form);
-    });
+        item.status.textContent = `Uploading ${item.progress.value}%`;
+      }
+      // Netlify acknowledges a background invocation with an empty 202 response.
+      const started = await fetch("/api/media-upload/process", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.session }),
+      });
+      if (!started.ok)
+        throw Error("Processing could not start. Retry to check this upload.");
+    }
+    item.status.textContent = "Transfer complete — saving Draft in Notion…";
+    for (let attempt = 0; attempt < 480; attempt++) {
+      await pause(2000);
+      const status = await request("chunks/status?id=" + item.session);
+      if (["draft", "duplicate"].includes(status.state)) return status;
+      if (status.state === "transferring" && attempt >= 5)
+        throw Error(
+          "Processing did not start. Retry to resume this upload, or reload to refresh your Netlify session.",
+        );
+      if (["failed", "review"].includes(status.state)) {
+        if (status.state === "failed") item.session = null;
+        throw Object.assign(Error(status.message), {
+          code: status.state === "review" ? "reconcile" : status.code,
+        });
+      }
+    }
+    throw Object.assign(
+      Error(
+        "Processing is taking longer than expected. Check status before resending.",
+      ),
+      { code: "reconcile" },
+    );
   }
   async function run(selected) {
     if (busy) return;
     busy = true;
     fields.disabled = true;
-    const metadata = details();
     for (const item of items) {
       item.retry.disabled = true;
       item.remove.disabled = true;
@@ -178,9 +208,10 @@ if (workspace) {
             new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
             (b) => b.toString(16).padStart(2, "0"),
           ).join("");
-          const result = await transfer(item, metadata);
+          const result = await transfer(item);
           state(item, result.state, result.message);
         } catch (error) {
+          if (error.code === "expired") item.session = null;
           state(
             item,
             error.code === "reconcile" ? "review" : "failed",
@@ -235,23 +266,7 @@ if (workspace) {
       if (mode === "setup") return;
       if (mode === "ready") {
         fields.disabled = true;
-        const data = await request("options");
-        for (const kind of ["events", "artists", "posts"]) {
-          const select = batch.elements[kind];
-          for (const item of data.options[kind]) {
-            const option = document.createElement("option");
-            option.value = item.id;
-            option.textContent = item.name;
-            select.append(option);
-          }
-          if (!data.options[kind].length) {
-            select.disabled = true;
-            select.setAttribute(
-              "aria-label",
-              kind + " — no published test items",
-            );
-          }
-        }
+        await request("chunks/config");
         fields.disabled = false;
         update();
       }

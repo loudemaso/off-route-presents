@@ -3,6 +3,8 @@ import { basename, extname } from "node:path";
 import sharp from "sharp";
 
 export const TRANSFER_LIMIT = 3_000_000;
+export const PHOTO_LIMIT = 50_000_000;
+export const NOTION_PART_SIZE = 10 * 1024 * 1024;
 export class IntakeError extends Error {
   constructor(message, status = 400, code = "invalid") {
     super(message);
@@ -117,7 +119,7 @@ export function createNotionClient(token, fetchImpl = fetch) {
         ...(!form && { "Content-Type": "application/json" }),
       },
       body: form || (payload ? JSON.stringify(payload) : undefined),
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(form ? 60000 : 12000),
     });
     if (!response.ok) {
       const error = new IntakeError(
@@ -175,6 +177,7 @@ export async function importPhoto({
   destinationLabel = "isolated Media",
   maxBytes = TRANSFER_LIMIT,
   allowedFormats = ["jpeg", "png", "webp"],
+  plainIntake = false,
 }) {
   const photo = await inspectPhoto(bytes, filename, maxBytes, allowedFormats);
   const metadata = normalizeMetadata(input);
@@ -184,7 +187,15 @@ export async function importPhoto({
     page_size: 2,
   });
   if (existing.results.length)
-    return { ...duplicateResult(existing.results, metadata), hash: photo.hash };
+    return {
+      ...(plainIntake
+        ? {
+            state: "duplicate",
+            message: "Already imported. Existing Media item left unchanged.",
+          }
+        : duplicateResult(existing.results, metadata)),
+      hash: photo.hash,
+    };
   let claim;
   const prior = await receipts.getWithMetadata(key, {
     type: "json",
@@ -215,14 +226,37 @@ export async function importPhoto({
     );
   let creating = false;
   try {
+    const multipart = bytes.length > 20 * 1024 * 1024;
+    const parts = multipart ? Math.ceil(bytes.length / NOTION_PART_SIZE) : 1;
     const upload = await client("file_uploads", {
-      mode: "single_part",
+      mode: multipart ? "multi_part" : "single_part",
       filename,
       content_type: photo.type,
+      ...(multipart ? { number_of_parts: parts } : {}),
     });
-    const form = new FormData();
-    form.append("file", new Blob([bytes], { type: photo.type }), filename);
-    const sent = await client(`file_uploads/${upload.id}/send`, null, { form });
+    let sent;
+    for (let part = 0; part < parts; part++) {
+      const form = new FormData();
+      form.append(
+        "file",
+        new Blob(
+          [
+            multipart
+              ? bytes.subarray(
+                  part * NOTION_PART_SIZE,
+                  (part + 1) * NOTION_PART_SIZE,
+                )
+              : bytes,
+          ],
+          { type: photo.type },
+        ),
+        filename,
+      );
+      if (multipart) form.append("part_number", String(part + 1));
+      sent = await client(`file_uploads/${upload.id}/send`, null, { form });
+    }
+    if (multipart)
+      sent = await client(`file_uploads/${upload.id}/complete`, {});
     if (sent.status !== "uploaded")
       throw new IntakeError(
         "Notion has not confirmed this attachment. Retry shortly.",
@@ -254,6 +288,9 @@ export async function importPhoto({
       properties[kind[0].toUpperCase() + kind.slice(1)] = {
         relation: metadata[kind].map((id) => ({ id })),
       };
+    if (plainIntake)
+      for (const key of ["Credit", "Events", "Artists", "Posts"])
+        delete properties[key];
     creating = true;
     await client("pages", {
       parent: { type: "data_source_id", data_source_id: source },

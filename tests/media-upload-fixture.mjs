@@ -77,6 +77,7 @@ export function intakeFixture(sources = testSources) {
       files.push(Buffer.from(await body.get("file").arrayBuffer()));
       return Response.json({ status: "uploaded" });
     }
+    if (path === "file_uploads/upload-test/complete") return Response.json({status:"uploaded"});
     if (path === "pages") {
       if (failCreate) {
         failCreate = false;
