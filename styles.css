@@ -260,8 +260,7 @@ h2 span {
   background: #18251c;
 }
 .crowd,
-.wash,
-.contours {
+.wash {
   position: absolute;
   inset: 0;
   height: 100%;
@@ -283,14 +282,6 @@ h2 span {
       transparent
     ),
     linear-gradient(0deg, rgba(12, 23, 17, 0.3), transparent 40%);
-}
-.contours {
-  width: 32%;
-  fill: none;
-  stroke: #e9d9b6;
-  stroke-width: 1;
-  opacity: 0.18;
-  z-index: -1;
 }
 .hero-inner {
   position: relative;
@@ -449,10 +440,6 @@ p + .button {
 }
 .intro h1 {
   font-size: clamp(3.3rem, 7.5vw, 8rem);
-}
-.intro .contours {
-  left: auto;
-  right: 0;
 }
 .article {
   max-width: 740px;

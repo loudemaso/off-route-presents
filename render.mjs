@@ -29,7 +29,6 @@ const nav = (current) =>
         `<a href="${pageURL(name)}" ${current.startsWith(pageURL(name)) ? 'aria-current="page"' : ""}>${name}</a>`,
     )
     .join("");
-const contactContours = `<svg class="contours" viewBox="0 0 500 620" preserveAspectRatio="none" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<path transform="translate(${i * 11 - 100},${i * 5 - 50})" d="M20 -40 C 280 60,-180 105,80 210 S 290 315,125 390 S 85 535,210 660"/>`).join("")}</svg>`;
 const contactLink = (topic) =>
   "mailto:" + email + "?subject=" + encodeURIComponent(topic);
 function layout(path, title, content, cssVersion) {
@@ -43,8 +42,8 @@ function layout(path, title, content, cssVersion) {
   </div></header><script src="/menu.js" defer></script><script src="/gallery.js" defer></script>
   <main id="main">${content}</main><footer><div class="wrap foot"><a class="brand" href="/">${logo()}</a><p>Independent electronic music<br>Colorado</p><nav aria-label="Footer">${nav(path)}</nav></div></footer></body></html>`;
 }
-const heading = (label, title, summary, decoration = "") =>
-  `<section class="intro"><div class="wrap">${kicker(label)}<h1>${title}</h1><p>${summary}</p></div>${decoration}</section>`;
+const heading = (label, title, summary) =>
+  `<section class="intro"><div class="wrap">${kicker(label)}<h1>${title}</h1><p>${summary}</p></div></section>`;
 const detail = (kind, item) => "/" + kind + "/" + item.slug + "/";
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Denver",
@@ -91,7 +90,7 @@ const related = (label, html) => {
 };
 const contactPage = () => [
   "About and contact",
-  `${heading("About Off Route", "Get in touch.", "Off Route Presents brings people together through independent electronic shows and artist management in Colorado.", contactContours)}<section class="paper block"><div class="wrap"><h2>Contact Brie<span>.</span></h2><p>For a set, a collaboration or a question about a show.</p><a class="email" href="mailto:${email}">${email}</a><div class="inquiries">${["Artist management", "Artist booking", "Events and partnerships", "General inquiry"].map((label) => `<a class="rule-link" href="${contactLink(label)}">${label}</a>`).join("")}</div></div></section>`,
+  `${heading("About Off Route", "Get in touch.", "Off Route Presents brings people together through independent electronic shows and artist management in Colorado.")}<section class="paper block"><div class="wrap"><h2>Contact Brie<span>.</span></h2><p>For a set, a collaboration or a question about a show.</p><a class="email" href="mailto:${email}">${email}</a><div class="inquiries">${["Artist management", "Artist booking", "Events and partnerships", "General inquiry"].map((label) => `<a class="rule-link" href="${contactLink(label)}">${label}</a>`).join("")}</div></div></section>`,
 ];
 
 export function parseRoute(path) {

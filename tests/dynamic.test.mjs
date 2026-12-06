@@ -363,8 +363,8 @@ test("homepage keeps a static banner and event cards outside it", async () => {
   assert.doesNotMatch(css, /@keyframes ambient|\.pinned/);
 });
 
-test("requested page headers omit contours while Contact retains its treatment", () => {
-  for (const path of ["/", "/gallery/", "/events/", "/artists/", "/posts/", "/events/test-event/", "/artists/test-artist/", "/posts/test-post/"]) {
+test("page headers including Contact omit decorative contours", () => {
+  for (const path of ["/", "/contact/", "/gallery/", "/events/", "/artists/", "/posts/", "/events/test-event/", "/artists/test-artist/", "/posts/test-post/"]) {
     const html = page(path);
     assert.ok(html, path);
     assert.doesNotMatch(html, /class="contours"/, path);
@@ -375,5 +375,6 @@ test("requested page headers omit contours while Contact retains its treatment",
   assert.match(hero, /class="crowd"/);
   assert.match(hero, /class="wash"/);
   assert.match(hero, /class="wrap hero-inner"/);
-  assert.match(page("/contact/"), /class="contours"/);
+  assert.match(page("/contact/"), /<h1>Get in touch\.<\/h1>/);
+  assert.match(page("/contact/"), /href="mailto:brie@offroutepresents.com"/);
 });
