@@ -16,5 +16,6 @@ export function galleryGrid(items) {
 export function gallerySection(content, kind, item) {
   const items = galleryItems(content, kind, item.id);
   if (!items.length) return "";
-  return `<section class="paper block"><div class="wrap"><div class="section-head"><h2>Gallery</h2><a class="rule-link" href="/gallery/?${kind}=${encodeURIComponent(item.id)}">View full gallery (${items.length})</a></div>${galleryGrid(items.slice(0, 3))}</div></section>`;
+  const more = items.slice(3);
+  return `<section class="paper block"><div class="wrap"><div class="section-head"><h2>Gallery</h2></div>${galleryGrid(items.slice(0, 3))}${more.length ? `<details class="gallery-more"><summary>Show ${more.length} more photos and videos</summary>${galleryGrid(more)}</details>` : ""}</div></section>`;
 }

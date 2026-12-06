@@ -1000,21 +1000,6 @@ p + .button {
   color: white;
   padding: 0.5rem;
 }
-.gallery-filters {
-  display: flex;
-  gap: 1rem;
-  align-items: end;
-  flex-wrap: wrap;
-  margin-bottom: 2rem;
-}
-.gallery-filters label {
-  display: grid;
-  gap: 0.5rem;
-}
-.gallery-filters select {
-  padding: 0.8rem;
-  max-width: 100%;
-}
 .gallery-viewer {
   width: 90vw;
   max-width: 1200px;
@@ -1055,4 +1040,20 @@ p + .button {
   .gallery-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.gallery-more {
+  margin-top: 1.5rem;
+}
+.gallery-more summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 0.8rem 0;
+}
+.gallery-more summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+.gallery-more[open] summary {
+  margin-bottom: 1rem;
 }

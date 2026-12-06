@@ -22,7 +22,6 @@ export function createSite({
         content,
         assetVersion,
         new Date(),
-        new URL(request.url).searchParams,
       );
       return new Response(
         request.method === "HEAD" ? null : html || "Page not found",

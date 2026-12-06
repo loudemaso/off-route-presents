@@ -29,17 +29,11 @@ document.querySelectorAll(".gallery-open").forEach((button) =>
     dialog.showModal();
   }),
 );
-document.querySelectorAll(".gallery-filters select").forEach((select) =>
-  select.addEventListener("change", () => {
-    document.querySelectorAll(".gallery-filters select").forEach((other) => {
-      if (other !== select) other.value = "";
-    });
-  }),
-);
-
 dialog.addEventListener("keydown", (event) => {
   if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-  const buttons = [...document.querySelectorAll(".gallery-open")];
+  const buttons = [...document.querySelectorAll(".gallery-open")].filter(
+    button => !button.closest("details:not([open])"),
+  );
   const current = buttons.indexOf(active);
   const next =
     (current + (event.key === "ArrowRight" ? 1 : -1) + buttons.length) %

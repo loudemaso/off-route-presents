@@ -110,33 +110,22 @@ export function renderPage(
   content,
   cssVersion,
   now = new Date(),
-  filters = new URLSearchParams(),
 ) {
   const route = parseRoute(path);
   if (!route) return null;
   path = route.path;
   if (path === "/contact/") return layout(path, ...contactPage(), cssVersion);
   if (path === "/gallery/") {
-    const kind = ["events", "artists", "posts"].find((k) => filters.get(k));
-    const id = kind && filters.get(kind);
-    const selected = kind && content[kind].find((item) => item.id === id);
-    const items = kind && !selected ? [] : galleryItems(content, kind, id);
-    const options = (k) =>
-      content[k]
-        .map(
-          (i) =>
-            `<option value="${i.id}" ${kind === k && id === i.id ? "selected" : ""}>${i.name}</option>`,
-        )
-        .join("");
+    const items = galleryItems(content);
     return layout(
       path,
       "Gallery",
       heading(
         "Off Route",
         "Gallery.",
-        selected ? selected.name : "Moments from the dance floor.",
+        "Moments from the dance floor.",
       ) +
-        `<section class="paper block"><div class="wrap"><form class="gallery-filters" action="/gallery/"><label>Event<select name="events"><option value="">All events</option>${options("events")}</select></label><label>Artist<select name="artists"><option value="">All artists</option>${options("artists")}</select></label><button class="button">Filter</button><a href="/gallery/">Clear filters</a></form>${items.length ? galleryGrid(items) : "<p>Photos coming soon.</p>"}</div></section>`,
+        `<section class="paper block"><div class="wrap">${items.length ? galleryGrid(items) : "<p>Photos coming soon.</p>"}</div></section>`,
       cssVersion,
     );
   }

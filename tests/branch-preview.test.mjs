@@ -11,7 +11,7 @@ import { previewContent } from "../preview-content.mjs";
 
 for (const contextName of ["deploy-preview", "branch-deploy"]) {
   const context = { deploy: { context: contextName } };
-  test(`${contextName} renders shared catalog, filters and associated pages without storage access`, async (t) => {
+  test(`${contextName} renders the unfiltered shared archive and associated pages without storage access`, async (t) => {
     t.mock.method(globalThis, "fetch", async (url, options) => {
       assert.equal(url, CATALOG_URL);
       assert.equal(options.cache, "no-store");
@@ -25,8 +25,12 @@ for (const contextName of ["deploy-preview", "branch-deploy"]) {
       assert.equal(response.status, 200, path);
       assert.match(await response.text(), /class="gallery-open"/, path);
     }
-    const empty = await site(new Request("https://preview.example/gallery/?events=missing"), context);
-    assert.doesNotMatch(await empty.text(), /class="gallery-open"/);
+    for (const query of ["", "events=missing", "artists=missing", "posts=missing", "events=event-1&artists=missing"]) {
+      const archive = await site(new Request(`https://preview.example/gallery/?${query}`), context);
+      const html = await archive.text();
+      assert.equal((html.match(/class="gallery-open"/g) || []).length, 6);
+      assert.doesNotMatch(html, /gallery-filters|<select|Clear filters/);
+    }
     assert.throws(() => contentStore(context), /only on the production/);
     await assert.rejects(writableStore(context), /only on the production/);
   });
