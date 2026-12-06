@@ -953,15 +953,6 @@ p + .button {
   }
 }
 
-.gallery-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.5rem;
-}
-.gallery-grid figure {
-  margin: 0;
-  min-width: 0;
-}
 .gallery-open {
   position: relative;
   display: block;
@@ -974,16 +965,10 @@ p + .button {
 }
 .gallery-open img {
   width: 100%;
-  aspect-ratio: 4/3;
-  object-fit: cover;
+  height: auto;
+  aspect-ratio: auto;
+  object-fit: contain;
   display: block;
-}
-.gallery-grid figcaption {
-  padding-top: 0.6rem;
-}
-.gallery-grid small {
-  display: block;
-  opacity: 0.7;
 }
 .video-poster {
   display: grid;
@@ -1057,17 +1042,8 @@ p + .button {
   aspect-ratio: 16/9;
   border: 0;
 }
-@media (max-width: 700px) {
-  .gallery-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.8rem;
-  }
-}
-@media (max-width: 420px) {
-  .gallery-grid {
-    grid-template-columns: 1fr;
-  }
-}
+
+
 
 .gallery-more {
   margin-top: 1.5rem;
@@ -1085,7 +1061,7 @@ p + .button {
   margin-bottom: 1rem;
 }
 
-/* The archive uses natural image ratios; related-page grids keep their layout. */
+/* Shared natural-ratio layout for the archive and related media. */
 .gallery-collage {
   display: flex;
   flex-wrap: wrap;
@@ -1101,12 +1077,6 @@ p + .button {
 .gallery-collage::after {
   content: "";
   flex: 999 1 0;
-}
-.gallery-collage .gallery-open img {
-  width: 100%;
-  height: auto;
-  aspect-ratio: auto;
-  object-fit: contain;
 }
 .gallery-collage .video-poster {
   aspect-ratio: 16/9;
