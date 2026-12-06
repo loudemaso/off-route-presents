@@ -11,11 +11,17 @@ export function galleryItems(content, kind, id) {
     );
 }
 export function galleryGrid(items, { archive = false } = {}) {
-  return '<div class="' + (archive ? "gallery-collage" : "gallery-grid") + '">' + items.map(item => {
+  let eagerImages = 0;
+  return '<div class="' + (archive ? "gallery-collage" : "gallery-grid") + '">' + items.map((item, index) => {
+    // Limit eager loading to two actual images within the first three tiles.
+    // Posterless videos never pull distant images into the first-load budget.
+    const eager = Boolean(archive && index < 3 && item.image && eagerImages < 2);
+    const highPriority = eager && eagerImages === 0;
+    if (eager) eagerImages++;
     const ratio = Number.isFinite(item.imageWidth) && Number.isFinite(item.imageHeight) && item.imageWidth > 0 && item.imageHeight > 0
       ? item.imageWidth / item.imageHeight : item.video ? 16 / 9 : 1;
     return '<figure' + (archive ? ' style="--gallery-ratio:' + ratio.toFixed(4) + '"' : "") + '><button class="gallery-open" data-image="' + (item.image || "") + '" data-video="' + (item.video || "") + '" data-credit="' + (item.credit || "") + '" aria-label="Open ' + item.name + '">' +
-      (item.image ? imageTag({ ...item, alt: item.name }, archive ? { sizes: "(max-width:540px) 89vw, (max-width:850px) 60vw, 800px", widths: [400, 800, 1280] } : {}) : '<span class="video-poster">Play video</span>') +
+      (item.image ? imageTag({ ...item, alt: item.name }, archive ? { eager, highPriority, sizes: "(max-width:540px) 89vw, (max-width:850px) 60vw, 800px", widths: [400, 800, 1280] } : {}) : '<span class="video-poster">Play video</span>') +
       (item.video && item.image ? '<span class="play-label">Play video</span>' : "") + '</button>' +
       (archive ? "" : '<figcaption>' + (item.name || "") + (item.credit ? '<small>' + item.credit + '</small>' : "") + '</figcaption>') + '</figure>';
   }).join("") + '</div>';
