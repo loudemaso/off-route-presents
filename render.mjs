@@ -8,11 +8,17 @@ const stage = photo("forest-dance-floor");
 const email = "brie@offroutepresents.com";
 const navigation = ["Events", "Artists", "Posts", "Gallery", "Contact"];
 const pageHeadlines = {
-  Events: "Catch the next show",
+  Events: "See you there!",
   Artists: "Meet our artists",
   Posts: "See what’s new",
   Gallery: "Relive the moment",
   Contact: "Get in touch",
+};
+const accentedHeadline = (title) => {
+  const punctuation = title.endsWith("!") ? "!" : ".";
+  const text = title.endsWith("!") ? title.slice(0, -1) : title;
+  const split = text.lastIndexOf(" ") + 1;
+  return text.slice(0, split) + `<span class="headline-tail">${text.slice(split)}<span class="headline-accent">${punctuation}</span></span>`;
 };
 const pageURL = (name) => "/" + name.toLowerCase() + "/";
 const logo = (eager = false) =>
@@ -95,7 +101,7 @@ const related = (label, html) => {
 };
 const contactPage = () => [
   "About and contact",
-  `${heading("Contact", pageHeadlines.Contact, `Questions or ideas? Email Brie at <a class="contact-email" href="mailto:${email}">${email}</a>.`)}`,
+  `${heading("Contact", accentedHeadline(pageHeadlines.Contact), `Questions or ideas? Email Brie at <a class="contact-email" href="mailto:${email}">${email}</a>.`)}`,
 ];
 
 export function parseRoute(path) {
@@ -124,7 +130,7 @@ export function renderPage(
     return layout(
       path,
       "Gallery",
-      heading("Gallery", pageHeadlines.Gallery) +
+      heading("Gallery", accentedHeadline(pageHeadlines.Gallery)) +
         `<section class="paper block"><div class="wrap">${items.length ? galleryGrid(items, { archive: true, content }) : "<p>Photos coming soon.</p>"}</div></section>`,
       cssVersion,
     );
@@ -220,29 +226,29 @@ export function renderPage(
       "Home",
       `<section class="hero">${photoTag({ image: stage, alt: "A crowd gathered under amber lights at an outdoor electronic show" }, { className: "crowd", eager: true, widths: [768, 1280, 1920], sizes: "100vw" })}<div class="wash"></div>
   <div class="wrap hero-inner"><div class="hero-copy">${kicker("Colorado / Independent electronic music")}<h1>Take the<br><em>long way.</em></h1><p>Underground shows and artist management.<br>For the ones who follow the sound.</p>${button("Explore events", "/events/")}</div></div></section>
-  <section class="paper shows"><div class="wrap">${kicker("Events")}<div class="section-head"><h2>${pageHeadlines.Events}</h2><a class="rule-link" href="/events/">All events</a></div><div class="show-grid">${upcoming().slice(0, 3).map(showCard).join("") || "<p>New dates coming soon.</p>"}</div></div></section>
-  <section class="artists"><div class="wrap">${kicker("Artists")}<div class="section-head"><h2>${pageHeadlines.Artists}</h2><a class="rule-link" href="/artists/">All artists</a></div><div class="people-grid">${artists
+  <section class="paper shows"><div class="wrap">${kicker("Events")}<div class="section-head"><h2>${accentedHeadline(pageHeadlines.Events)}</h2><a class="rule-link" href="/events/">All events</a></div><div class="show-grid">${upcoming().slice(0, 3).map(showCard).join("") || "<p>New dates coming soon.</p>"}</div></div></section>
+  <section class="artists"><div class="wrap">${kicker("Artists")}<div class="section-head"><h2>${accentedHeadline(pageHeadlines.Artists)}</h2><a class="rule-link" href="/artists/">All artists</a></div><div class="people-grid">${artists
     .toSorted((a, b) => a.name.localeCompare(b.name))
     .slice(0, 3)
     .map(artistCard)
     .join("")}</div></div></section>
-  <section class="paper block home-posts"><div class="wrap">${kicker("Posts")}<div class="section-head"><h2>${pageHeadlines.Posts}</h2><a class="rule-link" href="/posts/">All posts</a></div>${posts.length ? postCard(posts.toSorted(postOrder)[0]) : ""}</div></section>
+  <section class="paper block home-posts"><div class="wrap">${kicker("Posts")}<div class="section-head"><h2>${accentedHeadline(pageHeadlines.Posts)}</h2><a class="rule-link" href="/posts/">All posts</a></div>${posts.length ? postCard(posts.toSorted(postOrder)[0]) : ""}</div></section>
   <section class="contact-band"><div class="wrap section-head"><h2>Get in touch.</h2>${button("Contact Off Route", "/contact/")}</div></section>`,
     ],
     "/events/": () => [
       "Events",
-      `${heading("Events", pageHeadlines.Events)}<section class="paper block"><div class="wrap show-grid">${upcoming().map(showCard).join("") || "<p>New dates coming soon.</p>"}</div></section>${past().length ? '<section class="paper block"><div class="wrap"><h2>Past shows</h2><div class="show-grid">' + past().map(showCard).join("") + "</div></div></section>" : ""}`,
+      `${heading("Events", accentedHeadline(pageHeadlines.Events))}<section class="paper block"><div class="wrap show-grid">${upcoming().map(showCard).join("") || "<p>New dates coming soon.</p>"}</div></section>${past().length ? '<section class="paper block"><div class="wrap"><h2>Past shows</h2><div class="show-grid">' + past().map(showCard).join("") + "</div></div></section>" : ""}`,
     ],
     "/artists/": () => [
       "Artists",
-      `${heading("Artists", pageHeadlines.Artists)}<section class="artists"><div class="wrap people-grid">${artists
+      `${heading("Artists", accentedHeadline(pageHeadlines.Artists))}<section class="artists"><div class="wrap people-grid">${artists
         .toSorted((a, b) => a.name.localeCompare(b.name))
         .map(artistCard)
         .join("")}</div></section>`,
     ],
     "/posts/": () => [
       "Posts",
-      `${heading("Posts", pageHeadlines.Posts)}<section class="paper block"><div class="wrap stories">${posts.toSorted(postOrder).map(postCard).join("")}</div></section>`,
+      `${heading("Posts", accentedHeadline(pageHeadlines.Posts))}<section class="paper block"><div class="wrap stories">${posts.toSorted(postOrder).map(postCard).join("")}</div></section>`,
     ],
   };
   if (pages[path]) return layout(path, ...pages[path](), cssVersion);
