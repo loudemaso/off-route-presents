@@ -1,6 +1,6 @@
 import { ContentValidationError, requiredFields } from "./validation.mjs";
 import { createHash } from "node:crypto";
-import { videoEmbed } from "./video.mjs";
+import { videoEmbed, isVideoSource } from "./video.mjs";
 import { imageSize } from "image-size";
 import { imageTag } from "./images.mjs";
 
@@ -250,7 +250,7 @@ export async function loadPage(row, store, prepared) {
     summary: get("Summary"),
     alt: get("Image Alt"),
     body: await body(row.id, store, prepared?.blocks),
-    ...((p["Cover Image"]?.files?.[0] ?? row.cover)
+    ...(kind !== "gallery" && (p["Cover Image"]?.files?.[0] ?? row.cover)
       ? await media(p["Cover Image"]?.files?.[0] ?? row.cover, store)
       : {}),
   };
@@ -291,6 +291,10 @@ export async function loadPage(row, store, prepared) {
     const source = p["Content Source URL"]?.url;
     const upload = p.Upload?.files?.[0];
     const video = source && videoEmbed(source);
+    if (source && !video && isVideoSource(source))
+      throw new ContentValidationError("Use a supported YouTube or Vimeo video URL");
+    // Gallery has one image input: Upload is a video's optional poster, or the
+    // primary photo otherwise. Gallery never falls back to Cover Image/page cover.
     if (upload) Object.assign(item, await media(upload, store));
     else if (source && !video)
       Object.assign(
