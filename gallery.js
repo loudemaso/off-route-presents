@@ -48,9 +48,7 @@ document.querySelectorAll(".gallery-open").forEach((button) =>
 );
 dialog.addEventListener("keydown", (event) => {
   if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-  const buttons = [...document.querySelectorAll(".gallery-open")].filter(
-    button => !button.closest("details:not([open])"),
-  );
+  const buttons = [...document.querySelectorAll(".gallery-open")];
   const current = buttons.indexOf(active);
   const next =
     (current + (event.key === "ArrowRight" ? 1 : -1) + buttons.length) %

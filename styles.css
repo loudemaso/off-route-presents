@@ -920,7 +920,7 @@ p + .button {
 .gallery-open img {
   width: 100%;
   height: auto;
-  aspect-ratio: auto;
+  aspect-ratio: auto var(--gallery-ratio);
   object-fit: contain;
   display: block;
 }
@@ -999,21 +999,6 @@ p + .button {
 
 
 
-.gallery-more {
-  margin-top: 1.5rem;
-}
-.gallery-more summary {
-  cursor: pointer;
-  font-weight: 700;
-  padding: 0.8rem 0;
-}
-.gallery-more summary:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 4px;
-}
-.gallery-more[open] summary {
-  margin-bottom: 1rem;
-}
 
 /* Shared natural-ratio layout for the archive and related media. */
 .gallery-collage {

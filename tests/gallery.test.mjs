@@ -43,16 +43,14 @@ test("preview reads shared public content and production storage writes remain g
     writableStore({ deploy: { context: "deploy-preview" } }),
   );
 });
-test("detail galleries provide all related media with three initially visible", () => {
+test("detail galleries directly show all related media after unrelated page content", () => {
   for (const path of ["/events/test-event/", "/artists/test-artist/", "/posts/test-post/"]) {
     const content = previewContent();
     content.gallery.push({id:"unrelated",name:"Unrelated photograph",events:[],artists:[],posts:[]});
     const html = renderPage(path, content, "test");
     const section = html.split('<h2>Gallery</h2>')[1];
-    const [initial, rest] = section.split('<details class="gallery-more">');
-    assert.equal((initial.match(/class="gallery-open"/g) || []).length, 3);
-    assert.equal((rest.match(/class="gallery-open"/g) || []).length, 3);
-    assert.match(rest, /<summary>Show 3 more photos and videos<\/summary>/);
+    assert.equal((section.match(/class="gallery-open"/g) || []).length, 6);
+    assert.doesNotMatch(section, /<details|Show .* more photos/);
     assert.doesNotMatch(section, /Unrelated photograph|View full gallery|href="\/gallery\/\?/);
     assert.ok(html.indexOf("Related ") < html.indexOf("<h2>Gallery</h2>"));
     content.gallery = content.gallery.slice(0, 2);

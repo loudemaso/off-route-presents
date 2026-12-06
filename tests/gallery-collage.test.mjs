@@ -26,7 +26,7 @@ test("main Gallery is an ordered image-only collage with intrinsic dimensions an
 
 test("shared Gallery CSS preserves natural ratios at every breakpoint",async()=>{
   const css=await readFile("styles.css","utf8");
-  assert.match(css,/\.gallery-open img \{[^}]*height: auto;[^}]*aspect-ratio: auto;[^}]*object-fit: contain;/);
+  assert.match(css,/\.gallery-open img \{[^}]*height: auto;[^}]*aspect-ratio: auto var\(--gallery-ratio\);[^}]*object-fit: contain;/);
   assert.match(css,/@media \(max-width: 540px\) \{\s*\.gallery-collage \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
   assert.match(css,/\.gallery-open:focus-visible/);
   assert.doesNotMatch(css,/\.gallery-grid/);
