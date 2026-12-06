@@ -6,7 +6,7 @@ export function renderUploadPage({
 } = {}) {
   const messages = {
     setup:
-      "Uploads are not activated on this preview. The dedicated Notion uploader connection needs to be configured by the site owner. No files can be sent yet.",
+      "Uploads are not activated on this preview. The existing Notion connection must be available to this branch’s functions. No files can be sent yet.",
     signin: "Your Netlify preview session is missing or expired. Reload this page to sign in to Netlify. No separate website account is needed.",
     forbidden:
       "This account does not have uploader access. Ask the site owner to check your role.",

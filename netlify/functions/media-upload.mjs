@@ -20,7 +20,7 @@ export function createUploadPage({
         headers: privateHeaders,
       });
     let mode = "setup";
-    const settings = intakeConfig(env);
+    const settings = intakeConfig(env, build);
     if (settings)
       try {
         await requireUploader(identity, context);

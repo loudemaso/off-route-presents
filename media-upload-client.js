@@ -258,7 +258,7 @@ if (workspace) {
     } catch {
       fields.disabled = true;
       say(
-        "Media intake is unavailable. Reload to refresh your Netlify preview session; if this persists, the dedicated Notion connection needs owner setup.",
+        "Media intake is unavailable. Reload to refresh your Netlify preview session; if this persists, the Notion connection needs owner setup.",
       );
     }
   }

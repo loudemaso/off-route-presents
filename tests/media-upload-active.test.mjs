@@ -58,7 +58,7 @@ const api = (f) =>
     },
   });
 
-test("active Media mode is explicit, fixed to verified sources, separately credentialed and private", () => {
+test("active Media mode is explicit, fixed to verified sources, explicitly credentialed and private", () => {
   const settings = intakeConfig(activeEnv);
   assert.deepEqual(settings.sources, ACTIVE_MEDIA_SOURCES);
   assert.equal(settings.token, "fake-dedicated-uploader-token");
@@ -72,16 +72,6 @@ test("active Media mode is explicit, fixed to verified sources, separately crede
     "42d27987-1128-8191-877a-000bee6a2fef",
   );
   for (const env of [
-    {
-      ...activeEnv,
-      MEDIA_UPLOAD_ACTIVE_NOTION_TOKEN: undefined,
-      NOTION_TOKEN: "publisher",
-    },
-    {
-      ...activeEnv,
-      MEDIA_UPLOAD_ACTIVE_NOTION_TOKEN: "publisher",
-      NOTION_TOKEN: "publisher",
-    },
     {
       ...activeEnv,
       MEDIA_UPLOAD_ACTIVE_NOTION_TOKEN: "test",
@@ -239,4 +229,23 @@ test("an active-table new Draft remains excluded through the publisher and publi
       .gallery,
     [],
   );
+});
+
+test('authorized preview reuses publisher credential with fixed Draft destination and no secret in HTML',async()=>{
+const env={NOTION_TOKEN:'fake-existing-publisher-token'};
+assert.equal(intakeConfig(env,testBuild).token,env.NOTION_TOKEN);
+assert.equal(intakeConfig(env,{...testBuild,branch:'other'}),null);
+assert.equal(intakeConfig(env,{...testBuild,context:'production'}),null);
+assert.equal(intakeConfig({},testBuild),null);
+assert.equal(intakeConfig({...env,MEDIA_UPLOAD_MODE:'disabled'},testBuild),null);
+const f=intakeFixture(ACTIVE_MEDIA_SOURCES);
+const context={...testRuntime,user:{id:'netlify-user-fixture'}};
+const handler=createIntakeAPI({env,build:testBuild,clientFactory:token=>{assert.equal(token,env.NOTION_TOKEN);return f.clientFactory(token);},storeFactory:()=>f.store});
+assert.equal((await handler(upload(),context)).status,200);
+assert.equal(f.rows[0].properties.Status.status.name,'Draft');
+assert.equal(f.calls.find(c=>c.path==='pages').body.parent.data_source_id,ACTIVE_MEDIA_SOURCES.media);
+const html=await(await createUploadPage({env,build:testBuild})(new Request('https://preview.example/media-upload/'),context)).text();
+assert.match(html,/data-upload-mode="ready"/);
+assert.doesNotMatch(html,/fake-existing-publisher-token/);
+assert.equal((await handler(upload(),{...context,deploy:{context:'production'}})).status,404);
 });

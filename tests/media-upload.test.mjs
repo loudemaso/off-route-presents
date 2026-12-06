@@ -125,7 +125,7 @@ test("production, other branches and missing or production-like setup fail close
     {
       CONTEXT: "branch-deploy",
       BRANCH: "feature/gallery",
-      NOTION_TOKEN: "production-only",
+      NOTION_TOKEN: undefined,
     },
     { ...testEnv, MEDIA_UPLOAD_TEST_NOTION_TOKEN: undefined },
     { ...testEnv, NOTION_TOKEN: testEnv.MEDIA_UPLOAD_TEST_NOTION_TOKEN },
