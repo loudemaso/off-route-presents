@@ -231,13 +231,6 @@ h3 {
 h2 span {
   color: var(--accent);
 }
-.headline-tail {
-  white-space: nowrap;
-  color: inherit;
-}
-.headline-accent {
-  color: var(--accent);
-}
 .kicker,
 .meta {
   font-family: "Courier New", monospace;
@@ -356,6 +349,16 @@ p + .button {
   background: var(--paper);
   color: var(--ink);
 }
+.paper .kicker {
+  color: var(--ink);
+}
+.paper .kicker:before {
+  color: var(--accent);
+}
+.shows > .wrap > .kicker,
+.home-posts > .wrap > .kicker {
+  color: var(--accent);
+}
 .shows {
   padding: clamp(4rem, 6vw, 7rem) 0;
 }
@@ -407,7 +410,7 @@ p + .button {
   max-width: 48ch;
   font-size: 1.12rem;
 }
-.artists h2 > span:not(.headline-tail) {
+.artists h2 span {
   color: var(--orange);
 }
 .section-head {
