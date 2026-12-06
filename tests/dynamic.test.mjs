@@ -362,3 +362,18 @@ test("homepage keeps a static banner and event cards outside it", async () => {
   for (const rule of bannerRules) assert.doesNotMatch(rule, /animation|transition|transform/);
   assert.doesNotMatch(css, /@keyframes ambient|\.pinned/);
 });
+
+test("requested page headers omit contours while Contact retains its treatment", () => {
+  for (const path of ["/", "/gallery/", "/events/", "/artists/", "/posts/", "/events/test-event/", "/artists/test-artist/", "/posts/test-post/"]) {
+    const html = page(path);
+    assert.ok(html, path);
+    assert.doesNotMatch(html, /class="contours"/, path);
+    assert.match(html, /<h1>/, path);
+  }
+  const hero = page("/").split('<section class="hero">')[1].split('</section>')[0];
+  assert.match(hero, /forest-dance-floor/);
+  assert.match(hero, /class="crowd"/);
+  assert.match(hero, /class="wash"/);
+  assert.match(hero, /class="wrap hero-inner"/);
+  assert.match(page("/contact/"), /class="contours"/);
+});
