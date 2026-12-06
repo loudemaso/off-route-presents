@@ -1,3 +1,4 @@
+import { resolveCoverMedia } from "./cover-media.mjs";
 import { ContentValidationError, requiredFields } from "./validation.mjs";
 import { createHash } from "node:crypto";
 import { videoEmbed, isVideoSource } from "./video.mjs";
@@ -140,7 +141,11 @@ export async function readBlocks(id) {
     if (block.has_children) block.children = await readBlocks(block.id);
   return blocks;
 }
-export async function preparePage(row) {
+const coverMedia = (row, store) => resolveCoverMedia(row, store, {
+  fetchPage: id => api("pages/" + id),
+  sourceID: sources.gallery,
+});
+export async function preparePage(row, store) {
   const blocks = await readBlocks(row.id);
   const properties = Object.fromEntries(
     Object.entries(row.properties).filter(
@@ -154,8 +159,9 @@ export async function preparePage(row) {
         ].includes(val.type) && name !== "Sample Content",
     ),
   );
+  const resolvedCover = row.parent?.data_source_id !== sources.gallery ? await coverMedia(row, store) : null;
   const canonical = JSON.stringify(
-    { properties, cover: row.cover, blocks },
+    { properties, cover: row.cover, blocks, coverMedia: resolvedCover },
     (key, value) => {
       if (
         [
@@ -177,6 +183,7 @@ export async function preparePage(row) {
   );
   return {
     blocks,
+    coverMedia: resolvedCover,
     fingerprint: createHash("sha256").update(canonical).digest("hex"),
   };
 }
@@ -250,10 +257,14 @@ export async function loadPage(row, store, prepared) {
     summary: get("Summary"),
     alt: kind === "gallery" ? name : get("Image Alt"),
     body: await body(row.id, store, prepared?.blocks),
-    ...(kind !== "gallery" && (p["Cover Image"]?.files?.[0] ?? row.cover)
-      ? await media(p["Cover Image"]?.files?.[0] ?? row.cover, store)
-      : {}),
   };
+  if (kind !== "gallery") {
+    const selectedCover = prepared && Object.hasOwn(prepared, "coverMedia")
+      ? prepared.coverMedia : await coverMedia(row, store);
+    if (selectedCover) Object.assign(item, selectedCover);
+    else if (p["Cover Image"]?.files?.[0] ?? row.cover)
+      Object.assign(item, await media(p["Cover Image"]?.files?.[0] ?? row.cover, store));
+  }
   if (kind === "artists")
     Object.assign(item, {
       genre: (p.Genres?.multi_select ?? [])
@@ -307,6 +318,8 @@ export async function loadPage(row, store, prepared) {
       );
     Object.assign(item, {
       video,
+      // Absent purpose preserves existing Gallery records during migration.
+      galleryVisible: p["Media Purpose"]?.select?.name !== "Cover only",
       caption: name,
       credit: get("Credit"),
       order: p["Display Order"]?.number ?? null,

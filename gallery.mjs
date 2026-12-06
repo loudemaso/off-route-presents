@@ -2,7 +2,7 @@ import { imageTag } from "./images.mjs";
 export { videoEmbed } from "./video.mjs";
 export function galleryItems(content, kind, id) {
   return (content.gallery || [])
-    .filter((item) => !kind || (item[kind] || []).includes(id))
+    .filter((item) => item.galleryVisible !== false && (!kind || (item[kind] || []).includes(id)))
     .toSorted(
       (a, b) =>
         (a.order ?? Infinity) - (b.order ?? Infinity) ||

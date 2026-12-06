@@ -14,7 +14,7 @@ const fields = {
 export function publicCatalog(content) {
   const result = {};
   for (const [kind, keys] of Object.entries(fields)) {
-    result[kind] = (content[kind] || []).map((item) => {
+    result[kind] = (content[kind] || []).filter(item => kind !== "gallery" || item.galleryVisible !== false).map((item) => {
       const row = Object.fromEntries(keys.filter((key) => Object.hasOwn(item, key)).map((key) => [key, structuredClone(item[key])]));
       if (row.image?.startsWith("/") && !row.image.startsWith("//"))
         row.image = new URL(row.image, CONTENT_ORIGIN).href;
