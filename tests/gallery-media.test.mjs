@@ -35,10 +35,12 @@ for (const source of ["https://youtu.be/abcdefghijk", "https://vimeo.com/123456"
     const page = row("gallery", source, "https://media.example/upload.webp");
     Object.defineProperty(page.properties, "Cover Image", { get() { throw Error("Removed Gallery Cover Image was read"); } });
     Object.defineProperty(page.properties, "Image Alt", { get() { throw Error("Removed Gallery Image Alt was read"); } });
+    Object.defineProperty(page.properties, "Caption", { get() { throw Error("Removed Gallery Caption was read"); } });
     Object.defineProperty(page, "cover", { get() { throw Error("Gallery page cover was read"); } });
     const item = await loadPage(page, new MemoryStore(), { blocks: [] });
     assert.ok(item.video); assert.match(item.image, /^\/content-images\//);
     assert.equal(item.alt, "Media");
+    assert.equal(item.caption, "Media");
     assert.deepEqual(requests, ["https://media.example/upload.webp"]);
   });
   test(`${source}: no Upload keeps the video fallback even if a legacy cover is supplied`, async t => {

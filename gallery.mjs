@@ -11,7 +11,7 @@ export function galleryItems(content, kind, id) {
     );
 }
 export function galleryGrid(items) {
-  return `<div class="gallery-grid">${items.map((item) => `<figure><button class="gallery-open" data-image="${item.image || ""}" data-video="${item.video || ""}" aria-label="Open ${item.name}">${item.image ? imageTag({ ...item, alt: item.name }) : '<span class="video-poster">Play video</span>'}${item.video && item.image ? '<span class="play-label">Play video</span>' : ""}</button><figcaption>${item.caption || ""}${item.credit ? `<small>${item.credit}</small>` : ""}</figcaption></figure>`).join("")}</div>`;
+  return `<div class="gallery-grid">${items.map((item) => `<figure><button class="gallery-open" data-image="${item.image || ""}" data-video="${item.video || ""}" aria-label="Open ${item.name}">${item.image ? imageTag({ ...item, alt: item.name }) : '<span class="video-poster">Play video</span>'}${item.video && item.image ? '<span class="play-label">Play video</span>' : ""}</button><figcaption>${item.name || ""}${item.credit ? `<small>${item.credit}</small>` : ""}</figcaption></figure>`).join("")}</div>`;
 }
 export function gallerySection(content, kind, item) {
   const items = galleryItems(content, kind, item.id);

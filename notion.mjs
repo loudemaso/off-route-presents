@@ -307,7 +307,7 @@ export async function loadPage(row, store, prepared) {
       );
     Object.assign(item, {
       video,
-      caption: get("Caption"),
+      caption: name,
       credit: get("Credit"),
       order: p["Display Order"]?.number ?? null,
       created: row.created_time,

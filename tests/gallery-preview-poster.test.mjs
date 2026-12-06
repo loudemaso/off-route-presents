@@ -47,6 +47,7 @@ test("Gallery media flows through publisher, public catalog and the real branch-
   assert.ok(html.includes('data-image="' + CONTENT_ORIGIN + '/content-images/'));
   assert.match(html, /class="play-label">Play video/);
   assert.match(html, /alt="Video with Upload poster"/);
+  assert.equal((html.match(/<figcaption>Video with Upload poster<\/figcaption>/g) || []).length, 1);
   withPoster = false;
   await publish(request());
   response = await site(new Request("https://preview.example/gallery/"), context);
@@ -59,7 +60,7 @@ test("real branch reader renders legacy catalog images with Name alt text, never
   t.mock.method(globalThis, "fetch", async url => {
     assert.equal(url, CATALOG_URL);
     return Response.json({version:1,content:{artists:[],events:[],posts:[],gallery:[{
-      id:"legacy",name:"Notion page title",alt:"Old separate alt override",image:CONTENT_ORIGIN+"/content-images/0123456789abcdef01234567.webp",
+      id:"legacy",name:"Notion page title",alt:"Old separate alt override",caption:"Old separate caption override",credit:"Photographer",image:CONTENT_ORIGIN+"/content-images/0123456789abcdef01234567.webp",
     }]}});
   });
   const response=await site(new Request("https://preview.example/gallery/"),{deploy:{context:"branch-deploy"}});
@@ -67,4 +68,6 @@ test("real branch reader renders legacy catalog images with Name alt text, never
   assert.equal(response.status,200);
   assert.match(html,/alt="Notion page title"/);
   assert.doesNotMatch(html,/Old separate alt override/);
+  assert.doesNotMatch(html,/Old separate caption override/);
+  assert.equal((html.match(/<figcaption>Notion page title<small>Photographer<\/small><\/figcaption>/g) || []).length, 1);
 });
