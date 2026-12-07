@@ -403,7 +403,7 @@ test("new jobs remove bytes from an interrupted old processor but preserve its r
 test("session intake policy denies existing-row queries and still verifies uploaded bytes", async () => {
   const f = fixture(), session = randomUUID();
   const sources = JSON.parse(testEnv.MEDIA_UPLOAD_TEST_SOURCES);
-  const client = restrictIntakeClient(f.clientFactory("fixture"), sources, { plainIntake: true, uploadSession: session, expectedHash: "0".repeat(64) });
+  const client = restrictIntakeClient(f.clientFactory("fixture"), sources, { uploadSession: session, expectedHash: "0".repeat(64) });
   await assert.rejects(client(`data_sources/${sources.media}/query`, { filter: { property: "Import ID", rich_text: { equals: fingerprint(photo) } }, page_size: 2 }), e => e.code === "policy");
   await assert.rejects(importPhoto({ bytes: photo, filename: "night.png", source: sources.media, client, receipts: f.store, plainIntake: true, uploadSession: session }), e => e.code === "reconcile");
   assert.equal(f.rows.length, 0);
@@ -422,4 +422,16 @@ test("new signed-in jobs clean eligible legacy team chunks without adopting acti
   assert.equal(f.temp.values.has("sessions/"+active+"/chunk-0"),true);
   const response = await createChunkAPI(f.config)(request("status?id="+active,undefined,"GET"),testRuntime);
   assert.equal(response.status,404);
+});
+
+test("legacy status alias preserves session response, ownership and dual-auth checks", async()=>{
+  const { config } = await import("../netlify/functions/media-chunks.mjs");
+  assert.deepEqual(config.path,["/api/media-upload/chunks/:action","/api/media-upload/status"]);
+  const f=fixture(), session=await f.begin();
+  const legacy=new Request(origin+"/api/media-upload/status?id="+session.id);
+  const canonical=request("status?id="+session.id,undefined,"GET");
+  assert.deepEqual(await(await f.api(legacy,testRuntime)).json(),await(await f.api(canonical,testRuntime)).json());
+  assert.equal((await createChunkAPI({...f.config,identity:()=>null})(legacy,testRuntime)).status,401);
+  assert.equal((await createChunkAPI({...f.config,identity:()=>({id:"other"})})(legacy,testRuntime)).status,404);
+  assert.equal((await f.api(legacy,{...testRuntime,user:undefined})).status,401);
 });

@@ -3,7 +3,6 @@ import { deployment } from "../../generated/deployment.mjs";
 import { renderUploadPage } from "../../media-upload-page.mjs";
 import {
   intakeConfig,
-  teamUser,
   requireUploader,
   previewOnly,
   privateHeaders,
@@ -41,8 +40,6 @@ export function createUploadPage({
         : renderUploadPage({
             mode,
             version: assetVersion,
-            destination:
-              settings?.mode === "isolated-test" ? "isolated Media" : "Media",
           }),
       { status: 200, headers },
     );

@@ -3,7 +3,7 @@ import {
   ACTIVE_RECEIPT_STORE,
   restrictIntakeClient,
 } from "../media-intake-policy.mjs";
-import { createIntakeAPI, intakeConfig } from "../media-upload-service.mjs";
+import { intakeConfig } from "../media-upload-service.mjs";
 import { createUploadPage } from "../netlify/functions/media-upload.mjs";
 import { createPublisher } from "../netlify/functions/publish-content.mjs";
 import { publicCatalog } from "../shared-catalog.mjs";
@@ -13,16 +13,15 @@ import {
   intakeFixture,
   testBuild,
   testRuntime,
-  relationID,
+  uploadChunkFixture,
   testEnv,
 } from "./media-upload-fixture.mjs";
-import { createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import test from "node:test";
 import assert from "node:assert/strict";
 const activeEnv = {
   MEDIA_UPLOAD_MODE: "active-media-drafts",
-  MEDIA_UPLOAD_IDENTITY_READY: "invite-only",
   MEDIA_UPLOAD_ACTIVE_NOTION_TOKEN: "fake-dedicated-uploader-token",
 };
 const photo = await sharp({
@@ -30,34 +29,6 @@ const photo = await sharp({
 })
   .png()
   .toBuffer();
-const metadata = {
-  events: [relationID],
-  artists: [relationID],
-  posts: [relationID],
-  credit: "Test credit",
-};
-function upload(details = metadata) {
-  const form = new FormData();
-  form.append("photo", new Blob([photo], { type: "image/png" }), "test.png");
-  form.append("metadata", JSON.stringify(details));
-  return new Request("https://preview.example/api/media-upload/photo", {
-    method: "POST",
-    headers: { Origin: "https://preview.example" },
-    body: form,
-  });
-}
-const api = (f) =>
-  createIntakeAPI({
-    env: activeEnv,
-    build: testBuild,
-    identity: async () => ({ id: "lou-fixture", roles: ["uploader"] }),
-    clientFactory: f.clientFactory,
-    storeFactory: (settings) => {
-      assert.equal(settings.receiptStore, ACTIVE_RECEIPT_STORE);
-      return f.store;
-    },
-  });
-
 test("active Media mode is explicit, fixed to verified sources, explicitly credentialed and private", () => {
   const settings = intakeConfig(activeEnv);
   assert.deepEqual(settings.sources, ACTIVE_MEDIA_SOURCES);
@@ -83,58 +54,24 @@ test("active Media mode is explicit, fixed to verified sources, explicitly crede
   ])
     assert.equal(intakeConfig(env), null);
 });
-test("active intake attaches unchanged bytes and creates only a Draft in existing Media, without edits or publication", async () => {
-  const f = intakeFixture(ACTIVE_MEDIA_SOURCES),
-    handler = api(f);
-  const response = await handler(upload(), testRuntime);
-  assert.equal(response.status, 200);
-  const result = await response.json();
-  assert.equal(result.state, "draft");
-  assert.match(result.message, /the Media table/);
-  assert.doesNotMatch(result.message, /isolated/);
+test("active chunk intake attaches unchanged bytes as a session-scoped Draft without metadata or publication", async () => {
+  const f = await uploadChunkFixture(photo, { env: activeEnv, sources: ACTIVE_MEDIA_SOURCES });
+  assert.equal(f.response.status, 200);
+  assert.equal((await f.response.json()).state, "draft");
   assert.deepEqual(f.files, [photo]);
-  assert.equal(f.rows.length, 1);
-  const creation = f.calls.find((c) => c.path === "pages");
+  const creation = f.calls.find(c => c.path === "pages");
   assert.equal(creation.body.parent.data_source_id, ACTIVE_MEDIA_SOURCES.media);
   assert.equal(creation.body.properties.Status.status.name, "Draft");
-  assert.deepEqual(Object.keys(creation.body).sort(), ["parent", "properties"]);
-  assert.equal(
-    creation.body.properties["Import ID"].rich_text[0].text.content,
-    createHash("sha256").update(photo).digest("hex"),
-  );
-  assert.ok(
-    f.calls.every(
-      (c) => c.headers.Authorization === "Bearer fake-dedicated-uploader-token",
-    ),
-  );
-  assert.equal(
-    (await (await handler(upload(), testRuntime)).json()).state,
-    "duplicate",
-  );
-  assert.equal(
-    (await handler(upload({ ...metadata, credit: "different" }), testRuntime))
-      .status,
-    409,
-  );
-  assert.equal(f.rows.length, 1);
-  const off = { deploy: { context: "production" } };
-  assert.equal((await handler(upload(), off)).status, 404);
-  const html = await (
-    await createUploadPage({
-      env: activeEnv,
-      build: testBuild,
-      identity: async () => ({ id: "lou-fixture", roles: ["uploader"] }),
-    })(new Request("https://preview.example/media-upload/"), testRuntime)
-  ).text();
-  assert.match(html, /<h1>Media Upload<\/h1>/);
-  assert.doesNotMatch(html, /the isolated Media table as Drafts/);
+  assert.match(creation.body.properties["Import ID"].rich_text[0].text.content, /^session:/);
+  assert.deepEqual(Object.keys(creation.body.properties).sort(), ["Import ID", "Name", "Status", "Upload"]);
+  assert.ok(f.calls.every(c => c.headers.Authorization === "Bearer fake-dedicated-uploader-token"));
 });
 test("Notion policy blocks all existing-record and schema mutations, other source queries, and publishing", async () => {
   let calls = 0;
   const client = restrictIntakeClient(async () => {
     calls++;
     return {};
-  }, ACTIVE_MEDIA_SOURCES);
+  }, ACTIVE_MEDIA_SOURCES, { uploadSession: randomUUID(), expectedHash: "0".repeat(64) });
   for (const [path, payload, options] of [
     [
       "pages/existing",
@@ -192,8 +129,8 @@ test("Notion policy blocks all existing-record and schema mutations, other sourc
   assert.equal(calls, 0);
 });
 test("an active-table new Draft remains excluded through the publisher and public catalog", async () => {
-  const f = intakeFixture(ACTIVE_MEDIA_SOURCES);
-  assert.equal((await api(f)(upload(), testRuntime)).status, 200);
+  const f = await uploadChunkFixture(photo, { env: activeEnv, sources: ACTIVE_MEDIA_SOURCES });
+  assert.equal(f.response.status, 200);
   const row = {
     ...f.rows[0],
     parent: { data_source_id: ACTIVE_MEDIA_SOURCES.media },
@@ -238,14 +175,14 @@ assert.equal(intakeConfig(env,{...testBuild,branch:'other'}),null);
 assert.equal(intakeConfig(env,{...testBuild,context:'production'}),null);
 assert.equal(intakeConfig({},testBuild),null);
 assert.equal(intakeConfig({...env,MEDIA_UPLOAD_MODE:'disabled'},testBuild),null);
-const f=intakeFixture(ACTIVE_MEDIA_SOURCES);
 const context={...testRuntime,user:{id:'netlify-user-fixture'}};
-const handler=createIntakeAPI({env,build:testBuild,identity:async()=>({id:"website-fixture"}),clientFactory:token=>{assert.equal(token,env.NOTION_TOKEN);return f.clientFactory(token);},storeFactory:()=>f.store});
-assert.equal((await handler(upload(),context)).status,200);
+const f=await uploadChunkFixture(photo,{env,sources:ACTIVE_MEDIA_SOURCES,context});
+assert.equal(f.response.status,200);
+assert.ok(f.calls.every(c=>c.headers.Authorization === 'Bearer fake-existing-publisher-token'));
 assert.equal(f.rows[0].properties.Status.status.name,'Draft');
 assert.equal(f.calls.find(c=>c.path==='pages').body.parent.data_source_id,ACTIVE_MEDIA_SOURCES.media);
 const html=await(await createUploadPage({env,build:testBuild,identity:async()=>({id:"website-fixture"})})(new Request('https://preview.example/media-upload/'),context)).text();
 assert.match(html,/data-upload-mode="ready"/);
 assert.doesNotMatch(html,/fake-existing-publisher-token/);
-assert.equal((await handler(upload(),{...context,deploy:{context:'production'}})).status,404);
+assert.equal((await f.handler(f.req('config',undefined,'GET'),{...context,deploy:{context:'production'}})).status,404);
 });

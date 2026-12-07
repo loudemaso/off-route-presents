@@ -5,7 +5,6 @@ import { deployment } from "./generated/deployment.mjs";
 import {
   previewOnly,
   requireUploader,
-  teamUser,
   intakeConfig,
   json,
 } from "./media-upload-service.mjs";
@@ -340,7 +339,7 @@ export function createChunkAPI({
           client: restrictIntakeClient(
             clientFactory(settings.token),
             settings.sources,
-            { plainIntake: true, uploadSession: id, expectedHash: manifest.hash },
+            { uploadSession: id, expectedHash: manifest.hash },
           ),
           receipts: receiptFactory(settings),
           owner,

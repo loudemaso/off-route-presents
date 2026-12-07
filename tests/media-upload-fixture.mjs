@@ -120,3 +120,22 @@ export const testRuntime = {
   deploy: { id: testBuild.deployId, context: "branch-deploy" },
   site: { id: testBuild.siteId },
 };
+
+// Drive the deployed chunk contract through fake storage and fake Notion.
+export async function uploadChunkFixture(bytes, { env = testEnv, sources = testSources, filename = "test.png", context = testRuntime } = {}) {
+  const { createChunkAPI } = await import("../media-upload-chunks.mjs");
+  const { fingerprint } = await import("../media-import.mjs");
+  const f = intakeFixture(sources), temp = new MemoryStore();
+  temp.list = async function* () { yield { blobs: [...temp.values.keys()].map(key => ({ key })) }; };
+  const handler = createChunkAPI({ env, build: testBuild, identity: async () => ({ id: "website-fixture" }), storeFactory: () => temp, receiptFactory: () => f.store, clientFactory: f.clientFactory });
+  const req = (action, body, method = "POST") => new Request("https://preview.example/api/media-upload/chunks/" + action, { method, headers: { origin: "https://preview.example", "content-type": Buffer.isBuffer(body) ? "application/octet-stream" : "application/json" }, ...(body === undefined ? {} : { body: Buffer.isBuffer(body) ? body : JSON.stringify(body) }) });
+  const started = await handler(req("start", { filename, size: bytes.length, hash: fingerprint(bytes) }), context);
+  if (!started.ok) return { ...f, response: started, handler, req };
+  const session = await started.json();
+  for (let offset = 0, index = 0; offset < bytes.length; offset += session.chunkSize, index++) {
+    const response = await handler(req("chunk?id=" + session.id + "&index=" + index, bytes.subarray(offset, offset + session.chunkSize), "PUT"), context);
+    if (!response.ok) return { ...f, response, handler, req };
+  }
+  const response = await handler(req("process", { id: session.id }), context, { process: true });
+  return { ...f, response, handler, req };
+}

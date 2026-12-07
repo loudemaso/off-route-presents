@@ -9,7 +9,6 @@ export const ACTIVE_MEDIA_SOURCES = Object.freeze({
   posts: "41d27987-1128-8044-8361-000b549a7527",
 });
 export const ACTIVE_RECEIPT_STORE = "off-route-media-intake-active-drafts-v1";
-const kinds = ["events", "artists", "posts"];
 const mimeTypes = ["image/jpeg", "image/png", "image/webp"];
 const onlyKeys = (value, keys) =>
   value &&
@@ -26,11 +25,10 @@ const denied = () => {
 export function restrictIntakeClient(
   transport,
   sources,
-  { plainIntake = false, uploadSession = null, expectedHash = null } = {},
+  { uploadSession, expectedHash } = {},
 ) {
-  if (uploadSession && (!plainIntake || !isID(uploadSession) || !/^[a-f0-9]{64}$/.test(expectedHash || ""))) denied();
+  if (!isID(uploadSession) || !/^[a-f0-9]{64}$/.test(expectedHash || "")) denied();
   const uploads = new Map();
-  const related = Object.fromEntries(kinds.map((kind) => [kind, new Set()]));
   return async (path, payload, options = {}) => {
     if (
       !onlyKeys(options, ["method", "form"]) ||
@@ -38,52 +36,6 @@ export function restrictIntakeClient(
       (options.form && !/^file_uploads\/[a-z0-9-]+\/send$/i.test(path))
     )
       denied();
-    const query = /^data_sources\/([a-f0-9-]+)\/query$/i.exec(path);
-    if (query) {
-      if (uploadSession) denied();
-      const source = idKey(query[1]);
-      const kind = kinds.find((k) => source === idKey(sources[k]));
-      const filter = payload?.filter;
-      if (
-        !onlyKeys(payload, ["filter", "page_size", "start_cursor"]) ||
-        !Number.isInteger(payload.page_size) ||
-        payload.page_size < 1 ||
-        payload.page_size > 100 ||
-        (payload.start_cursor &&
-          (typeof payload.start_cursor !== "string" ||
-            payload.start_cursor.length > 200))
-      )
-        denied();
-      if (source === idKey(sources.media)) {
-        if (
-          !onlyKeys(filter, ["property", "rich_text"]) ||
-          filter.property !== "Import ID" ||
-          !onlyKeys(filter.rich_text, ["equals"]) ||
-          !/^[a-f0-9]{64}$/.test(filter.rich_text.equals || "")
-        )
-          denied();
-      } else if (
-        plainIntake ||
-        !kind ||
-        !onlyKeys(filter, ["property", "status"]) ||
-        filter.property !== "Status" ||
-        !onlyKeys(filter.status, ["equals"]) ||
-        filter.status.equals !== "Published"
-      )
-        denied();
-      const result = await transport(path, payload, options);
-      if (kind)
-        for (const row of result.results ?? [])
-          if (
-            isID(row.id) &&
-            !row.archived &&
-            !row.in_trash &&
-            row.properties?.Status?.status?.name === "Published" &&
-            idKey(row.parent?.data_source_id) === source
-          )
-            related[kind].add(idKey(row.id));
-      return result;
-    }
     if (path === "file_uploads") {
       if (
         !onlyKeys(payload, [
@@ -185,10 +137,6 @@ export function restrictIntakeClient(
           "Status",
           "Upload",
           "Import ID",
-          "Credit",
-          "Events",
-          "Artists",
-          "Posts",
         ]) ||
         p.Status?.status?.name !== "Draft" ||
         !onlyKeys(p.Status, ["status"]) ||
@@ -198,27 +146,10 @@ export function restrictIntakeClient(
         upload.claimed ||
         p.Upload.files.length !== 1 ||
         file.type !== "file_upload" ||
-        p["Import ID"]?.rich_text?.[0]?.text?.content !== (uploadSession ? "session:" + uploadSession : upload.hash) ||
-        (uploadSession && upload.hash !== expectedHash)
+        p["Import ID"]?.rich_text?.[0]?.text?.content !== ("session:" + uploadSession) ||
+        upload.hash !== expectedHash
       )
         denied();
-      if (
-        plainIntake &&
-        ["Credit", "Events", "Artists", "Posts"].some((key) => key in p)
-      )
-        denied();
-      for (const kind of plainIntake ? [] : kinds) {
-        const relation = p[kind[0].toUpperCase() + kind.slice(1)]?.relation;
-        if (
-          !Array.isArray(relation) ||
-          relation.length > 20 ||
-          relation.some(
-            (row) =>
-              !onlyKeys(row, ["id"]) || !related[kind].has(idKey(row.id)),
-          )
-        )
-          denied();
-      }
       upload.claimed = true;
       return transport(path, payload, options);
     }
