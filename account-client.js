@@ -2,6 +2,7 @@ import {
   processAccountCallback,
   requestAccountRecovery,
   completeAccountPassword,
+  accountFailureMessage,
 } from "./media-upload-account.mjs";
 import {
   login,
@@ -35,10 +36,8 @@ if (document.querySelector("[data-account-page]")) {
         );
         form.elements.password.value = "";
         location.replace("/media-upload/");
-      } catch {
-        say(
-          "Sign in did not finish. Check your invited account details or ask the site owner.",
-        );
+      } catch (error) {
+        say(accountFailureMessage(error, "signin"));
       } finally {
         button.disabled = false;
       }
@@ -69,10 +68,8 @@ if (document.querySelector("[data-account-page]")) {
         say("Your password has been saved. You can now sign in.");
         form.hidden = true;
         document.querySelector("#upload-signin").hidden = false;
-      } catch {
-        say(
-          "Your password was not saved. Netlify rejected the account update. Keep this page open and ask the site owner to check the request; do not assume the new password is active.",
-        );
+      } catch (error) {
+        say(accountFailureMessage(error, "password"));
       } finally {
         button.disabled = false;
       }
@@ -93,9 +90,8 @@ if (document.querySelector("[data-account-page]")) {
         );
         status.textContent =
           "If this account exists, a recovery email was requested. Check your inbox and the instructions below; allow 15 minutes before another request.";
-      } catch {
-        status.textContent =
-          "Recovery could not be requested. Use the protected branch address, check your email, or wait 15 minutes after the previous request.";
+      } catch (error) {
+        status.textContent = accountFailureMessage(error, "recovery");
       } finally {
         button.disabled = false;
       }

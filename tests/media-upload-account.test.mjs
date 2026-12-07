@@ -93,6 +93,6 @@ assert.match(reset,/id="upload-signin" class="upload-auth" hidden/);
 assert.equal(allowedAccountPage(ACCOUNT_CALLBACK.replace('/reset-password/','/sign-in/')),true);
 assert.equal(allowedAccountPage(ACCOUNT_CALLBACK.replace('/reset-password/','/media-upload/')),false);
 const client=await readFile('account-client.js','utf8');
-assert.match(client,/Your password was not saved/);
+assert.match(client,/accountFailureMessage\(error, "password"\)/);
 assert.doesNotMatch(client,/intakeConfig|MEDIA_UPLOAD_|returnTo|searchParams/);
 });
