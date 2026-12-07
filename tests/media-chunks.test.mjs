@@ -275,3 +275,14 @@ test("uploader has no tag or credit inputs and describes the larger unchanged or
     /Add credit and event, artist or post links in Notion afterward/,
   );
 });
+
+test("concurrent separate sessions of the same original cannot create duplicate Drafts", async () => {
+  const f = fixture(), a = await f.begin(), b = await f.begin();
+  await Promise.all([f.chunks(a), f.chunks(b)]);
+  const results = await Promise.all([f.process(a.id), f.process(b.id)]);
+  const states = await Promise.all(results.map(async r => (await r.json()).state));
+  assert.equal(f.rows.length, 1);
+  assert.ok(states.includes("draft"));
+  assert.ok(states.every(s => ["draft", "duplicate", "review"].includes(s)));
+  assert.ok(![...f.temp.values.keys()].some(k => k.includes("chunk-")));
+});

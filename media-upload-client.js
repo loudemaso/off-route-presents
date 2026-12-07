@@ -1,3 +1,4 @@
+import { createLimiter, runBounded, transferChunks } from "./media-upload-queue.mjs";
 // Keep old emailed callbacks in the fragment on a fixed same-origin destination.
 if (
   location.hash &&
@@ -16,8 +17,11 @@ if (workspace) {
     batch = document.querySelector("#upload-batch"),
     summary = document.querySelector("#upload-summary");
   const mode = workspace.dataset.uploadMode;
+  const chunkSlot = createLimiter(2),
+    processingSlot = createLimiter(1);
   let items = [],
-    busy = false;
+    busy = false,
+    pendingProcessing = null;
   const say = (text) => {
     notice.textContent = text;
   };
@@ -129,65 +133,75 @@ if (workspace) {
       });
       item.session = session.id;
       item.chunkSize = session.chunkSize;
+      item.received = new Set();
     }
     const current = await request("chunks/status?id=" + item.session);
-    if (["draft", "duplicate"].includes(current.state)) return current;
+    if (["draft", "duplicate"].includes(current.state)) {
+      if (pendingProcessing === item.session) pendingProcessing = null;
+      item.progress.value = 100;
+      return current;
+    }
     if (["failed", "review"].includes(current.state)) {
-      item.session = null;
       if (current.state === "review")
         throw Object.assign(Error(current.message), { code: "reconcile" });
+      if (pendingProcessing === item.session) pendingProcessing = null;
+      item.session = null;
       return transfer(item);
     }
     if (current.state === "transferring") {
-      for (
-        let offset = 0, index = 0;
-        offset < item.file.size;
-        offset += item.chunkSize, index++
-      ) {
-        const chunk = item.file.slice(offset, offset + item.chunkSize);
-        await request(`chunks/chunk?id=${item.session}&index=${index}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/octet-stream" },
-          body: chunk,
-        });
-        item.progress.value = Math.round(
-          (Math.min(item.file.size, offset + chunk.size) / item.file.size) *
-            100,
-        );
+      await transferChunks(item, request, chunkSlot, (received) => {
+        item.progress.value = Math.round(received / item.file.size * 100);
         item.status.textContent = `Uploading ${item.progress.value}%`;
-      }
-      // Netlify acknowledges a background invocation with an empty 202 response.
-      const started = await fetch("/api/media-upload/process", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: item.session }),
       });
-      if (!started.ok)
-        throw Error("Processing could not start. Retry to check this upload.");
     }
-    item.status.textContent = "Transfer complete — saving Draft in Notion…";
-    for (let attempt = 0; attempt < 480; attempt++) {
-      await pause(2000);
-      const status = await request("chunks/status?id=" + item.session);
-      if (["draft", "duplicate"].includes(status.state)) return status;
-      if (status.state === "transferring" && attempt >= 5)
-        throw Error(
-          "Processing did not start. Retry to resume this upload, or reload to refresh your Netlify session.",
-        );
-      if (["failed", "review"].includes(status.state)) {
-        if (status.state === "failed") item.session = null;
-        throw Object.assign(Error(status.message), {
-          code: status.state === "review" ? "reconcile" : status.code,
+    item.progress.value = 100;
+    item.status.textContent = "Transfer complete — waiting to save Draft…";
+    // Only one Notion job is initiated/polled at a time in this tab. The next
+    // photo can still transfer while this slot is occupied.
+    return processingSlot(async () => {
+      if (pendingProcessing && pendingProcessing !== item.session)
+        throw Error("Another photo is still saving or needs its status checked. Retry after it finishes.");
+      pendingProcessing = item.session;
+      if (current.state === "transferring") {
+        // Netlify acknowledges a background invocation with an empty 202 response.
+        const started = await fetch("/api/media-upload/process", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: item.session }),
         });
+        if (!started.ok)
+          throw Error("Processing could not start. Retry to check this upload.");
       }
-    }
-    throw Object.assign(
-      Error(
-        "Processing is taking longer than expected. Check status before resending.",
-      ),
-      { code: "reconcile" },
-    );
+      item.status.textContent = "Transfer complete — saving Draft in Notion…";
+      for (let attempt = 0; attempt < 480; attempt++) {
+        await pause(2000);
+        const status = await request("chunks/status?id=" + item.session);
+        if (["draft", "duplicate"].includes(status.state)) {
+          pendingProcessing = null;
+          return status;
+        }
+        if (status.state === "transferring" && attempt >= 5)
+          throw Error(
+            "Processing did not start. Retry to resume this upload, or reload to refresh your Netlify session.",
+          );
+        if (["failed", "review"].includes(status.state)) {
+          if (status.state === "failed") {
+            pendingProcessing = null;
+            item.session = null;
+          }
+          throw Object.assign(Error(status.message), {
+            code: status.state === "review" ? "reconcile" : status.code,
+          });
+        }
+      }
+      throw Object.assign(
+        Error(
+          "Processing is taking longer than expected. Check status before resending.",
+        ),
+        { code: "reconcile" },
+      );
+    });
   }
   async function run(selected) {
     if (busy) return;
@@ -199,8 +213,7 @@ if (workspace) {
     }
     update();
     try {
-      for (const item of selected) {
-        if (!["queued", "failed"].includes(item.state)) continue;
+      await runBounded(selected.filter((item) => ["queued", "failed"].includes(item.state)), 2, async (item) => {
         try {
           state(item, "uploading", "Checking photo…");
           const bytes = await item.file.arrayBuffer();
@@ -230,6 +243,8 @@ if (workspace) {
                     : receipt.state === "retryable"
                       ? "Not saved. It is safe to retry."
                       : "Awaiting owner review; do not resend.";
+                if (["draft", "retryable"].includes(receipt.state) && pendingProcessing === item.session)
+                  pendingProcessing = null;
                 if (receipt.state === "draft")
                   state(item, "draft", item.status.textContent);
                 else if (receipt.state === "retryable")
@@ -246,7 +261,7 @@ if (workspace) {
               setTimeout(resolve, Math.min(error.retryAfter, 60) * 1000),
             );
         }
-      }
+      });
     } finally {
       busy = false;
       fields.disabled = false;
