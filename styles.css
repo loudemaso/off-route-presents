@@ -1124,3 +1124,11 @@ p + .button {
 
 .upload-actions { display:flex; flex-wrap:wrap; gap:1rem; margin-top:1rem; }
 .upload-complete { display:inline-block; font-weight:bold; margin-top:.75rem; }
+
+.upload-actions .upload-secondary { min-height:47px; padding:.75rem 1.45rem; }
+.upload-queue li[data-preview] { position:relative; padding-left:calc(88px + 1rem); min-height:120px; }
+.upload-thumbnail { position:absolute; left:0; top:1rem; width:88px; height:88px; object-fit:contain; border-radius:3px; background:var(--paper); }
+@media (max-width:480px) {
+  .upload-queue li[data-preview] { padding-left:calc(64px + .75rem); min-height:96px; }
+  .upload-thumbnail { width:64px; height:64px; }
+}

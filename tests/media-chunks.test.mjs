@@ -276,7 +276,7 @@ test("uploader has no tag or credit inputs and describes the larger unchanged or
   assert.match(html, /<button[^>]+id="upload-choose"[^>]*>Choose Photos<\/button>/);
   assert.match(html, /<input hidden tabindex="-1" id="upload-photos"/);
   assert.match(html, /id="upload-start" disabled>Upload<\/button>/);
-  assert.match(html, /id="upload-cancel" disabled>Cancel<\/button>/);
+  assert.match(html, /class="upload-secondary" type="button" id="upload-cancel" disabled>Cancel<\/button>/);
 });
 
 test("concurrent separate sessions of the same original cannot create duplicate Drafts", async () => {

@@ -63,6 +63,19 @@ if (workspace) {
       if (pendingProcessing === item.session && ["cancelled", "draft", "duplicate", "failed"].includes(result.state)) pendingProcessing = null;
     }).catch(() => {});
   }
+  function releasePreview(item) {
+    if (item.previewURL) URL.revokeObjectURL(item.previewURL);
+    item.previewURL = null;
+    if (item.preview) { item.preview.removeAttribute("src"); item.preview.hidden = true; }
+  }
+  function showPreview(item) {
+    if (!item.preview || item.previewURL || item.previewFailed) return;
+    item.previewURL = URL.createObjectURL(item.file);
+    item.preview.src = item.previewURL;
+    item.preview.hidden = false;
+  }
+  addEventListener("pagehide", () => items.forEach(releasePreview));
+  addEventListener("pageshow", () => items.forEach(showPreview));
   function addFiles(files) {
     if (activeRun) return;
     for (const file of files) {
@@ -85,11 +98,23 @@ if (workspace) {
       retry.addEventListener("click", () => run([item]));
       remove.addEventListener("click", () => {
         if (activeRun) return;
-        items = items.filter(i => i !== item); cleanup(item); li.remove(); update();
+        items = items.filter(i => i !== item); releasePreview(item); cleanup(item); li.remove(); update();
       });
       if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || !file.size || file.size > 50_000_000)
         state(item, "rejected", "Choose a JPEG, PNG or WebP photo up to 50 MB. Originals are not resized.");
-      else state(item, "queued", "Ready to upload");
+      else {
+        const preview = item.preview = document.createElement("img");
+        preview.className = "upload-thumbnail";
+        preview.alt = "Preview of " + file.name;
+        preview.width = preview.height = 88;
+        preview.loading = "lazy";
+        preview.decoding = "async";
+        preview.addEventListener("error", () => { item.previewFailed = true; releasePreview(item); delete li.dataset.preview; });
+        li.dataset.preview = "true";
+        li.append(preview);
+        showPreview(item);
+        state(item, "queued", "Ready to upload");
+      }
     }
     picker.value = ""; update();
   }
@@ -105,7 +130,7 @@ if (workspace) {
     const removed = items, run = activeRun;
     items = []; activeRun = null;
     run?.controller.abort();
-    for (const item of removed) { item.li.remove(); cleanup(item); }
+    for (const item of removed) { releasePreview(item); item.li.remove(); cleanup(item); }
     fields.disabled = mode !== "ready";
     picker.value = ""; update();
     say("Queue cleared and browser transfers stopped. Photos already saved in Notion remain; a save already started may still finish.");

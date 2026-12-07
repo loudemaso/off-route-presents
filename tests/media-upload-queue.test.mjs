@@ -50,6 +50,7 @@ test("failed chunk waits for sibling requests, stops later chunks, and retry ski
 class Element {
   constructor() { this.children = []; this.events = {}; this.dataset = {}; this.disabled = false; this.hidden = false; this.textContent = ""; this.value = 0; }
   setAttribute() {}
+  removeAttribute(name) { delete this[name]; }
   append(...children) { this.children.push(...children); }
   addEventListener(name, fn) { this.events[name] = fn; }
   remove() { this.removed = true; }
@@ -98,7 +99,7 @@ test("browser pipeline overlaps the next transfer with saving, serializes Notion
     }
     throw Error("Unexpected endpoint " + path);
   };
-  const context = vm.createContext({ document: { querySelector: s => s === "[data-upload-mode]" ? workspace : elements[s.slice(1)], createElement: () => new Element() }, location: { hash: "" }, fetch, crypto: webcrypto, setTimeout: fn => setImmediate(fn), clearTimeout: clearImmediate, AbortController, DOMException, console });
+  const context = vm.createContext({ document: { querySelector: s => s === "[data-upload-mode]" ? workspace : elements[s.slice(1)], createElement: () => new Element() }, location: { hash: "" }, fetch, crypto: webcrypto, setTimeout: fn => setImmediate(fn), clearTimeout: clearImmediate, AbortController, DOMException, URL, addEventListener() {}, console });
   vm.runInContext(compiled.outputFiles[0].text, context);
   await tick();
   elements["upload-photos"].files = [new File(["abcdefghij"], "a.png", { type: "image/png" }), new File(["klmnopqrst"], "b.png", { type: "image/png" }), new File(["uvwxyzabcd"], "c.png", { type: "image/png" })];
