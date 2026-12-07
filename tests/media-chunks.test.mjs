@@ -253,7 +253,8 @@ test("expired sessions reject access and are removed on the next authenticated s
   const u = await f.begin();
   await f.chunks(u);
   assert.equal((await f.call("cancel", { id: u.id })).status, 200);
-  assert.equal(f.temp.values.size, 0);
+  assert.ok(![...f.temp.values.keys()].some(k => k.includes("chunk-")));
+  assert.equal((await (await f.call("status?id=" + u.id, undefined, "GET")).json()).state, "cancelled");
 });
 test("tampered complete bytes and fake image bytes cannot reach Notion", async () => {
   const f = fixture();
@@ -270,10 +271,12 @@ test("uploader has no tag or credit inputs and describes the larger unchanged or
   const html = renderUploadPage({ mode: "ready" });
   assert.doesNotMatch(html, /<select|name="(?:credit|events|artists|posts)"/);
   assert.match(html, /Up to 50 MB each/);
-  assert.match(
-    html,
-    /Add credit and event, artist or post links in Notion afterward/,
-  );
+  assert.match(html, /<h1>Media Upload<\/h1>/);
+  assert.doesNotMatch(html, /upload-intro|One batch, one story|Drop your photos here|Add photos to the Media table|Nothing is published from this screen/);
+  assert.match(html, /<button[^>]+id="upload-choose"[^>]*>Choose Photos<\/button>/);
+  assert.match(html, /<input hidden tabindex="-1" id="upload-photos"/);
+  assert.match(html, /id="upload-start" disabled>Upload<\/button>/);
+  assert.match(html, /id="upload-cancel" disabled>Cancel<\/button>/);
 });
 
 test("concurrent separate sessions of the same original cannot create duplicate Drafts", async () => {
@@ -285,4 +288,37 @@ test("concurrent separate sessions of the same original cannot create duplicate 
   assert.ok(states.includes("draft"));
   assert.ok(states.every(s => ["draft", "duplicate", "review"].includes(s)));
   assert.ok(![...f.temp.values.keys()].some(k => k.includes("chunk-")));
+});
+
+test("cancellation tombstone removes a late chunk and prevents a background save", async () => {
+  const f = fixture(), session = await f.begin();
+  let release, entered;
+  const gate = new Promise(r => release = r), writing = new Promise(r => entered = r);
+  const set = f.temp.set.bind(f.temp);
+  f.temp.set = async (key, ...args) => { if (key.includes("chunk-")) { entered(); await gate; } return set(key, ...args); };
+  const putting = f.call(`chunk?id=${session.id}&index=0`, photo, "PUT");
+  await writing;
+  assert.equal((await f.call("cancel", { id: session.id })).status, 200);
+  release(); assert.equal((await putting).status, 409);
+  assert.ok(![...f.temp.values.keys()].some(k => k.includes("chunk-")));
+  assert.equal((await (await f.process(session.id)).json()).state, "cancelled");
+  assert.equal(f.rows.length, 0); assert.equal(f.calls.length, 0);
+});
+test("Cancel cannot delete chunks from a claimed processor or remove its resulting Draft", async () => {
+  const f = fixture(), session = await f.begin(); await f.chunks(session);
+  let release, entered;
+  const gate = new Promise(r => release = r), processing = new Promise(r => entered = r);
+  const base = f.config.clientFactory;
+  const api = createChunkAPI({ ...f.config, clientFactory: token => {
+    const client = base(token);
+    return async (...args) => { entered(); await gate; return client(...args); };
+  }});
+  const save = api(request("process", { id: session.id }), testRuntime, { process: true });
+  await processing;
+  assert.equal((await f.call("cancel", { id: session.id })).status, 409);
+  assert.ok([...f.temp.values.keys()].some(k => k.includes("chunk-")));
+  release(); assert.equal((await save).status, 200);
+  const cancelled = await f.call("cancel", { id: session.id });
+  assert.equal((await cancelled.json()).state, "draft");
+  assert.equal(f.rows.length, 1);
 });

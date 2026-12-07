@@ -126,7 +126,7 @@ test("active intake attaches unchanged bytes and creates only a Draft in existin
       identity: async () => ({ id: "lou-fixture", roles: ["uploader"] }),
     })(new Request("https://preview.example/media-upload/"), testRuntime)
   ).text();
-  assert.match(html, /the Media table as Drafts/);
+  assert.match(html, /<h1>Media Upload<\/h1>/);
   assert.doesNotMatch(html, /the isolated Media table as Drafts/);
 });
 test("Notion policy blocks all existing-record and schema mutations, other source queries, and publishing", async () => {

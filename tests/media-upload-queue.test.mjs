@@ -53,11 +53,12 @@ class Element {
   append(...children) { this.children.push(...children); }
   addEventListener(name, fn) { this.events[name] = fn; }
   remove() { this.removed = true; }
+  click() { this.clicked = true; return this.emit("click"); }
   emit(name, event = {}) { return this.events[name]?.({ preventDefault() {}, ...event }); }
 }
 test("browser pipeline overlaps the next transfer with saving, serializes Notion jobs, and recovers one failed photo", async () => {
   const compiled = await build({ entryPoints: ["media-upload-client.js"], bundle: true, write: false, format: "iife" });
-  const elements = Object.fromEntries(["upload-notice", "upload-fields", "upload-queue", "upload-start", "upload-photos", "upload-batch", "upload-summary", "upload-drop"].map(k => [k, new Element()]));
+  const elements = Object.fromEntries(["upload-notice", "upload-fields", "upload-queue", "upload-start", "upload-photos", "upload-batch", "upload-summary", "upload-drop", "upload-cancel", "upload-choose"].map(k => [k, new Element()]));
   const workspace = new Element(); workspace.dataset.uploadMode = "ready";
   const sessions = new Map(), events = [], saved = new Set();
   let chunkActive = 0, chunkPeak = 0, jobs = 0, jobPeak = 0, fail = true, serial = 0;
@@ -97,7 +98,7 @@ test("browser pipeline overlaps the next transfer with saving, serializes Notion
     }
     throw Error("Unexpected endpoint " + path);
   };
-  const context = vm.createContext({ document: { querySelector: s => s === "[data-upload-mode]" ? workspace : elements[s.slice(1)], createElement: () => new Element() }, location: { hash: "" }, fetch, crypto: webcrypto, setTimeout: fn => setImmediate(fn), console });
+  const context = vm.createContext({ document: { querySelector: s => s === "[data-upload-mode]" ? workspace : elements[s.slice(1)], createElement: () => new Element() }, location: { hash: "" }, fetch, crypto: webcrypto, setTimeout: fn => setImmediate(fn), clearTimeout: clearImmediate, AbortController, DOMException, console });
   vm.runInContext(compiled.outputFiles[0].text, context);
   await tick();
   elements["upload-photos"].files = [new File(["abcdefghij"], "a.png", { type: "image/png" }), new File(["klmnopqrst"], "b.png", { type: "image/png" }), new File(["uvwxyzabcd"], "c.png", { type: "image/png" })];
@@ -128,9 +129,9 @@ test("browser pipeline overlaps the next transfer with saving, serializes Notion
   elements["upload-photos"].files = [new File(["one more photo"], "d.png", { type: "image/png" }), new File(["another photo"], "e.png", { type: "image/png" })];
   elements["upload-photos"].emit("change"); elements["upload-batch"].emit("submit");
   for (let n = 0; n < 1000 && elements["upload-fields"].disabled; n++) await new Promise(r => setTimeout(r, 1));
-  assert.equal(events.filter(e => e.startsWith("process:")).length, 4);
-  assert.equal(jobs, 1, "uncertain job still running; no fifth job started");
-  assert.equal(elements["upload-summary"].textContent, "3 of 5 photos finished.");
+  assert.equal(events.filter(e => e.startsWith("process:")).length, 5);
+  assert.equal(jobPeak, 1, "pending save was confirmed before the next job started");
+  assert.equal(elements["upload-summary"].textContent, "4 of 5 photos finished.");
   elements["upload-batch"].emit("submit");
   for (let n = 0; n < 1000 && elements["upload-fields"].disabled; n++) await new Promise(r => setTimeout(r, 1));
   assert.equal(elements["upload-summary"].textContent, "5 of 5 photos finished.");

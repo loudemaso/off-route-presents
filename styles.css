@@ -1093,11 +1093,10 @@ p + .button {
   }
 }
 /* Private media intake shares the site's type, colors and gutters. */
-.upload-intro h1 { font-size: clamp(3rem, 6.5vw, 6.7rem); }
 .upload-workspace [hidden] { display: none !important; }
 .upload-notice { border-left: 4px solid var(--accent); padding: 1rem 1.4rem; background: #e9dec3; max-width: 76ch; margin-bottom: 2.5rem; }
 .upload-tools { display:flex; align-items:center; justify-content:space-between; gap:1.5rem; margin-bottom:2rem; }
-.upload-tools h2, .upload-auth h2 { font-size:clamp(2rem,4vw,3.5rem); }
+.upload-tools h1, .upload-tools h2, .upload-auth h2 { font-size:clamp(2rem,4vw,3.5rem); }
 .upload-columns { display:grid; grid-template-columns:minmax(240px, .8fr) minmax(0,1.4fr); gap:clamp(2rem,5vw,5rem); }
 .upload-workspace fieldset { border:0; padding:0; margin:0; min-width:0; }
 .upload-workspace label { display:block; font-weight:bold; margin:1.2rem 0 .4rem; }
@@ -1122,3 +1121,6 @@ p + .button {
 .upload-auth summary { cursor:pointer; font-weight:bold; padding:.75rem 0; min-height:44px; }
 .upload-auth .upload-hint, #upload-recovery-status { overflow-wrap:anywhere; margin-top:1rem; }
 .upload-auth summary:focus-visible { outline:3px solid #0088ff; outline-offset:4px; }
+
+.upload-actions { display:flex; flex-wrap:wrap; gap:1rem; margin-top:1rem; }
+.upload-complete { display:inline-block; font-weight:bold; margin-top:.75rem; }

@@ -1,0 +1,88 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import { webcrypto } from "node:crypto";
+import { build } from "esbuild";
+const compiled = (await build({ entryPoints: ["media-upload-client.js"], bundle: true, write: false, format: "iife" })).outputFiles[0].text;
+class Element {
+  constructor() { this.children = []; this.events = {}; this.dataset = {}; this.disabled = false; this.hidden = false; this.textContent = ""; this.value = 0; }
+  setAttribute() {}
+  append(...children) { this.children.push(...children); }
+  addEventListener(name, fn) { this.events[name] = fn; }
+  remove() { this.removed = true; }
+  click() { this.clicked = true; this.emit("click"); }
+  emit(name, event = {}) { return this.events[name]?.({ preventDefault() {}, ...event }); }
+}
+const until = async predicate => { for (let n = 0; n < 1000 && !predicate(); n++) await new Promise(r => setTimeout(r, 1)); assert.ok(predicate()); };
+for (const phase of ["upload", "processing", "retry"]) test(`Cancel during ${phase} aborts browser work, clears every row and permits a fresh batch without stale callbacks`, async () => {
+  const elements = Object.fromEntries(["upload-notice", "upload-fields", "upload-queue", "upload-start", "upload-photos", "upload-batch", "upload-summary", "upload-drop", "upload-cancel", "upload-choose"].map(k => [k, new Element()]));
+  const workspace = new Element(); workspace.dataset.uploadMode = "ready";
+  const sessions = new Map(), holds = [], events = [];
+  let id = 0, aborted = 0, firstFailed = false, retrying = false, finishPrevious = false, creates = 0;
+  const reply = (data, status = 200) => new Response(JSON.stringify(data), { status });
+  const hold = signal => new Promise((resolve, reject) => {
+    const abort = () => { aborted++; reject(new DOMException("Cancelled", "AbortError")); };
+    signal.addEventListener("abort", abort, { once: true });
+    holds.push(() => { signal.removeEventListener("abort", abort); resolve(); });
+  });
+  const fetch = async (path, options = {}) => {
+    const url = new URL(path, "https://test"), action = url.pathname.split("/").at(-1);
+    events.push(action);
+    if (action === "config") return reply({});
+    if (action === "start") { const key = String(++id); sessions.set(key, { state: "transferring", chunks: new Set() }); return reply({ id: key, chunkSize: 2 }); }
+    const key = options.body && typeof options.body === "string" ? JSON.parse(options.body).id : url.searchParams.get("id");
+    const session = sessions.get(key);
+    if (action === "chunk") {
+      const index = Number(url.searchParams.get("index"));
+      if (key === "1") {
+        if (phase === "upload" || (phase === "retry" && retrying)) await hold(options.signal);
+        if (phase === "retry" && !firstFailed && index === 0) { firstFailed = true; return reply({ error: "Retry this photo" }, 503); }
+      }
+      session.chunks.add(index); return reply({ received: index });
+    }
+    if (action === "process") { session.state = "processing"; return new Response(null, { status: 202 }); }
+    if (action === "status") {
+      if (session.state === "processing") {
+        if (phase === "processing" && key === "1" && !finishPrevious) await hold(options.signal);
+        session.state = "draft"; creates++;
+      }
+      return reply({ state: session.state, message: session.state });
+    }
+    if (action === "cancel") {
+      if (session.state === "processing") return reply({ error: "May still finish" }, 409);
+      if (session.state === "transferring") session.state = "cancelled";
+      session.chunks.clear(); return reply({ state: session.state });
+    }
+    throw Error("Unexpected " + action);
+  };
+  vm.runInNewContext(compiled, { document: { querySelector: s => s === "[data-upload-mode]" ? workspace : elements[s.slice(1)], createElement: () => new Element() }, location: { hash: "" }, fetch, crypto: webcrypto, AbortController, DOMException, setTimeout: fn => setImmediate(fn), clearTimeout: clearImmediate, console });
+  await until(() => !elements["upload-fields"].disabled);
+  elements["upload-choose"].emit("click"); assert.equal(elements["upload-photos"].clicked, true);
+  const add = name => { elements["upload-photos"].files = [new File(["abcdefghij"], name, { type: "image/png" })]; elements["upload-photos"].emit("change"); };
+  add("first.png"); elements["upload-batch"].emit("submit");
+  if (phase === "retry") {
+    await until(() => !elements["upload-fields"].disabled);
+    retrying = true; elements["upload-queue"].children[0].children[3].emit("click");
+  }
+  await until(() => holds.length > 0);
+  assert.equal(elements["upload-cancel"].disabled, false);
+  elements["upload-cancel"].emit("click");
+  assert.equal(elements["upload-summary"].textContent, "");
+  assert.ok(elements["upload-queue"].children.every(row => row.removed));
+  assert.equal(elements["upload-fields"].disabled, false);
+  assert.match(elements["upload-notice"].textContent, /already saved in Notion remain/);
+  assert.ok(aborted > 0);
+  // A new batch may be selected before old requests finish unwinding.
+  finishPrevious = true; add("fresh.png"); elements["upload-batch"].emit("submit");
+  holds.forEach(release => release());
+  await until(() => !elements["upload-fields"].disabled);
+  assert.equal(elements["upload-summary"].textContent, "1 of 1 photos finished.");
+  const visible = elements["upload-queue"].children.filter(row => !row.removed);
+  assert.equal(visible.length, 1);
+  assert.equal(visible[0].children[4].hidden, true, "completed Remove control hidden");
+  assert.equal(visible[0].children[5].textContent, "Uploaded");
+  assert.equal(creates, phase === "processing" ? 2 : 1);
+  assert.equal(id, 2, "no late worker dispatched another session");
+  elements["upload-cancel"].emit("click");
+  assert.equal(creates, phase === "processing" ? 2 : 1, "Cancel does not delete a completed Draft");
+});

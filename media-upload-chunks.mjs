@@ -213,14 +213,14 @@ export function createChunkAPI({
         );
       }
       if (action === "cancel") {
-        if ((await store.get(prefix(id) + "lock")) && !result)
-          throw new IntakeError(
-            "Processing has started. Check its status.",
-            409,
-            "processing",
-          );
-        await cleanSession(store, id, manifest.count, true);
-        return json({ state: "removed" });
+        const claimed = await store.setJSON(prefix(id) + "lock", { at: now(), cancelled: true }, { onlyIfNew: true });
+        if (!claimed.modified && !result)
+          throw new IntakeError("Processing has started. It may still finish in Notion.", 409, "processing");
+        const outcome = result || { state: "cancelled", message: "Browser upload cancelled." };
+        await store.setJSON(prefix(id) + "result", outcome, { onlyIfNew: true });
+        // Retain the manifest/tombstone until expiry so a late PUT cannot leave orphan chunks.
+        await cleanSession(store, id, manifest.count);
+        return json(outcome);
       }
       if (action === "chunk") {
         if (result || (await store.get(prefix(id) + "lock")))
@@ -250,6 +250,11 @@ export function createChunkAPI({
             fingerprint(Buffer.from(previous)) !== fingerprint(bytes)
           )
             throw new IntakeError("Chunk does not match this upload.", 409);
+        }
+        const after = await store.get(prefix(id) + "lock", { type: "json" });
+        if (after?.cancelled) {
+          await store.delete(key);
+          throw new IntakeError("Upload cancelled.", 409, "cancelled");
         }
         return json({ received: index });
       }
