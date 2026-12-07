@@ -1132,3 +1132,11 @@ p + .button {
   .upload-queue li[data-preview] { padding-left:calc(104px + .75rem); min-height:136px; }
   .upload-thumbnail { width:104px; height:104px; }
 }
+
+.account-banner[hidden] { display:none; }
+.account-banner { background:#0b1b14; color:#f3ecd6; border-bottom:1px solid #ad784a; font-size:.8rem; }
+.account-bar { display:flex; align-items:center; flex-wrap:wrap; gap:.25rem 1rem; padding-block:.25rem; }
+#account-identity { overflow-wrap:anywhere; flex:1 1 12rem; min-width:0; }
+#account-logout { color:inherit; background:transparent; border:0; text-decoration:underline; font:inherit; cursor:pointer; min-height:44px; padding:.4rem .5rem; }
+#account-logout:focus-visible { outline:2px solid #ff8948; outline-offset:2px; }
+#account-status:not(:empty) { flex-basis:100%; padding-bottom:.4rem; }

@@ -100,3 +100,20 @@ assert.doesNotMatch(client,/location\.replace\("\/media-upload\/"\)/);
 assert.match(client,/accountFailureMessage\(error, "password"\)/);
 assert.doesNotMatch(client,/intakeConfig|MEDIA_UPLOAD_|returnTo|searchParams/);
 });
+
+test("shared layout includes anonymous hidden banner above header content with responsive accessible controls", async () => {
+  const { layout } = await import("../render.mjs");
+  for (const path of ["/", "/events/show/", "/artists/artist/", "/posts/post/", "/media-upload/", "/sign-in/", "/reset-password/"]) {
+    const html = layout(path, "Fixture", "<p>Fixture content</p>", "test");
+    assert.match(html, /id="account-banner" class="account-banner" hidden/);
+    assert.ok(html.indexOf('id="account-banner"') < html.indexOf('class="wrap bar"'));
+    assert.match(html, /id="account-logout" type="button">Log out/);
+    assert.match(html, /src="\/account-banner.js"/);
+    assert.doesNotMatch(html, /Signed in as|Manage account|manage-account/);
+  }
+  const css = await readFile("styles.css", "utf8");
+  assert.match(css, /account-bar[^}]*flex-wrap:wrap/);
+  assert.match(css, /account-identity[^}]*overflow-wrap:anywhere/);
+  assert.match(css, /account-logout:focus-visible/);
+  assert.match(css, /account-banner\[hidden\][^}]*display:none/);
+});

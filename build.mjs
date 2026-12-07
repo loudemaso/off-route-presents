@@ -51,10 +51,11 @@ await build({
 });
 
 await build({
-  entryPoints: ["account-client.js"],
+  entryPoints: { account: "account-client.js", "account-banner": "account-banner.js" },
+  splitting: true,
   bundle: true,
   platform: "browser",
   format: "esm",
-  outfile: "dist/account.js",
+  outdir: "dist",
   minify: true,
 });
