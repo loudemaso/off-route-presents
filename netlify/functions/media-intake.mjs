@@ -1,3 +1,3 @@
-import { createIntakeAPI } from "../../media-upload-service.mjs";
-export default createIntakeAPI();
+import { createChunkAPI } from "../../media-upload-chunks.mjs";
+export default createChunkAPI();
 export const config = { path: "/api/media-upload/status" };

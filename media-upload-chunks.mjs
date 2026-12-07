@@ -15,10 +15,13 @@ import {
   fingerprint,
   importPhoto,
   isID,
+  idKey,
 } from "./media-import.mjs";
 import { restrictIntakeClient } from "./media-intake-policy.mjs";
 export const CHUNK_SIZE = 2_000_000;
 export const SESSION_TTL = 24 * 60 * 60 * 1000;
+export const TRANSFER_IDLE_TTL = 30 * 60 * 1000;
+const PROCESS_GRACE = 20 * 60 * 1000;
 const prefix = (id) => `sessions/${id}/`;
 const root = (id) => prefix(id) + "manifest";
 const hashOK = (hash) => /^[a-f0-9]{64}$/.test(hash || "");
@@ -69,30 +72,54 @@ async function cleanSession(store, id, count, all = false) {
   for (let index = 0; index < count; index++)
     await store.delete(prefix(id) + "chunk-" + index);
   if (all)
-    for (const suffix of ["result", "lock", "manifest"])
+    for (const suffix of ["result", "lock", "activity", "manifest"])
       await store.delete(prefix(id) + suffix);
 }
-export async function sweepExpired(store, now = Date.now()) {
-  let scanned = 0;
-  for await (const page of store.list({
-    prefix: "sessions/",
-    paginate: true,
-  })) {
+export async function sweepExpired(store, now = Date.now(), owner) {
+  if (!owner) return 0;
+  const cursorKey = "cleanup/" + owner;
+  const cursor = await store.get(cursorKey, { type: "json" });
+  const offset = Number.isSafeInteger(cursor?.offset) && cursor.offset > 0 ? cursor.offset : 0;
+  let seen = 0, scanned = 0, cleaned = 0;
+  for await (const page of store.list({ prefix: "sessions/", paginate: true })) {
     for (const blob of page.blobs) {
       if (!blob.key.endsWith("/manifest")) continue;
+      if (++seen <= offset) continue;
+      if (++scanned > 100) { await store.setJSON(cursorKey, { offset: seen - 1 }); return cleaned; }
       const m = await store.get(blob.key, { type: "json" });
-      if (
-        m &&
-        m.expires <= now &&
-        isID(m.id) &&
-        Number.isInteger(m.count) &&
-        m.count <= 25
-      ) {
-        await cleanSession(store, m.id, m.count, true);
-        if (++scanned >= 100) return; // Bound deletions; later visits continue after removed sessions.
+      if (!m || m.owner !== owner || !isID(m.id) || !Number.isInteger(m.count) || m.count < 1 || m.count > 25) continue;
+      const result = await store.get(prefix(m.id) + "result", { type: "json" });
+      const lock = await store.get(prefix(m.id) + "lock", { type: "json" });
+      // A claimed processor may still be running; only its own finalizer removes its bytes.
+      if (lock && !result && now - lock.at < PROCESS_GRACE) continue;
+      if (m.expires <= now) {
+        await cleanSession(store, m.id, m.count, true); cleaned++; continue;
       }
+      if (result) {
+        await cleanSession(store, m.id, m.count); cleaned++; continue;
+      }
+      if (lock) {
+        // Beyond the 15-minute function limit plus grace, retain the review lock
+        // but remove image bytes left by an interrupted processor.
+        await cleanSession(store, m.id, m.count); cleaned++; continue;
+      }
+      const activity = await store.get(prefix(m.id) + "activity", { type: "json" });
+      const last = activity?.at ?? m.expires - SESSION_TTL;
+      if (now - last < TRANSFER_IDLE_TTL) continue;
+      const claimed = await store.setJSON(prefix(m.id) + "lock", { at: now, cancelled: true }, { onlyIfNew: true });
+      if (!claimed.modified) continue;
+      // A PUT may have renewed just before our claim. Preserve it rather than
+      // mistaking a concurrently active transfer for an abandoned browser tab.
+      const renewed = await store.get(prefix(m.id) + "activity", { type: "json" });
+      if (renewed && now - renewed.at < TRANSFER_IDLE_TTL) {
+        await store.delete(prefix(m.id) + "lock"); continue;
+      }
+      await store.setJSON(prefix(m.id) + "result", { state: "cancelled", message: "Interrupted transfer cleared after 30 minutes of inactivity." }, { onlyIfNew: true });
+      await cleanSession(store, m.id, m.count); cleaned++;
     }
   }
+  await store.setJSON(cursorKey, { offset: 0 });
+  return cleaned;
 }
 export function createChunkAPI({
   env = process.env,
@@ -133,6 +160,7 @@ export function createChunkAPI({
         start: "POST",
         chunk: "PUT",
         status: "GET",
+        receipt: "GET",
         process: "POST",
         cancel: "POST",
       };
@@ -153,7 +181,7 @@ export function createChunkAPI({
         );
       store = storeFactory(settings);
       if (action === "config") {
-        await sweepExpired(store, now());
+        await sweepExpired(store, now(), owner);
         return json({ chunkSize: CHUNK_SIZE, limit: PHOTO_LIMIT });
       }
       const input = ["start", "process", "cancel"].includes(action)
@@ -174,6 +202,7 @@ export function createChunkAPI({
           throw new IntakeError(
             "Choose a photo up to 50 MB with a valid filename.",
           );
+        await sweepExpired(store, now(), owner);
         const id = randomUUID(),
           count = Math.ceil(input.size / CHUNK_SIZE);
         await store.setJSON(
@@ -198,6 +227,11 @@ export function createChunkAPI({
         );
       }
       const result = await store.get(prefix(id) + "result", { type: "json" });
+      if (action === "receipt") {
+        const receipt = await receiptFactory(settings).get(idKey(settings.sources.media) + "/sessions/" + id, { type: "json" });
+        if (!receipt || receipt.owner !== owner) return json({ error: "Receipt not found" }, 404);
+        return json({ state: receipt.phase });
+      }
       if (action === "status") {
         const lock = await store.get(prefix(id) + "lock", { type: "json" });
         return json(
@@ -229,6 +263,9 @@ export function createChunkAPI({
             409,
             "processing",
           );
+        await store.setJSON(prefix(id) + "activity", { at: now() });
+        if (await store.get(prefix(id) + "lock"))
+          throw new IntakeError("Upload is paused or already processing. Retry to check its status.", 409, "processing");
         const index = Number(url.searchParams.get("index"));
         if (!Number.isInteger(index) || index < 0 || index >= manifest.count)
           throw new IntakeError("Invalid chunk number.");
@@ -298,12 +335,13 @@ export function createChunkAPI({
           client: restrictIntakeClient(
             clientFactory(settings.token),
             settings.sources,
-            { plainIntake: true },
+            { plainIntake: true, uploadSession: id, expectedHash: manifest.hash },
           ),
           receipts: receiptFactory(settings),
           owner,
           maxBytes: PHOTO_LIMIT,
           plainIntake: true,
+          uploadSession: id,
           destinationLabel:
             settings.mode === "active-media-drafts"
               ? "Media"

@@ -26,8 +26,9 @@ const denied = () => {
 export function restrictIntakeClient(
   transport,
   sources,
-  { plainIntake = false } = {},
+  { plainIntake = false, uploadSession = null, expectedHash = null } = {},
 ) {
+  if (uploadSession && (!plainIntake || !isID(uploadSession) || !/^[a-f0-9]{64}$/.test(expectedHash || ""))) denied();
   const uploads = new Map();
   const related = Object.fromEntries(kinds.map((kind) => [kind, new Set()]));
   return async (path, payload, options = {}) => {
@@ -39,6 +40,7 @@ export function restrictIntakeClient(
       denied();
     const query = /^data_sources\/([a-f0-9-]+)\/query$/i.exec(path);
     if (query) {
+      if (uploadSession) denied();
       const source = idKey(query[1]);
       const kind = kinds.find((k) => source === idKey(sources[k]));
       const filter = payload?.filter;
@@ -196,7 +198,8 @@ export function restrictIntakeClient(
         upload.claimed ||
         p.Upload.files.length !== 1 ||
         file.type !== "file_upload" ||
-        p["Import ID"]?.rich_text?.[0]?.text?.content !== upload.hash
+        p["Import ID"]?.rich_text?.[0]?.text?.content !== (uploadSession ? "session:" + uploadSession : upload.hash) ||
+        (uploadSession && upload.hash !== expectedHash)
       )
         denied();
       if (

@@ -46,7 +46,7 @@ if (workspace) {
     drop.hidden = selected;
     start.disabled = Boolean(activeRun) || !items.some(i => ["queued", "failed"].includes(i.state));
     cancel.disabled = !items.length;
-    summary.textContent = items.length ? `${items.filter(i => ["draft", "duplicate"].includes(i.state)).length} of ${items.length} photos finished.` : "";
+    summary.textContent = items.length ? `${items.filter(i => ["draft"].includes(i.state)).length} of ${items.length} photos finished.` : "";
   }
   function state(item, value, message) {
     if (!items.includes(item)) return;
@@ -54,17 +54,17 @@ if (workspace) {
     item.status.textContent = message;
     item.retry.hidden = value !== "failed";
     item.retry.disabled = Boolean(activeRun);
-    const finished = ["draft", "duplicate"].includes(value);
+    const finished = ["draft"].includes(value);
     item.remove.hidden = finished;
     item.done.hidden = !finished;
-    item.done.textContent = value === "duplicate" ? "Already in Notion" : "Uploaded";
+    item.done.textContent = "Uploaded";
     update();
   }
   function cleanup(item) {
-    if (!item.session || ["draft", "duplicate"].includes(item.state)) return;
+    if (!item.session || ["draft"].includes(item.state)) return;
     // This endpoint refuses to remove a claimed background save. It never deletes Notion records.
     cleanupSlot(() => request("chunks/cancel", mutation(item.session))).then(result => {
-      if (pendingProcessing === item.session && ["cancelled", "draft", "duplicate", "failed"].includes(result.state)) pendingProcessing = null;
+      if (pendingProcessing === item.session && ["cancelled", "draft", "failed"].includes(result.state)) pendingProcessing = null;
     }).catch(() => {});
   }
   function releasePreview(item) {
@@ -148,7 +148,7 @@ if (workspace) {
       let status;
       try { status = await call(run, "chunks/status?id=" + id); }
       catch (error) { if (error.code === "expired") { if (pendingProcessing === id) pendingProcessing = null; continue; } throw error; }
-      if (["draft", "duplicate", "failed", "cancelled"].includes(status.state)) {
+      if (["draft", "failed", "cancelled"].includes(status.state)) {
         if (pendingProcessing === id) pendingProcessing = null;
       } else if (status.state === "review") throw Error("An earlier save needs owner review before another upload can start.");
       else await pause(run, 2000);
@@ -161,7 +161,7 @@ if (workspace) {
       item.session = session.id; item.chunkSize = session.chunkSize; item.received = new Set();
     }
     const current = await call(run, "chunks/status?id=" + item.session);
-    if (["draft", "duplicate"].includes(current.state)) {
+    if (["draft"].includes(current.state)) {
       if (pendingProcessing === item.session) pendingProcessing = null;
       item.progress.value = 100; return current;
     }
@@ -189,7 +189,7 @@ if (workspace) {
       for (let attempt = 0; attempt < 480; attempt++) {
         await pause(run, 2000);
         const status = await call(run, "chunks/status?id=" + item.session);
-        if (["draft", "duplicate"].includes(status.state)) { pendingProcessing = null; return status; }
+        if (["draft"].includes(status.state)) { pendingProcessing = null; return status; }
         if (status.state === "transferring" && attempt >= 5) throw Error("Processing did not start. Retry to resume this upload, or reload to refresh your Netlify session.");
         if (["failed", "review", "cancelled"].includes(status.state)) {
           if (status.state !== "review") { pendingProcessing = null; item.session = null; }
@@ -225,7 +225,7 @@ if (workspace) {
             check.addEventListener("click", async () => {
               if (!items.includes(item) || activeRun) return;
               try {
-                const receipt = await request("status?hash=" + item.hash);
+                const receipt = await request("chunks/receipt?id=" + item.session);
                 if (!items.includes(item)) return;
                 if (["draft", "retryable"].includes(receipt.state) && pendingProcessing === item.session) pendingProcessing = null;
                 state(item, receipt.state === "draft" ? "draft" : receipt.state === "retryable" ? "failed" : "review", receipt.state === "draft" ? "Saved in Notion." : receipt.state === "retryable" ? "Not saved. It is safe to retry." : "Awaiting owner review; do not resend.");

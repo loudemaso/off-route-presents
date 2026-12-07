@@ -70,7 +70,7 @@ test("browser pipeline overlaps the next transfer with saving, serializes Notion
     const url = new URL(path, "https://test"), action = url.pathname.split("/").at(-1);
     if (action === "config") return reply({});
     if (action === "start") {
-      const data = JSON.parse(options.body), id = String(data.filename === "copy.png" ? 6 : data.filename.charCodeAt(0) - 96);
+      const data = JSON.parse(options.body), id = String(({ "a.png":1,"b.png":2,"c.png":3,"d.png":4,"e.png":5,"copy.png":6 })[data.filename] || serial + 1);
       serial++;
       sessions.set(id, { ...data, state: "transferring", chunks: new Set() }); events.push("start:" + id);
       return reply({ id, chunkSize: 2 });
@@ -93,7 +93,7 @@ test("browser pipeline overlaps the next transfer with saving, serializes Notion
       if (s.state === "processing") {
         if (uncertainPoll) { uncertainPoll = false; return reply({ error: "Status connection interrupted" }, 503); }
         if (id === "1" && !releaseFirst) await firstSave.promise;
-        jobs--; s.state = saved.has(s.hash) ? "duplicate" : "draft"; saved.add(s.hash); events.push("saved:" + id);
+        jobs--; s.state = "draft"; saved.add(id); events.push("saved:" + id);
       }
       return reply({ state: s.state, message: s.state });
     }
@@ -142,7 +142,13 @@ test("browser pipeline overlaps the next transfer with saving, serializes Notion
   elements["upload-photos"].emit("change"); elements["upload-batch"].emit("submit");
   for (let n = 0; n < 1000 && elements["upload-fields"].disabled; n++) await new Promise(r => setTimeout(r, 1));
   assert.equal(elements["upload-summary"].textContent, "6 of 6 photos finished.");
-  assert.equal(elements["upload-queue"].children[5].children[1].textContent, "duplicate");
-  assert.equal(saved.size, 5);
-
+  assert.equal(elements["upload-queue"].children[5].children[1].textContent, "draft");
+  assert.equal(saved.size, 6);
+  elements["upload-cancel"].emit("click");
+  const identical = new File(["abcdefghij"], "same.png", { type: "image/png" });
+  elements["upload-photos"].files = [identical, identical];
+  elements["upload-photos"].emit("change"); elements["upload-batch"].emit("submit");
+  for (let n = 0; n < 1000 && elements["upload-fields"].disabled; n++) await new Promise(r => setTimeout(r, 1));
+  assert.equal(elements["upload-summary"].textContent, "2 of 2 photos finished.");
+  assert.equal(saved.size, 8, "identical same-name files are separate intentional uploads");
 });

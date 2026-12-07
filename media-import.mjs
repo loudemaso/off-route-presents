@@ -178,29 +178,33 @@ export async function importPhoto({
   maxBytes = TRANSFER_LIMIT,
   allowedFormats = ["jpeg", "png", "webp"],
   plainIntake = false,
+  uploadSession = null,
 }) {
   const photo = await inspectPhoto(bytes, filename, maxBytes, allowedFormats);
   const metadata = normalizeMetadata(input);
-  const key = idKey(source) + "/" + photo.hash;
-  const existing = await client(`data_sources/${source}/query`, {
-    filter: { property: "Import ID", rich_text: { equals: photo.hash } },
-    page_size: 2,
-  });
-  if (existing.results.length)
-    return {
-      ...(plainIntake
-        ? {
-            state: "duplicate",
-            message: "Already imported. Existing Media item left unchanged.",
-          }
-        : duplicateResult(existing.results, metadata)),
-      hash: photo.hash,
-    };
+  if (uploadSession && (!plainIntake || !isID(uploadSession)))
+    throw new IntakeError("Invalid upload session.");
+  const key = idKey(source) + "/" + (uploadSession ? "sessions/" + uploadSession : photo.hash);
+  // The website imports every intentional selection. Only the CLI uses content deduplication.
+  if (!uploadSession) {
+    const existing = await client(`data_sources/${source}/query`, {
+      filter: { property: "Import ID", rich_text: { equals: photo.hash } },
+      page_size: 2,
+    });
+    if (existing.results.length)
+      return { ...(plainIntake ? { state: "duplicate", message: "Already imported. Existing Media item left unchanged." } : duplicateResult(existing.results, metadata)), hash: photo.hash };
+  }
   let claim;
   const prior = await receipts.getWithMetadata(key, {
     type: "json",
     consistency: "strong",
   });
+  if (uploadSession && prior) {
+    if (prior.data.owner !== owner || prior.data.hash !== photo.hash)
+      throw new IntakeError("Upload receipt does not match this session.", 409, "reconcile");
+    if (prior.data.phase === "draft")
+      return { state: "draft", hash: photo.hash, message: "Saved as Draft." };
+  }
   if (prior && prior.data.phase !== "retryable")
     throw new IntakeError(
       "This photo is in progress or awaiting reconciliation. Check its status before retrying; no second Draft was created.",
@@ -215,7 +219,7 @@ export async function importPhoto({
     );
   claim = await receipts.setJSON(
     key,
-    { owner, phase: "uploading", at: new Date().toISOString() },
+    { owner, phase: "uploading", at: new Date().toISOString(), ...(uploadSession ? { hash: photo.hash } : {}) },
     prior ? { onlyIfMatch: prior.etag } : { onlyIfNew: true },
   );
   if (!claim.modified)
@@ -277,7 +281,7 @@ export async function importPhoto({
           },
         ],
       },
-      "Import ID": { rich_text: [{ text: { content: photo.hash } }] },
+      "Import ID": { rich_text: [{ text: { content: uploadSession ? "session:" + uploadSession : photo.hash } }] },
       Credit: {
         rich_text: metadata.credit
           ? [{ text: { content: metadata.credit } }]
@@ -298,6 +302,7 @@ export async function importPhoto({
     });
     await receipts.setJSON(key, {
       owner,
+      ...(uploadSession ? { hash: photo.hash } : {}),
       phase: "draft",
       at: new Date().toISOString(),
     });
@@ -307,9 +312,10 @@ export async function importPhoto({
       message: `Saved as Draft. Ready for review in the ${destinationLabel} table.`,
     };
   } catch (error) {
-    // Retain a lock after an ambiguous page create; the hash query reconciles a later retry without creating twice.
+    // Retain a lock after an ambiguous create. Website sessions require review; CLI hash queries retain their existing reconciliation behavior.
     await receipts.setJSON(key, {
       owner,
+      ...(uploadSession ? { hash: photo.hash } : {}),
       phase: creating ? "uncertain" : "retryable",
       at: new Date().toISOString(),
     });
