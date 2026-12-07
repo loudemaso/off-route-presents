@@ -272,6 +272,9 @@ test("uploader has no tag or credit inputs and describes the larger unchanged or
   assert.doesNotMatch(html, /<select|name="(?:credit|events|artists|posts)"/);
   assert.match(html, /Up to 50 MB each/);
   assert.match(html, /<h1>Media Upload<\/h1>/);
+  assert.doesNotMatch(html, /Use the file picker or drop files in this area|Up to two photos move through the queue together|Keep this tab open until finished/);
+  assert.match(html, /class="upload-actions" id="upload-actions" hidden/);
+  assert.match(html, /<p id="upload-file-help">Up to 50 MB/);
   assert.doesNotMatch(html, /upload-intro|One batch, one story|Drop your photos here|Add photos to the Media table|Nothing is published from this screen/);
   assert.match(html, /<button[^>]+id="upload-choose"[^>]*>Choose Photos<\/button>/);
   assert.match(html, /<input hidden tabindex="-1" id="upload-photos"/);

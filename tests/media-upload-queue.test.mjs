@@ -59,7 +59,7 @@ class Element {
 }
 test("browser pipeline overlaps the next transfer with saving, serializes Notion jobs, and recovers one failed photo", async () => {
   const compiled = await build({ entryPoints: ["media-upload-client.js"], bundle: true, write: false, format: "iife" });
-  const elements = Object.fromEntries(["upload-notice", "upload-fields", "upload-queue", "upload-start", "upload-photos", "upload-batch", "upload-summary", "upload-drop", "upload-cancel", "upload-choose"].map(k => [k, new Element()]));
+  const elements = Object.fromEntries(["upload-notice", "upload-fields", "upload-queue", "upload-start", "upload-photos", "upload-batch", "upload-summary", "upload-drop", "upload-cancel", "upload-choose", "upload-actions"].map(k => [k, new Element()]));
   const workspace = new Element(); workspace.dataset.uploadMode = "ready";
   const sessions = new Map(), events = [], saved = new Set();
   let chunkActive = 0, chunkPeak = 0, jobs = 0, jobPeak = 0, fail = true, serial = 0;

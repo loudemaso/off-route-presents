@@ -9,13 +9,14 @@ if (workspace) {
     queue = document.querySelector("#upload-queue"),
     start = document.querySelector("#upload-start"),
     cancel = document.querySelector("#upload-cancel"),
+    actions = document.querySelector("#upload-actions"),
     picker = document.querySelector("#upload-photos"),
     choose = document.querySelector("#upload-choose"),
     batch = document.querySelector("#upload-batch"),
     summary = document.querySelector("#upload-summary");
   const mode = workspace.dataset.uploadMode;
   const chunkSlot = createLimiter(2), processingSlot = createLimiter(1), cleanupSlot = createLimiter(2);
-  let items = [], activeRun = null, pendingProcessing = null;
+  let items = [], activeRun = null, pendingProcessing = null, configured = false;
   const cancelled = () => new DOMException("Upload cancelled", "AbortError");
   const alive = (run) => { if (run.controller.signal.aborted) throw cancelled(); };
   const say = (text) => { notice.textContent = text; notice.hidden = !text; };
@@ -40,6 +41,9 @@ if (workspace) {
   });
   const mutation = (id) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
   function update() {
+    const selected = configured && mode === "ready" && items.some(item => item.state !== "rejected");
+    actions.hidden = !selected;
+    drop.hidden = selected;
     start.disabled = Boolean(activeRun) || !items.some(i => ["queued", "failed"].includes(i.state));
     cancel.disabled = !items.length;
     summary.textContent = items.length ? `${items.filter(i => ["draft", "duplicate"].includes(i.state)).length} of ${items.length} photos finished.` : "";
@@ -118,12 +122,12 @@ if (workspace) {
     }
     picker.value = ""; update();
   }
-  choose.addEventListener("click", () => { if (!fields.disabled && !activeRun) picker.click(); });
+  choose.addEventListener("click", () => { if (!fields.disabled && !activeRun && !drop.hidden) picker.click(); });
   picker.addEventListener("change", () => addFiles(picker.files));
   const drop = document.querySelector("#upload-drop");
   for (const event of ["dragover", "drop"]) drop.addEventListener(event, e => {
     e.preventDefault();
-    if (mode !== "ready" || fields.disabled || activeRun) return;
+    if (mode !== "ready" || fields.disabled || activeRun || drop.hidden) return;
     if (event === "drop") addFiles(e.dataTransfer.files);
   });
   cancel.addEventListener("click", () => {
@@ -244,11 +248,12 @@ if (workspace) {
   async function boot() {
     try {
       if (mode !== "ready") return;
-      fields.disabled = true; await request("chunks/config"); fields.disabled = false; update();
+      fields.disabled = true; await request("chunks/config"); configured = true; fields.disabled = false; update();
     } catch {
       fields.disabled = true;
       say("Media intake is unavailable. Reload to refresh your Netlify preview session; if this persists, the Notion connection needs owner setup.");
     }
   }
+  update();
   boot();
 }
