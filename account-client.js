@@ -24,7 +24,7 @@ if (document.querySelector("[data-account-page]")) {
   };
   document
     .querySelector("#upload-signin")
-    .addEventListener("submit", async (e) => {
+    ?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const form = e.currentTarget,
         button = form.querySelector("button");
@@ -67,7 +67,8 @@ if (document.querySelector("[data-account-page]")) {
         callback = null;
         say("Your password has been saved. You can now sign in.");
         form.hidden = true;
-        document.querySelector("#upload-signin").hidden = false;
+        const signin = document.querySelector("#upload-signin");
+        if (signin) signin.hidden = false;
       } catch (error) {
         say(accountFailureMessage(error, "password"));
       } finally {
@@ -76,7 +77,7 @@ if (document.querySelector("[data-account-page]")) {
     });
   document
     .querySelector("#upload-recovery")
-    .addEventListener("submit", async (e) => {
+    ?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const form = e.currentTarget,
         button = form.querySelector("button"),
@@ -98,6 +99,10 @@ if (document.querySelector("[data-account-page]")) {
     });
 
   async function boot() {
+    if (location.hash === "#forgot-password") {
+      const help = document.querySelector("#upload-recovery-help");
+      if (help) help.open = true;
+    }
     try {
       callback = location.hash ? await processAccountCallback(accountSDK, location.href) : null;
       if (
@@ -105,8 +110,10 @@ if (document.querySelector("[data-account-page]")) {
         (callback?.type === "recovery" && callback.user)
       ) {
         const form = document.querySelector("#upload-invite");
-        document.querySelector("#upload-signin").hidden = true;
-        document.querySelector("#upload-recovery-help").hidden = true;
+        for (const id of ["#upload-signin", "#upload-recovery-help", "#reset-request-link"]) {
+          const element = document.querySelector(id);
+          if (element) element.hidden = true;
+        }
         form.hidden = false;
         if (callback.type === "recovery") {
           form.querySelector("h2").textContent = "Choose a new password";
@@ -115,6 +122,7 @@ if (document.querySelector("[data-account-page]")) {
           form.querySelector("button").textContent = "Save new password";
         }
       } else if (callback?.user) location.replace("/media-upload/");
+      else if (document.querySelector("#reset-request-link")) say("Open a fresh recovery link to choose a new password. If you need one, request it from sign in.");
     } catch {
       say(
         "The account link could not be verified. Open a fresh recovery or invitation link.",

@@ -88,8 +88,10 @@ assert.ok(html.includes('src="/account.js"'));
 assert.equal((await handle(new Request('https://fixture.test'+path),{deploy:{context:'production'}})).status,404);
 }
 const reset=renderAccountPage({reset:true});
-assert.match(reset,/id="upload-recovery-help" open/);
-assert.match(reset,/id="upload-signin" class="upload-auth" hidden/);
+assert.doesNotMatch(reset,/id="upload-recovery"|id="upload-recovery-help"|id="upload-signin"/);
+assert.match(reset,/href="\/sign-in\/#forgot-password"/);
+assert.match(renderAccountPage(),/id="upload-recovery"/);
+
 assert.equal(allowedAccountPage(ACCOUNT_CALLBACK.replace('/reset-password/','/sign-in/')),true);
 assert.equal(allowedAccountPage(ACCOUNT_CALLBACK.replace('/reset-password/','/media-upload/')),false);
 const client=await readFile('account-client.js','utf8');
