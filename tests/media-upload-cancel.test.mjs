@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
+import { readFile } from "node:fs/promises";
 import { webcrypto } from "node:crypto";
 import { build } from "esbuild";
 const compiled = (await build({ entryPoints: ["media-upload-client.js"], bundle: true, write: false, format: "iife" })).outputFiles[0].text;
@@ -74,6 +75,11 @@ for (const phase of ["upload", "processing", "retry"]) test(`Cancel during ${pha
   const firstPreview = elements["upload-queue"].children[0].children[6];
   assert.equal(firstPreview.src, "blob:local-0");
   assert.equal(firstPreview.alt, "Preview of first.png");
+  assert.equal(firstPreview.width, 144);
+  assert.equal(firstPreview.height, 144);
+  const css = await readFile("styles.css", "utf8");
+  assert.match(css, /width:144px; height:144px; object-fit:contain/);
+  assert.match(css, /@media \(max-width:480px\)[\s\S]*padding-left:calc\(104px \+ \.75rem\)[\s\S]*width:104px; height:104px/);
   assert.equal(firstPreview.loading, "lazy");
   assert.equal(firstPreview.decoding, "async");
   assert.equal(createdURLs.length, 1);

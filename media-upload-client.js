@@ -110,7 +110,7 @@ if (workspace) {
         const preview = item.preview = document.createElement("img");
         preview.className = "upload-thumbnail";
         preview.alt = "Preview of " + file.name;
-        preview.width = preview.height = 88;
+        preview.width = preview.height = 144;
         preview.loading = "lazy";
         preview.decoding = "async";
         preview.addEventListener("error", () => { item.previewFailed = true; releasePreview(item); delete li.dataset.preview; });
