@@ -224,7 +224,10 @@ if (workspace) {
           const result = await transfer(item);
           state(item, result.state, result.message);
         } catch (error) {
-          if (error.code === "expired") item.session = null;
+          if (error.code === "expired") {
+            if (pendingProcessing === item.session) pendingProcessing = null;
+            item.session = null;
+          }
           state(
             item,
             error.code === "reconcile" ? "review" : "failed",
