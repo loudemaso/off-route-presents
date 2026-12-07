@@ -75,7 +75,7 @@ export function createPublisher({
             continue;
           }
         }
-        const prepared = published ? await prepare(page) : null;
+        const prepared = published ? await prepare(page, store) : null;
         const previous = (await store.get(PUBLISHED_KEY, {type: "json"}))?.records?.[page.id];
         if (previous && previous.revision >= page.last_edited_time && (published ? previous.fingerprint === prepared?.fingerprint && Boolean(prepared) : !previous.item))
           return Response.json({applied:false, unchanged:true}, {headers:privateHeaders});

@@ -17,7 +17,12 @@ export function createSite({
     try {
       const content =
         route.path === "/contact/" ? null : await readContent(context);
-      const html = render(route.path, content, assetVersion);
+      const html = render(
+        route.path,
+        content,
+        assetVersion,
+        new Date(),
+      );
       return new Response(
         request.method === "HEAD" ? null : html || "Page not found",
         {
@@ -40,6 +45,8 @@ export default createSite();
 export const config = {
   path: [
     "/",
+    "/gallery",
+    "/gallery/",
     "/events",
     "/events/*",
     "/artists",

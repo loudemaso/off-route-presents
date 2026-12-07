@@ -1,10 +1,23 @@
 import { cp, mkdir, rm, writeFile, readFile } from "node:fs/promises";
+import { build } from "esbuild";
 import { createHash } from "node:crypto";
 
 // Code builds never read Notion or modify published content.
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist", { recursive: true });
 await mkdir("generated", { recursive: true });
+// Non-secret build metadata is bundled with Functions; BRANCH and CONTEXT are not runtime variables.
+const deployment = {
+  context: process.env.CONTEXT || null,
+  branch: process.env.BRANCH || null,
+  siteId: process.env.SITE_ID || null,
+  deployId: process.env.DEPLOY_ID || null,
+  commit: process.env.COMMIT_REF || null,
+};
+await writeFile(
+  "generated/deployment.mjs",
+  "export const deployment = " + JSON.stringify(deployment) + ";\n",
+);
 const version = createHash("sha256")
   .update(await readFile("styles.css"))
   .digest("hex")
@@ -16,6 +29,7 @@ await writeFile(
 for (const file of [
   "styles.css",
   "menu.js",
+  "gallery.js",
   "Resources/Brand/off-route-white-wordmark.png",
   "Resources/Placeholders/forest-dance-floor.webp",
   "Resources/Type/shrikhand.ttf",
@@ -26,3 +40,13 @@ for (const file of [
   });
   await cp(file, "dist/" + file);
 }
+
+await build({
+  entryPoints: { "media-upload": "media-upload-client.js", account: "account-client.js", "account-banner": "account-banner.js" },
+  splitting: true,
+  bundle: true,
+  platform: "browser",
+  format: "esm",
+  outdir: "dist",
+  minify: true,
+});

@@ -6,7 +6,7 @@ const fields = {
   artists: [...common, "genre", "home", "links"],
   events: [...common, "start", "doors", "venue", "area", "city", "state", "age", "price", "ticket", "ticketStatus", "featured", "lineup"],
   posts: [...common, "date", "category", "byline", "events", "artists"],
-  gallery: [...common, "video", "caption", "credit", "order", "created", "events", "artists", "posts"],
+  gallery: [...common, "video", "caption", "credit", "order", "created", "hideFromGallery", "events", "artists", "posts"],
 };
 
 // Only rendered public fields leave the publishing service. Never serialize the
@@ -14,7 +14,7 @@ const fields = {
 export function publicCatalog(content) {
   const result = {};
   for (const [kind, keys] of Object.entries(fields)) {
-    result[kind] = (content[kind] || []).map((item) => {
+    result[kind] = (content[kind] || []).filter(item => kind !== "gallery" || item.galleryVisible !== false).map((item) => {
       const row = Object.fromEntries(keys.filter((key) => Object.hasOwn(item, key)).map((key) => [key, structuredClone(item[key])]));
       if (row.image?.startsWith("/") && !row.image.startsWith("//"))
         row.image = new URL(row.image, CONTENT_ORIGIN).href;

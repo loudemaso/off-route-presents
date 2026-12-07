@@ -16,6 +16,7 @@ export function imageTag(
   item,
   {
     eager = false,
+    highPriority = eager,
     sizes = "(max-width: 700px) 89vw, 420px",
     widths = [320, 640, 960],
     className = "",
@@ -34,5 +35,5 @@ export function imageTag(
   const srcset = widths
     .map((size) => `${imageURL(source, size)} ${size}w`)
     .join(", ");
-  return `<img${className ? ` class="${className}"` : ""} src="${imageURL(source, widths[1] || widths[0])}" srcset="${srcset}" sizes="${sizes}" alt="${item.alt || ""}"${dimensions} loading="${eager ? "eager" : "lazy"}" decoding="async"${eager ? ' fetchpriority="high"' : ""}>`;
+  return `<img${className ? ` class="${className}"` : ""} src="${imageURL(source, widths[1] || widths[0])}" srcset="${srcset}" sizes="${sizes}" alt="${item.alt || ""}"${dimensions} loading="${eager ? "eager" : "lazy"}" decoding="async"${highPriority ? ' fetchpriority="high"' : ""}>`;
 }

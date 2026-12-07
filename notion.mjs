@@ -1,6 +1,7 @@
-import { videoEmbed } from "./video.mjs";
+import { resolveCoverMedia } from "./cover-media.mjs";
 import { ContentValidationError, requiredFields } from "./validation.mjs";
 import { createHash } from "node:crypto";
+import { videoEmbed, isVideoSource } from "./video.mjs";
 import { imageSize } from "image-size";
 import { imageTag } from "./images.mjs";
 
@@ -92,8 +93,17 @@ async function media(file, store) {
   }
   if (url.protocol !== "https:")
     throw new ContentValidationError("Image requires HTTPS");
-  const cacheKey = file.type === "file" ? "media-source/" + createHash("sha256").update(url.origin + url.pathname).digest("hex") : null;
-  if (cacheKey) { const cached = await store.get(cacheKey, {type: "json"}); if (cached) return cached; }
+  const cacheKey =
+    file.type === "file"
+      ? "media-source/" +
+        createHash("sha256")
+          .update(url.origin + url.pathname)
+          .digest("hex")
+      : null;
+  if (cacheKey) {
+    const cached = await store.get(cacheKey, { type: "json" });
+    if (cached) return cached;
+  }
   const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
   if (!res.ok) {
     if ([400, 404, 410].includes(res.status))
@@ -127,22 +137,59 @@ async function media(file, store) {
 }
 export async function readBlocks(id) {
   const blocks = await all("blocks/" + id + "/children");
-  for (const block of blocks) if (block.has_children) block.children = await readBlocks(block.id);
+  for (const block of blocks)
+    if (block.has_children) block.children = await readBlocks(block.id);
   return blocks;
 }
-export async function preparePage(row) {
+const coverMedia = (row, store) => resolveCoverMedia(row, store, {
+  fetchPage: id => api("pages/" + id),
+  sourceID: sources.gallery,
+});
+export async function preparePage(row, store) {
   const blocks = await readBlocks(row.id);
-  const properties = Object.fromEntries(Object.entries(row.properties).filter(([name, val]) => !["formula", "created_time", "last_edited_time", "created_by", "last_edited_by"].includes(val.type) && name !== "Sample Content"));
-  const canonical = JSON.stringify({ properties, cover: row.cover, blocks }, (key, value) => {
-    if (["created_time", "last_edited_time", "created_by", "last_edited_by", "expiry_time", "request_id"].includes(key)) return undefined;
-    if (key === "file" && value?.url) { const url = new URL(value.url); return {url: url.origin + url.pathname}; }
-    return value;
-  });
-  return {blocks, fingerprint: createHash("sha256").update(canonical).digest("hex")};
+  const properties = Object.fromEntries(
+    Object.entries(row.properties).filter(
+      ([name, val]) =>
+        ![
+          "formula",
+          "created_time",
+          "last_edited_time",
+          "created_by",
+          "last_edited_by",
+        ].includes(val.type) && name !== "Sample Content",
+    ),
+  );
+  const resolvedCover = row.parent?.data_source_id !== sources.gallery ? await coverMedia(row, store) : null;
+  const canonical = JSON.stringify(
+    { properties, cover: row.cover, blocks, coverMedia: resolvedCover },
+    (key, value) => {
+      if (
+        [
+          "created_time",
+          "last_edited_time",
+          "created_by",
+          "last_edited_by",
+          "expiry_time",
+          "request_id",
+        ].includes(key)
+      )
+        return undefined;
+      if (key === "file" && value?.url) {
+        const url = new URL(value.url);
+        return { url: url.origin + url.pathname };
+      }
+      return value;
+    },
+  );
+  return {
+    blocks,
+    coverMedia: resolvedCover,
+    fingerprint: createHash("sha256").update(canonical).digest("hex"),
+  };
 }
 async function body(id, store, blocks) {
   let html = "";
-  for (const block of blocks ?? await readBlocks(id)) {
+  for (const block of blocks ?? (await readBlocks(id))) {
     const type = block.type,
       val = block[type];
     const tags = {
@@ -208,12 +255,16 @@ export async function loadPage(row, store, prepared) {
     slug,
     name,
     summary: get("Summary"),
-    alt: get("Image Alt"),
+    alt: kind === "gallery" ? name : get("Image Alt"),
     body: await body(row.id, store, prepared?.blocks),
-    ...((p["Cover Image"]?.files?.[0] ?? row.cover)
-      ? await media(p["Cover Image"]?.files?.[0] ?? row.cover, store)
-      : {}),
   };
+  if (kind !== "gallery") {
+    const selectedCover = prepared && Object.hasOwn(prepared, "coverMedia")
+      ? prepared.coverMedia : await coverMedia(row, store);
+    if (selectedCover) Object.assign(item, selectedCover);
+    else if (p["Cover Image"]?.files?.[0] ?? row.cover)
+      Object.assign(item, await media(p["Cover Image"]?.files?.[0] ?? row.cover, store));
+  }
   if (kind === "artists")
     Object.assign(item, {
       genre: (p.Genres?.multi_select ?? [])
@@ -251,6 +302,10 @@ export async function loadPage(row, store, prepared) {
     const source = p["Content Source URL"]?.url;
     const upload = p.Upload?.files?.[0];
     const video = source && videoEmbed(source);
+    if (source && !video && isVideoSource(source))
+      throw new ContentValidationError("Use a supported YouTube or Vimeo video URL");
+    // Gallery has one image input: Upload is a video's optional poster, or the
+    // primary photo otherwise. Gallery never falls back to Cover Image/page cover.
     if (upload) Object.assign(item, await media(upload, store));
     else if (source && !video)
       Object.assign(
@@ -263,9 +318,12 @@ export async function loadPage(row, store, prepared) {
       );
     Object.assign(item, {
       video,
-      caption: get("Caption"),
+      // Absent purpose preserves existing Gallery records during migration.
+      galleryVisible: p["Media Purpose"]?.select?.name !== "Cover only",
+      caption: name,
       credit: get("Credit"),
       order: p["Display Order"]?.number ?? null,
+      hideFromGallery: p["Hide from Gallery"]?.checkbox === true,
       created: row.created_time,
       events: await rel("Events"),
       artists: await rel("Artists"),

@@ -43,8 +43,8 @@ test("detail, listing, and related pages reflect the same content", () => {
 });
 
 test("post labels are consistent across listings and related content", () => {
-  assert.match(page("/"), /<h2>Recent posts<span>\.<\/span><\/h2>/);
-  assert.match(page("/posts/"), /<h1>Posts\.<\/h1>/);
+  assert.match(page("/").replace(/<[^>]*>/g, ""), /See what.s new/);
+  assert.match(page("/posts/").replace(/<[^>]*>/g, ""), /See what.s new/);
   assert.match(page("/events/test-event/"), /<h2>Related posts<\/h2>/);
   const artist = page("/artists/test-artist/");
   assert.match(artist, /<h2>Related events<\/h2>/);
@@ -344,4 +344,76 @@ test('post related events and artists render linked image cards, with optional-c
   const fallback = page('/posts/test-post/', noImages);
   assert.match(fallback, /class="show-tile no-cover"/);
   assert.match(fallback, /class="person no-cover"/);
+});
+
+test("homepage keeps a static banner and event cards outside it", async () => {
+  const html = page("/");
+  const hero = html.split('<section class="hero">')[1].split('</section>')[0];
+  assert.match(hero, /class="crowd"/);
+  assert.ok(hero.includes("Take the<br><em>long way.</em>"));
+  assert.match(hero, /Explore events/);
+  assert.doesNotMatch(hero, /pinned|test-event/);
+  const shows = html.split('<section class="paper shows">')[1].split('</section>')[0];
+  assert.match(shows, /<p class="kicker">Events<\/p>/);
+  assert.match(shows.replace(/<[^>]*>/g, ""), /See you there/);
+  assert.ok(shows.includes('href="/events/test-event/"'));
+  const css = await readFile("styles.css", "utf8");
+  const bannerRules = [...css.matchAll(/\.crowd\s*\{([^}]*)\}/g)].map(match => match[1]);
+  assert.equal(bannerRules.length, 2);
+  for (const rule of bannerRules) assert.doesNotMatch(rule, /animation|transition|transform/);
+  assert.doesNotMatch(css, /@keyframes ambient|\.pinned/);
+});
+
+test("page headers including Contact omit decorative contours", () => {
+  for (const path of ["/", "/contact/", "/gallery/", "/events/", "/artists/", "/posts/", "/events/test-event/", "/artists/test-artist/", "/posts/test-post/"]) {
+    const html = page(path);
+    assert.ok(html, path);
+    assert.doesNotMatch(html, /class="contours"/, path);
+    assert.match(html, /<h1>/, path);
+  }
+  const hero = page("/").split('<section class="hero">')[1].split('</section>')[0];
+  assert.match(hero, /forest-dance-floor/);
+  assert.match(hero, /class="crowd"/);
+  assert.match(hero, /class="wash"/);
+  assert.match(hero, /class="wrap hero-inner"/);
+  assert.match(page("/contact/").replace(/<[^>]*>/g, ""), /Get in touch/);
+  assert.match(page("/contact/"), /href="mailto:brie@offroutepresents.com"/);
+});
+
+
+test("top-level headers use page names and specific headlines without generic introductions", () => {
+  const headings = {events:"See you there", artists:"Meet our artists", posts:"See what’s new", gallery:"Relive the moment", contact:"Get in touch"};
+  for (const [route, headline] of Object.entries(headings)) {
+    const html = page("/" + route + "/");
+    const intro = html.match(/<section class="intro">([\s\S]*?)<\/section>/)[1];
+    const label = route[0].toUpperCase() + route.slice(1);
+    assert.ok(intro.replace(/<[^>]*>/g, '').includes(label + headline));
+    assert.equal((intro.match(/<p/g) || []).length, route === "contact" ? 2 : 1);
+    assert.ok(html.includes('<title>' + (route === "contact" ? "About and contact" : label) + ' | Off Route Presents</title>'));
+  }
+  for (const kind of ["events", "artists", "posts"]) {
+    const item = fixture.content[kind][0];
+    assert.ok(page('/' + kind + '/' + item.slug + '/').includes('<h1>' + item.name + '</h1>'));
+  }
+});
+
+test("Contact is one green intro with one public email and an unchanged shared footer", () => {
+  const html = page("/contact/");
+  const main = html.match(/<main id="main">([\s\S]*?)<\/main>/)[1];
+  assert.equal((main.match(/<section/g) || []).length, 1);
+  assert.match(main, /Questions or ideas\? Email Brie at <a class="contact-email" href="mailto:brie@offroutepresents.com">brie@offroutepresents.com<\/a>\./);
+  assert.equal((main.match(/mailto:/g) || []).length, 1);
+  assert.doesNotMatch(main, /paper|inquiries|Artist booking|Events and partnerships|General inquiry|Contact Brie/);
+  assert.equal(html.split('<footer>')[1], page('/artists/').split('<footer>')[1].replace('href="/artists/" aria-current="page"','href="/artists/" ').replace('href="/contact/" ','href="/contact/" aria-current="page"'));
+});
+
+
+test("homepage content sections match index copy while retaining their cards and links", () => {
+ const html = page("/");
+ for (const [label, headline, card] of [["Events", "See you there", "show-grid"], ["Artists", "Meet our artists", "people-grid"], ["Posts", "See what’s new", "story-card"]]) {
+   const section = html.split('<p class="kicker">' + label + '</p>')[1].split('</section>')[0];
+   assert.ok(section.replace(/<[^>]*>/g, '').includes(headline));
+   assert.ok(section.includes('href="/' + label.toLowerCase() + '/"'));
+   assert.ok(section.includes(card));
+ }
 });
