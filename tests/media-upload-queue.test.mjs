@@ -54,12 +54,13 @@ class Element {
   append(...children) { this.children.push(...children); }
   addEventListener(name, fn) { this.events[name] = fn; }
   remove() { this.removed = true; }
+  focus() { this.focused = true; }
   click() { this.clicked = true; return this.emit("click"); }
   emit(name, event = {}) { return this.events[name]?.({ preventDefault() {}, ...event }); }
 }
 test("browser pipeline overlaps the next transfer with saving, serializes Notion jobs, and recovers one failed photo", async () => {
   const compiled = await build({ entryPoints: ["media-upload-client.js"], bundle: true, write: false, format: "iife" });
-  const elements = Object.fromEntries(["upload-notice", "upload-fields", "upload-queue", "upload-start", "upload-photos", "upload-batch", "upload-summary", "upload-drop", "upload-cancel", "upload-choose", "upload-actions"].map(k => [k, new Element()]));
+  const elements = Object.fromEntries(["upload-notice", "upload-fields", "upload-queue", "upload-start", "upload-photos", "upload-batch", "upload-drop", "upload-cancel", "upload-choose", "upload-actions"].map(k => [k, new Element()]));
   const workspace = new Element(); workspace.dataset.uploadMode = "ready";
   const sessions = new Map(), events = [], saved = new Set();
   let chunkActive = 0, chunkPeak = 0, jobs = 0, jobPeak = 0, fail = true, serial = 0;
@@ -115,12 +116,15 @@ test("browser pipeline overlaps the next transfer with saving, serializes Notion
   releaseFirst = true; firstSave.resolve();
   for (let n = 0; n < 1000 && elements["upload-fields"].disabled; n++) await new Promise(r => setTimeout(r, 1));
   assert.equal(elements["upload-fields"].disabled, false);
-  assert.equal(elements["upload-summary"].textContent, "2 of 3 photos finished.");
+  assert.equal(elements["upload-start"].textContent, "Upload");
+  assert.equal(elements["upload-cancel"].hidden, false);
   const failed = elements["upload-queue"].children[1];
   assert.equal(failed.children[3].hidden, false);
   failed.children[3].emit("click");
   for (let n = 0; n < 1000 && elements["upload-fields"].disabled; n++) await new Promise(r => setTimeout(r, 1));
-  assert.equal(elements["upload-summary"].textContent, "3 of 3 photos finished.");
+  assert.equal(elements["upload-start"].textContent, "Finish");
+  assert.equal(elements["upload-start"].disabled, false);
+  assert.equal(elements["upload-cancel"].hidden, true);
   assert.equal(saved.size, 3); assert.equal(jobPeak, 1); assert.equal(chunkPeak, 2);
   assert.equal(events.filter(e => e === "start:2").length, 1);
   assert.equal(events.filter(e => e === "chunk:2:1").length, 1, "acknowledged sibling is not uploaded again");
@@ -132,16 +136,13 @@ test("browser pipeline overlaps the next transfer with saving, serializes Notion
   for (let n = 0; n < 1000 && elements["upload-fields"].disabled; n++) await new Promise(r => setTimeout(r, 1));
   assert.equal(events.filter(e => e.startsWith("process:")).length, 5);
   assert.equal(jobPeak, 1, "pending save was confirmed before the next job started");
-  assert.equal(elements["upload-summary"].textContent, "4 of 5 photos finished.");
   elements["upload-batch"].emit("submit");
   for (let n = 0; n < 1000 && elements["upload-fields"].disabled; n++) await new Promise(r => setTimeout(r, 1));
-  assert.equal(elements["upload-summary"].textContent, "5 of 5 photos finished.");
   assert.equal(events.filter(e => e.startsWith("process:")).length, 5);
   assert.equal(jobPeak, 1); assert.equal(saved.size, 5);
   elements["upload-photos"].files = [new File(["abcdefghij"], "copy.png", { type: "image/png" })];
   elements["upload-photos"].emit("change"); elements["upload-batch"].emit("submit");
   for (let n = 0; n < 1000 && elements["upload-fields"].disabled; n++) await new Promise(r => setTimeout(r, 1));
-  assert.equal(elements["upload-summary"].textContent, "6 of 6 photos finished.");
   assert.equal(elements["upload-queue"].children[5].children[1].textContent, "draft");
   assert.equal(saved.size, 6);
   elements["upload-cancel"].emit("click");
@@ -149,6 +150,12 @@ test("browser pipeline overlaps the next transfer with saving, serializes Notion
   elements["upload-photos"].files = [identical, identical];
   elements["upload-photos"].emit("change"); elements["upload-batch"].emit("submit");
   for (let n = 0; n < 1000 && elements["upload-fields"].disabled; n++) await new Promise(r => setTimeout(r, 1));
-  assert.equal(elements["upload-summary"].textContent, "2 of 2 photos finished.");
+  assert.equal(elements["upload-start"].textContent, "Finish");
+  const requestsBeforeFinish = events.length;
+  elements["upload-batch"].emit("submit");
+  assert.equal(events.length, requestsBeforeFinish);
+  assert.ok(elements["upload-queue"].children.every(row => row.removed));
+  assert.equal(elements["upload-drop"].hidden, false);
+  assert.equal(elements["upload-actions"].hidden, true);
   assert.equal(saved.size, 8, "identical same-name files are separate intentional uploads");
 });

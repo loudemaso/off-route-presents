@@ -12,12 +12,13 @@ class Element {
   append(...children) { this.children.push(...children); }
   addEventListener(name, fn) { this.events[name] = fn; }
   remove() { this.removed = true; }
+  focus() { this.focused = true; }
   click() { this.clicked = true; this.emit("click"); }
   emit(name, event = {}) { return this.events[name]?.({ preventDefault() {}, ...event }); }
 }
 const until = async predicate => { for (let n = 0; n < 1000 && !predicate(); n++) await new Promise(r => setTimeout(r, 1)); assert.ok(predicate()); };
 for (const phase of ["upload", "processing", "retry"]) test(`Cancel during ${phase} aborts browser work, clears every row and permits a fresh batch without stale callbacks`, async () => {
-  const elements = Object.fromEntries(["upload-notice", "upload-fields", "upload-queue", "upload-start", "upload-photos", "upload-batch", "upload-summary", "upload-drop", "upload-cancel", "upload-choose", "upload-actions"].map(k => [k, new Element()]));
+  const elements = Object.fromEntries(["upload-notice", "upload-fields", "upload-queue", "upload-start", "upload-photos", "upload-batch", "upload-drop", "upload-cancel", "upload-choose", "upload-actions"].map(k => [k, new Element()]));
   const workspace = new Element(); workspace.dataset.uploadMode = "ready";
   const sessions = new Map(), holds = [], events = [];
   const createdURLs = [], revokedURLs = [], lifecycle = {};
@@ -93,24 +94,25 @@ for (const phase of ["upload", "processing", "retry"]) test(`Cancel during ${pha
   assert.equal(createdURLs.length, 1, "retry retains the same preview URL");
   assert.equal(elements["upload-cancel"].disabled, false);
   elements["upload-cancel"].emit("click");
-  assert.equal(elements["upload-summary"].textContent, "");
   assert.equal(elements["upload-actions"].hidden, true, "Cancel hides the action group");
   assert.equal(elements["upload-drop"].hidden, false, "Cancel restores picker");
   assert.ok(elements["upload-queue"].children.every(row => row.removed));
   assert.equal(elements["upload-fields"].disabled, false);
-  assert.match(elements["upload-notice"].textContent, /already saved in Notion remain/);
+  assert.equal(elements["upload-notice"].textContent, "");
+  assert.equal(elements["upload-notice"].hidden, true);
   assert.ok(aborted > 0);
   assert.deepEqual(revokedURLs, ["blob:local-0"]);
   // A new batch may be selected before old requests finish unwinding.
   finishPrevious = true; add("fresh.png"); elements["upload-batch"].emit("submit");
   holds.forEach(release => release());
   await until(() => !elements["upload-fields"].disabled);
-  assert.equal(elements["upload-summary"].textContent, "1 of 1 photos finished.");
   const visible = elements["upload-queue"].children.filter(row => !row.removed);
   assert.equal(visible.length, 1);
   assert.equal(elements["upload-actions"].hidden, false, "completed valid row keeps actions visible");
   assert.equal(elements["upload-drop"].hidden, true, "completed rows keep picker hidden");
-  assert.equal(elements["upload-start"].disabled, true);
+  assert.equal(elements["upload-start"].disabled, false);
+  assert.equal(elements["upload-start"].textContent, "Finish");
+  assert.equal(elements["upload-cancel"].hidden, true);
   assert.equal(elements["upload-cancel"].disabled, false);
   assert.equal(visible[0].children[4].hidden, true, "completed Remove control hidden");
   assert.equal(visible[0].children[5].textContent, "Uploaded");
@@ -121,8 +123,14 @@ for (const phase of ["upload", "processing", "retry"]) test(`Cancel during ${pha
   lifecycle.pagehide(); assert.ok(revokedURLs.includes(beforeHide));
   lifecycle.pageshow(); assert.notEqual(finishedPreview.src, beforeHide);
   assert.ok(!revokedURLs.includes(finishedPreview.src));
-  elements["upload-cancel"].emit("click");
-  assert.equal(creates, phase === "processing" ? 2 : 1, "Cancel does not delete a completed Draft");
+  const beforeFinish = events.length, finalURL = finishedPreview.src;
+  elements["upload-batch"].emit("submit");
+  assert.equal(events.length, beforeFinish, "Finish makes no requests");
+  assert.ok(revokedURLs.includes(finalURL));
+  assert.equal(elements["upload-actions"].hidden, true);
+  assert.equal(elements["upload-drop"].hidden, false);
+  assert.equal(elements["upload-start"].textContent, "Upload");
+  assert.equal(creates, phase === "processing" ? 2 : 1, "Finish does not change a completed Draft");
   add("remove-me.png");
   const removable = elements["upload-queue"].children.at(-1), removeURL = removable.children[6].src;
   removable.children[4].emit("click");

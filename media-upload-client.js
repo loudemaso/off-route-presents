@@ -12,8 +12,7 @@ if (workspace) {
     actions = document.querySelector("#upload-actions"),
     picker = document.querySelector("#upload-photos"),
     choose = document.querySelector("#upload-choose"),
-    batch = document.querySelector("#upload-batch"),
-    summary = document.querySelector("#upload-summary");
+    batch = document.querySelector("#upload-batch");
   const mode = workspace.dataset.uploadMode;
   const chunkSlot = createLimiter(2), processingSlot = createLimiter(1), cleanupSlot = createLimiter(2);
   let items = [], activeRun = null, pendingProcessing = null, configured = false;
@@ -40,13 +39,16 @@ if (workspace) {
     signal.addEventListener("abort", abort, { once: true });
   });
   const mutation = (id) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+  const finished = () => items.length > 0 && items.every(item => item.state === "draft");
   function update() {
     const selected = configured && mode === "ready" && items.some(item => item.state !== "rejected");
     actions.hidden = !selected;
     drop.hidden = selected;
-    start.disabled = Boolean(activeRun) || !items.some(i => ["queued", "failed"].includes(i.state));
+    const complete = finished();
+    start.textContent = complete ? "Finish" : "Upload";
+    start.disabled = Boolean(activeRun) || (!complete && !items.some(i => ["queued", "failed"].includes(i.state)));
+    cancel.hidden = complete;
     cancel.disabled = !items.length;
-    summary.textContent = items.length ? `${items.filter(i => ["draft"].includes(i.state)).length} of ${items.length} photos finished.` : "";
   }
   function state(item, value, message) {
     if (!items.includes(item)) return;
@@ -137,7 +139,7 @@ if (workspace) {
     for (const item of removed) { releasePreview(item); item.li.remove(); cleanup(item); }
     fields.disabled = mode !== "ready";
     picker.value = ""; update();
-    say("Queue cleared and browser transfers stopped. Photos already saved in Notion remain; a save already started may still finish.");
+    say("");
   });
   async function waitForPrevious(item, run) {
     for (let n = 0; pendingProcessing && pendingProcessing !== item.session; n++) {
@@ -244,7 +246,16 @@ if (workspace) {
       }
     }
   }
-  batch.addEventListener("submit", e => { e.preventDefault(); run(items.filter(i => ["queued", "failed"].includes(i.state))); });
+  batch.addEventListener("submit", e => {
+    e.preventDefault();
+    if (activeRun) return;
+    if (finished()) {
+      for (const item of items) { releasePreview(item); item.li.remove(); }
+      items = []; picker.value = ""; say(""); update(); choose.focus();
+      return;
+    }
+    run(items.filter(i => ["queued", "failed"].includes(i.state)));
+  });
   async function boot() {
     try {
       if (mode !== "ready") return;
