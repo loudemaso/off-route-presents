@@ -117,3 +117,17 @@ test("shared layout includes anonymous hidden banner above header content with r
   assert.match(css, /account-logout:focus-visible/);
   assert.match(css, /account-banner\[hidden\][^}]*display:none/);
 });
+
+test("account pages use plain titles without page hero or invited-account guidance", () => {
+  for (const reset of [false, true]) {
+    const html = renderAccountPage({ reset });
+    assert.match(html, new RegExp("<h1>" + (reset ? "Reset Password" : "Sign In") + "</h1>"));
+    assert.doesNotMatch(html, /class="intro"|Private workspace|Welcome back|Sign in with your invited website account/);
+    assert.match(html, /class="masthead"/);
+    assert.match(html, /id="account-banner"/);
+    assert.match(html, /<footer>/);
+    assert.match(html, /id="upload-invite"/);
+    assert.match(html, /id="upload-notice" role="status" aria-live="polite"/);
+    if (!reset) assert.match(html, /id="upload-signin"/);
+  }
+});

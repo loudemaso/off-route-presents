@@ -1140,3 +1140,5 @@ p + .button {
 #account-logout { color:inherit; background:transparent; border:0; text-decoration:underline; font:inherit; cursor:pointer; min-height:44px; padding:.4rem .5rem; }
 #account-logout:focus-visible { outline:2px solid #ff8948; outline-offset:2px; }
 #account-status:not(:empty) { flex-basis:100%; padding-bottom:.4rem; }
+
+.account-notice:empty { display:none; }
