@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { deployment } from "./generated/deployment.mjs";
 import {
-  previewOnly,
+  accountTools,
   requireUploader,
   intakeConfig,
   json,
@@ -139,7 +139,7 @@ export function createChunkAPI({
   clientFactory = createNotionClient,
 } = {}) {
   return async (request, context, { process = false } = {}) => {
-    if (!previewOnly(context, build)) return json({ error: "Not found" }, 404);
+    if (!accountTools(context, build)) return json({ error: "Not found" }, 404);
     let store, manifest;
     try {
       const user = await requireUploader(identity, context, request);
@@ -182,8 +182,9 @@ export function createChunkAPI({
       store = storeFactory(settings);
       if (action === "config") {
         await sweepExpired(store, now(), owner);
-        // Retire only this verified team user's old namespace; never adopt its jobs.
-        await sweepExpired(store, now(), fingerprint(Buffer.from(context.user.id)));
+        // Retire legacy team-only leftovers only in the existing protected preview.
+        if (context.deploy.context === "branch-deploy")
+          await sweepExpired(store, now(), fingerprint(Buffer.from(context.user.id)));
         return json({ chunkSize: CHUNK_SIZE, limit: PHOTO_LIMIT });
       }
       const input = ["start", "process", "cancel"].includes(action)
@@ -205,8 +206,9 @@ export function createChunkAPI({
             "Choose a photo up to 50 MB with a valid filename.",
           );
         await sweepExpired(store, now(), owner);
-        // Retire only this verified team user's old namespace; never adopt its jobs.
-        await sweepExpired(store, now(), fingerprint(Buffer.from(context.user.id)));
+        // Retire legacy team-only leftovers only in the existing protected preview.
+        if (context.deploy.context === "branch-deploy")
+          await sweepExpired(store, now(), fingerprint(Buffer.from(context.user.id)));
         const id = randomUUID(),
           count = Math.ceil(input.size / CHUNK_SIZE);
         await store.setJSON(

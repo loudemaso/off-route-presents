@@ -196,3 +196,18 @@ test("SDK clears local website session even when remote logout fails; cross-tab 
   await other.events.storage({ key: "gotrue.user", newValue: null });
   assert.equal(other.nodes["account-banner"].hidden, true);
 });
+
+
+test("bundled homepage forwards default email callback before any SDK request or storage", async () => {
+  for (const key of ["recovery_token", "invite_token", "confirmation_token", "email_change_token"]) {
+    const f=fixture({hash:""});
+    f.location.href="https://off-route-presents.netlify.app/#"+key+"=synthetic-callback";
+    let destination;
+    f.location.replace=path=>{destination=path;};
+    f.context.document.querySelector=()=>null;
+    vm.runInContext(bannerBundle.outputFiles[0].text,f.context);
+    assert.equal(destination,(key==="recovery_token"||key==="invite_token"?"/reset-password/":"/sign-in/")+"#"+key+"=synthetic-callback");
+    assert.equal(f.calls.length,0);
+    assert.equal(f.stored.size,0);
+  }
+});

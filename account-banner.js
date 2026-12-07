@@ -1,5 +1,8 @@
+import { accountLandingTarget } from "./media-upload-account.mjs";
 import { getUser, logout, onAuthChange } from "@netlify/identity";
-const banner = document.querySelector("#account-banner");
+const callbackTarget = accountLandingTarget(window.location.href);
+if (callbackTarget) window.location.replace(callbackTarget);
+const banner = callbackTarget ? null : document.querySelector("#account-banner");
 if (banner) {
   const identity = document.querySelector("#account-identity"), button = document.querySelector("#account-logout"), status = document.querySelector("#account-status");
   let revision = 0, signingOut = false;

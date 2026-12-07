@@ -4,7 +4,7 @@ import { renderUploadPage } from "../../media-upload-page.mjs";
 import {
   intakeConfig,
   requireUploader,
-  previewOnly,
+  accountTools,
   privateHeaders,
 } from "../../media-upload-service.mjs";
 import { assetVersion } from "../../generated/assets.mjs";
@@ -14,7 +14,7 @@ export function createUploadPage({
   identity = websiteUser,
 } = {}) {
   return async (request, context) => {
-    if (!previewOnly(context, build))
+    if (!accountTools(context, build))
       return new Response("Page not found", {
         status: 404,
         headers: privateHeaders,

@@ -5,7 +5,7 @@ export function renderUploadPage({
 } = {}) {
   const messages = {
     setup:
-      "Uploads are not activated on this preview. The existing Notion connection must be available to this branch’s functions. No files can be sent yet.",
+      "Uploads are not activated. The website’s Notion connection needs owner setup. No files can be sent yet.",
     signin:
       "Sign in to your website account to upload photos.",
     ready: "",
