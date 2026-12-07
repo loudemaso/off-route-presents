@@ -35,7 +35,7 @@ if (document.querySelector("[data-account-page]")) {
           form.elements.password.value,
         );
         form.elements.password.value = "";
-        location.replace("/media-upload/");
+        location.replace("/");
       } catch (error) {
         say(accountFailureMessage(error, "signin"));
       } finally {
@@ -121,7 +121,7 @@ if (document.querySelector("[data-account-page]")) {
             "Save your new password before returning to sign in.";
           form.querySelector("button").textContent = "Save new password";
         }
-      } else if (callback?.user) location.replace("/media-upload/");
+      } else if (callback?.user) location.replace("/");
       else if (document.querySelector("#reset-request-link")) say("Open a fresh recovery link to choose a new password. If you need one, request it from sign in.");
     } catch {
       say(

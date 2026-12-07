@@ -126,14 +126,14 @@ test("bundled sign-in client opens Forgot password and requests email only on ex
   assert.deepEqual(f.calls.map(call => call.path), ["/.netlify/identity/recover"]);
 });
 
-test("bundled sign-in still logs in and navigates to uploader without requesting recovery", async () => {
+test("bundled sign-in still logs in and navigates to homepage without requesting recovery", async () => {
   const f = clientFixture({ hash: "" }, false);
   let destination;
   f.location.replace = path => { destination = path; };
   await settle();
   const form = f.nodes["upload-signin"];
   await form.events.submit({ preventDefault() {}, currentTarget: form });
-  assert.equal(destination, "/media-upload/");
+  assert.equal(destination, "/");
   assert.equal(form.elements.password.value, "");
   assert.ok(!f.calls.some(call => call.path.endsWith("/recover")));
 });
