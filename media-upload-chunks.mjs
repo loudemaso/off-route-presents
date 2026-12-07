@@ -1,3 +1,4 @@
+import { websiteUser } from "./website-session.mjs";
 import { randomUUID } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { deployment } from "./generated/deployment.mjs";
@@ -124,7 +125,7 @@ export async function sweepExpired(store, now = Date.now(), owner) {
 export function createChunkAPI({
   env = process.env,
   build = deployment,
-  identity = teamUser,
+  identity = websiteUser,
   now = Date.now,
   storeFactory = (settings) =>
     getStore({
@@ -142,7 +143,7 @@ export function createChunkAPI({
     if (!previewOnly(context, build)) return json({ error: "Not found" }, 404);
     let store, manifest;
     try {
-      const user = await requireUploader(identity, context);
+      const user = await requireUploader(identity, context, request);
       const owner = fingerprint(Buffer.from(user.id));
       const settings = intakeConfig(env, build);
       if (!settings)
@@ -182,6 +183,8 @@ export function createChunkAPI({
       store = storeFactory(settings);
       if (action === "config") {
         await sweepExpired(store, now(), owner);
+        // Retire only this verified team user's old namespace; never adopt its jobs.
+        await sweepExpired(store, now(), fingerprint(Buffer.from(context.user.id)));
         return json({ chunkSize: CHUNK_SIZE, limit: PHOTO_LIMIT });
       }
       const input = ["start", "process", "cancel"].includes(action)
@@ -203,6 +206,8 @@ export function createChunkAPI({
             "Choose a photo up to 50 MB with a valid filename.",
           );
         await sweepExpired(store, now(), owner);
+        // Retire only this verified team user's old namespace; never adopt its jobs.
+        await sweepExpired(store, now(), fingerprint(Buffer.from(context.user.id)));
         const id = randomUUID(),
           count = Math.ceil(input.size / CHUNK_SIZE);
         await store.setJSON(

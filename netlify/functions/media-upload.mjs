@@ -1,3 +1,4 @@
+import { websiteUser } from "../../website-session.mjs";
 import { deployment } from "../../generated/deployment.mjs";
 import { renderUploadPage } from "../../media-upload-page.mjs";
 import {
@@ -11,7 +12,7 @@ import { assetVersion } from "../../generated/assets.mjs";
 export function createUploadPage({
   env = process.env,
   build = deployment,
-  identity = teamUser,
+  identity = websiteUser,
 } = {}) {
   return async (request, context) => {
     if (!previewOnly(context, build))
@@ -21,10 +22,9 @@ export function createUploadPage({
       });
     let mode = "setup";
     const settings = intakeConfig(env, build);
-    if (settings)
-      try {
-        await requireUploader(identity, context);
-        mode = "ready";
+    try {
+        await requireUploader(identity, context, request);
+        mode = settings ? "ready" : "setup";
       } catch {
         mode = "signin";
       }

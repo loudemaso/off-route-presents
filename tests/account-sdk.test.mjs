@@ -9,8 +9,8 @@ function fixture({ verifyStatus = 200, updateStatus = 200, recoveryStatus = 200,
   const calls = [], stored = new Map();
   const location = new URL(ACCOUNT_CALLBACK + hash);
   const user = { id: "synthetic-user", email: "fixture@example.test", app_metadata: {}, user_metadata: name ? { full_name: name } : {} };
-  const context = vm.createContext({ URL, URLSearchParams, console, document: { cookie: "" },
-    window: { location, addEventListener() {} },
+  const context = vm.createContext({ URL, URLSearchParams, Event, console, document: { cookie: "" },
+    window: { location, addEventListener() {}, dispatchEvent() {} },
     history: { replaceState(_a, _b, path) { location.href = new URL(path, location).href; } },
     localStorage: { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value), removeItem: key => stored.delete(key) },
     setTimeout: () => 1, clearTimeout() {},

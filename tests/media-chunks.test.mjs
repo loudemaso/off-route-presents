@@ -378,7 +378,7 @@ test("cleanup failures fail the new start honestly and later starts retry cleanu
 });
 test("cleanup bounds manifest checks per start and rotates through larger queues", async () => {
   const f = fixture();
-  const owner = fingerprint(Buffer.from("uploader"));
+  const owner = fingerprint(Buffer.from(JSON.stringify(["website-v1", "fixture-team", "uploader"])));
   for (let i = 0; i < 101; i++) {
     const id = randomUUID(), p = "sessions/" + id + "/";
     await f.temp.setJSON(p + "manifest", { id, owner, count: 1, expires: Date.now() + SESSION_TTL });
@@ -407,4 +407,19 @@ test("session intake policy denies existing-row queries and still verifies uploa
   await assert.rejects(client(`data_sources/${sources.media}/query`, { filter: { property: "Import ID", rich_text: { equals: fingerprint(photo) } }, page_size: 2 }), e => e.code === "policy");
   await assert.rejects(importPhoto({ bytes: photo, filename: "night.png", source: sources.media, client, receipts: f.store, plainIntake: true, uploadSession: session }), e => e.code === "reconcile");
   assert.equal(f.rows.length, 0);
+});
+
+test("new signed-in jobs clean eligible legacy team chunks without adopting active legacy sessions", async () => {
+  const f = fixture(), owner = fingerprint(Buffer.from(testRuntime.user.id));
+  const failed = randomUUID(), active = randomUUID();
+  for (const id of [failed, active]) {
+    await f.temp.setJSON("sessions/"+id+"/manifest", {id,owner,count:1,expires:Date.now()+SESSION_TTL});
+    await f.temp.set("sessions/"+id+"/chunk-0",photo);
+  }
+  await f.temp.setJSON("sessions/"+failed+"/result",{state:"failed"});
+  await f.begin();
+  assert.equal(f.temp.values.has("sessions/"+failed+"/chunk-0"),false);
+  assert.equal(f.temp.values.has("sessions/"+active+"/chunk-0"),true);
+  const response = await createChunkAPI(f.config)(request("status?id="+active,undefined,"GET"),testRuntime);
+  assert.equal(response.status,404);
 });

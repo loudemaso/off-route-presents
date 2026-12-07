@@ -116,6 +116,7 @@ export const testBuild = {
 };
 
 export const testRuntime = {
+  user: { id: "fixture-team" },
   deploy: { id: testBuild.deployId, context: "branch-deploy" },
   site: { id: testBuild.siteId },
 };

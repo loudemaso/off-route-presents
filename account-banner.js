@@ -28,6 +28,7 @@ if (banner) {
   }
   button.addEventListener("click", async () => {
     if (signingOut) return;
+    window.dispatchEvent(new Event("website-session-ended"));
     signingOut = true; ++revision; button.disabled = true; status.textContent = "";
     try {
       await logout(); hide();
@@ -36,7 +37,7 @@ if (banner) {
     finally { signingOut = false; button.disabled = false; }
   });
   onAuthChange((event) => {
-    if (event === "logout") { ++revision; hide(); }
+    if (event === "logout") { window.dispatchEvent(new Event("website-session-ended")); ++revision; hide(); }
     else void sync();
   });
   window.addEventListener("pageshow", sync);

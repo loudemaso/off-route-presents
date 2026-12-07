@@ -42,16 +42,7 @@ for (const file of [
 }
 
 await build({
-  entryPoints: ["media-upload-client.js"],
-  bundle: true,
-  platform: "browser",
-  format: "esm",
-  outfile: "dist/media-upload.js",
-  minify: true,
-});
-
-await build({
-  entryPoints: { account: "account-client.js", "account-banner": "account-banner.js" },
+  entryPoints: { "media-upload": "media-upload-client.js", account: "account-client.js", "account-banner": "account-banner.js" },
   splitting: true,
   bundle: true,
   platform: "browser",

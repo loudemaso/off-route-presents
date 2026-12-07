@@ -1,3 +1,4 @@
+import { onAuthChange } from "@netlify/identity";
 import { createLimiter, runBounded, transferChunks } from "./media-upload-queue.mjs";
 // Keep old emailed callbacks in the fragment on a fixed same-origin destination.
 if (location.hash && /(?:recovery_token|invite_token|confirmation_token|access_token|email_change_token)=/.test(location.hash))
@@ -15,12 +16,14 @@ if (workspace) {
     batch = document.querySelector("#upload-batch");
   const mode = workspace.dataset.uploadMode;
   const chunkSlot = createLimiter(2), processingSlot = createLimiter(1), cleanupSlot = createLimiter(2);
-  let items = [], activeRun = null, pendingProcessing = null, configured = false;
+  let items = [], activeRun = null, pendingProcessing = null, configured = false, sessionLost = false;
   const cancelled = () => new DOMException("Upload cancelled", "AbortError");
   const alive = (run) => { if (run.controller.signal.aborted) throw cancelled(); };
   const say = (text) => { notice.textContent = text; notice.hidden = !text; };
   const request = async (path, options = {}) => {
+    if (sessionLost) throw Object.assign(Error("Sign in to continue."), { code: "signin" });
     const response = await fetch("/api/media-upload/" + path, { credentials: "same-origin", ...options });
+    if (response.status === 401) { endSession(); throw Object.assign(Error("Sign in to your website account to continue."), { code: "signin" }); }
     const data = await response.json();
     if (!response.ok) throw Object.assign(Error(data.error || "Intake is unavailable."), { code: data.code });
     return data;
@@ -62,6 +65,19 @@ if (workspace) {
     item.done.textContent = "Uploaded";
     update();
   }
+  function endSession() {
+    if (sessionLost) return;
+    sessionLost = true;
+    const removed = items;
+    items = []; configured = false;
+    activeRun?.controller.abort(); activeRun = null;
+    for (const item of removed) { releasePreview(item); item.li.remove(); }
+    fields.disabled = true; picker.value = ""; update();
+    say("Your website session ended. Sign in to continue. A save already accepted may still finish.");
+    const link = document.createElement("a"); link.href = "/sign-in/"; link.textContent = " Sign in"; notice.append(link);
+  }
+  addEventListener("website-session-ended", endSession);
+  onAuthChange(event => { if (event === "logout") endSession(); });
   function cleanup(item) {
     if (!item.session || ["draft"].includes(item.state)) return;
     // This endpoint refuses to remove a claimed background save. It never deletes Notion records.
@@ -83,7 +99,7 @@ if (workspace) {
   addEventListener("pagehide", () => items.forEach(releasePreview));
   addEventListener("pageshow", () => items.forEach(showPreview));
   function addFiles(files) {
-    if (activeRun) return;
+    if (activeRun || sessionLost) return;
     for (const file of files) {
       const li = document.createElement("li"), name = document.createElement("strong"),
         status = document.createElement("p"), progress = document.createElement("progress"),
@@ -185,6 +201,7 @@ if (workspace) {
       if (current.state === "transferring") {
         const started = await fetch("/api/media-upload/process", { ...mutation(item.session), credentials: "same-origin", signal: run.controller.signal });
         alive(run);
+        if (started.status === 401) { endSession(); throw cancelled(); }
         if (!started.ok) throw Error("Processing could not start. Retry to check this upload.");
       }
       item.status.textContent = "Transfer complete — saving in Notion…";
@@ -202,7 +219,7 @@ if (workspace) {
     });
   }
   async function run(selected) {
-    if (activeRun) return;
+    if (activeRun || sessionLost) return;
     const run = { controller: new AbortController() };
     activeRun = run; fields.disabled = true; say("");
     for (const item of items) { item.retry.disabled = true; item.remove.disabled = true; }
@@ -259,8 +276,9 @@ if (workspace) {
   async function boot() {
     try {
       if (mode !== "ready") return;
-      fields.disabled = true; await request("chunks/config"); configured = true; fields.disabled = false; update();
+      fields.disabled = true; await request("chunks/config"); if (sessionLost) return; configured = true; fields.disabled = false; update();
     } catch {
+      if (sessionLost) return;
       fields.disabled = true;
       say("Media intake is unavailable. Reload to refresh your Netlify preview session; if this persists, the Notion connection needs owner setup.");
     }

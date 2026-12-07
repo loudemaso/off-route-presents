@@ -1,3 +1,4 @@
+import { websiteUser } from "./website-session.mjs";
 import {
   ACTIVE_MEDIA_SOURCES,
   ACTIVE_RECEIPT_STORE,
@@ -108,23 +109,18 @@ export const privateHeaders = {
 };
 export const json = (body, status = 200, extra = {}) =>
   Response.json(body, { status, headers: { ...privateHeaders, ...extra } });
-// Netlify supplies this verified user after the existing team-login perimeter.
-// Never accept an Identity cookie, request header, or body as a substitute.
+// The outer team account and website Identity account are separate checks.
 export const teamUser = (context) => context?.user;
-export async function requireUploader(identity = teamUser, context) {
-  const user = await identity(context);
-  if (
-    typeof user?.id !== "string" ||
-    !user.id.trim() ||
-    (user.expiresAt !== undefined &&
-      !(new Date(user.expiresAt).getTime() > Date.now()))
-  )
-    throw new IntakeError(
-      "Your Netlify preview session is missing or expired. Reload this page to sign in to Netlify.",
-      401,
-      "signin",
-    );
-  return user;
+export async function requireUploader(identity = websiteUser, context, request) {
+  const team = teamUser(context);
+  if (typeof team?.id !== "string" || !team.id.trim() ||
+      (team.expiresAt !== undefined && !(new Date(team.expiresAt).getTime() > Date.now())))
+    throw new IntakeError("Your Netlify preview session is missing or expired. Reload to sign in.", 401, "signin");
+  const user = await identity(context, request);
+  if (typeof user?.id !== "string" || !user.id.trim() ||
+      (user.expiresAt !== undefined && !(new Date(user.expiresAt).getTime() > Date.now())))
+    throw new IntakeError("Sign in to your website account to upload photos.", 401, "signin");
+  return { id: JSON.stringify(["website-v1", team.id, user.id]) };
 }
 async function readLimited(request, limit) {
   const size = Number(request.headers.get("content-length"));
@@ -187,7 +183,7 @@ export async function relationOptions(client, sources) {
 export function createIntakeAPI({
   env = process.env,
   build = deployment,
-  identity = teamUser,
+  identity = websiteUser,
   storeFactory = (settings) =>
     getStore({ name: settings.receiptStore, consistency: "strong" }),
   clientFactory = createNotionClient,
@@ -195,7 +191,7 @@ export function createIntakeAPI({
   return async (request, context) => {
     if (!previewOnly(context, build)) return json({ error: "Not found" }, 404);
     try {
-      const user = await requireUploader(identity, context);
+      const user = await requireUploader(identity, context, request);
       const owner = fingerprint(Buffer.from(user.id));
       const settings = intakeConfig(env, build);
       if (!settings)

@@ -300,7 +300,7 @@ test("private page exposes no public navigation link, disables unconfigured inta
   }
   const response = await createUploadPage({
     env: { CONTEXT: "branch-deploy", BRANCH: "feature/gallery" },
-    build: testBuild,
+    build: testBuild, identity: async () => user,
   })(new Request("https://preview.example/media-upload/"));
   const html = await response.text();
   assert.match(html, /Uploads are not activated/);
@@ -333,15 +333,14 @@ test("malformed isolated source configuration remains disabled", () => {
 test("hosted scope uses bundled build metadata with no runtime BRANCH or CONTEXT", async () => {
   const req = (url) => new Request(url);
   const runtime = {
+    user: testRuntime.user,
     deploy: { id: testBuild.deployId, context: "branch-deploy" },
     site: { id: testBuild.siteId },
   };
   const page = createUploadPage({
     env: {},
     build: testBuild,
-    identity: async () => {
-      throw Error("Identity must not run in setup");
-    },
+    identity: async () => user,
   });
   for (const host of [
     "feature-gallery--off-route-presents.netlify.app",
@@ -411,69 +410,15 @@ test("hosted scope uses bundled build metadata with no runtime BRANCH or CONTEXT
   );
 });
 
-test("default uploader trusts only the platform team user, with no website account or role", async () => {
+test("default uploader rejects team-only access and forged website credentials", async () => {
   const f = intakeFixture();
-  const env = { ...testEnv };
-  delete env.MEDIA_UPLOAD_IDENTITY_READY;
-  const api = rawCreateIntakeAPI({
-    env,
-    build: testBuild,
-    storeFactory: () => f.store,
-    clientFactory: f.clientFactory,
-  });
-  const page = rawCreateUploadPage({ env, build: testBuild });
-  const runtime = {
-    ...testRuntime,
-    user: {
-      id: "netlify-team-fixture",
-      expiresAt: new Date(Date.now() + 60000),
-    },
-  };
-  assert.equal((await api(request("options"), runtime)).status, 200);
-  assert.equal((await api(upload(), runtime)).status, 200);
-  assert.equal(f.rows.length, 1);
-  assert.equal(f.rows[0].properties.Status.status.name, "Draft");
-  const html = await (
-    await page(new Request("https://preview.example/media-upload/"), runtime)
-  ).text();
-  assert.match(html, /data-upload-mode="ready"/);
-  assert.doesNotMatch(
-    html,
-    /href="\/sign-in\/"|href="\/reset-password\/"|upload-logout/,
-  );
-  for (const user of [
-    undefined,
-    {},
-    { id: "" },
-    { id: "expired", expiresAt: new Date(0) },
-    { id: "invalid", expiresAt: "bad" },
-  ]) {
-    for (const action of [
-      "options",
-      "photo",
-      "status?hash=" + fingerprint(photo),
-    ]) {
-      const r = await api(
-        request(action, {
-          headers: {
-            "x-user-id": "forged",
-            authorization: "Bearer forged",
-            cookie: "nf_jwt=forged",
-          },
-        }),
-        { ...testRuntime, user },
-      );
-      assert.equal(r.status, 401);
-    }
+  const api = rawCreateIntakeAPI({ env: testEnv, build: testBuild, storeFactory: () => f.store, clientFactory: f.clientFactory });
+  for (const headers of [{}, { authorization: "Bearer forged" }, { cookie: "nf_jwt=forged" }]) {
+    assert.equal((await api(request("options", { headers }), testRuntime)).status, 401);
   }
-  assert.equal(
-    (
-      await api(request("options"), {
-        ...runtime,
-        deploy: { context: "production" },
-      })
-    ).status,
-    404,
-  );
-  assert.equal(f.rows.length, 1);
+  const page = rawCreateUploadPage({ env: testEnv, build: testBuild });
+  const html = await (await page(new Request("https://preview.example/media-upload/"), testRuntime)).text();
+  assert.match(html, /data-upload-mode="signin"/);
+  assert.match(html, /href="\/sign-in\/"/);
+  assert.equal(f.rows.length, 0);
 });

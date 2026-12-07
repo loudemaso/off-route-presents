@@ -17,7 +17,7 @@ class Element {
   emit(name, event = {}) { return this.events[name]?.({ preventDefault() {}, ...event }); }
 }
 const until = async predicate => { for (let n = 0; n < 1000 && !predicate(); n++) await new Promise(r => setTimeout(r, 1)); assert.ok(predicate()); };
-for (const phase of ["upload", "processing", "retry"]) test(`Cancel during ${phase} aborts browser work, clears every row and permits a fresh batch without stale callbacks`, async () => {
+for (const phase of ["upload", "processing", "retry", "logout"]) test(`Cancel during ${phase} aborts browser work, clears every row and permits a fresh batch without stale callbacks`, async () => {
   const elements = Object.fromEntries(["upload-notice", "upload-fields", "upload-queue", "upload-start", "upload-photos", "upload-batch", "upload-drop", "upload-cancel", "upload-choose", "upload-actions"].map(k => [k, new Element()]));
   const workspace = new Element(); workspace.dataset.uploadMode = "ready";
   const sessions = new Map(), holds = [], events = [];
@@ -40,7 +40,7 @@ for (const phase of ["upload", "processing", "retry"]) test(`Cancel during ${pha
     if (action === "chunk") {
       const index = Number(url.searchParams.get("index"));
       if (key === "1") {
-        if (phase === "upload" || (phase === "retry" && retrying)) await hold(options.signal);
+        if (["upload", "logout"].includes(phase) || (phase === "retry" && retrying)) await hold(options.signal);
         if (phase === "retry" && !firstFailed && index === 0) { firstFailed = true; return reply({ error: "Retry this photo" }, 503); }
       }
       session.chunks.add(index); return reply({ received: index });
@@ -93,6 +93,20 @@ for (const phase of ["upload", "processing", "retry"]) test(`Cancel during ${pha
   await until(() => holds.length > 0);
   assert.equal(createdURLs.length, 1, "retry retains the same preview URL");
   assert.equal(elements["upload-cancel"].disabled, false);
+  if (phase === "logout") {
+    lifecycle["website-session-ended"]();
+    const count = events.length;
+    assert.equal(elements["upload-fields"].disabled, true);
+    assert.equal(elements["upload-actions"].hidden, true);
+    assert.ok(elements["upload-queue"].children.every(row => row.removed));
+    assert.ok(aborted > 0);
+    assert.deepEqual(revokedURLs, ["blob:local-0"]);
+    add("blocked.png"); elements["upload-batch"].emit("submit");
+    holds.forEach(release => release()); await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(events.length, count, "logout stops new chunks, jobs, polling and cleanup requests");
+    assert.match(elements["upload-notice"].textContent, /website session ended/);
+    return;
+  }
   elements["upload-cancel"].emit("click");
   assert.equal(elements["upload-actions"].hidden, true, "Cancel hides the action group");
   assert.equal(elements["upload-drop"].hidden, false, "Cancel restores picker");
