@@ -1,3 +1,4 @@
+export const SITE_ORIGIN = "https://www.offroutepresents.com";
 export const CONTENT_ORIGIN = "https://off-route-presents.netlify.app";
 export const CATALOG_URL = CONTENT_ORIGIN + "/api/published-content";
 

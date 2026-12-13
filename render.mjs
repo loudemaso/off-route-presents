@@ -1,4 +1,4 @@
-import { CONTENT_ORIGIN } from "./shared-catalog.mjs";
+import { SITE_ORIGIN } from "./shared-catalog.mjs";
 import { galleryItems, galleryGrid, gallerySection } from "./gallery.mjs";
 import { imageTag } from "./images.mjs";
 
@@ -69,9 +69,9 @@ function metadata(path, title, item) {
   const section = "/" + path.split("/")[1] + "/";
   const description =
     item?.summary || descriptions[path] || descriptions[section];
-  const url = CONTENT_ORIGIN + path;
+  const url = SITE_ORIGIN + path;
   const image = item?.image || stage;
-  const cover = image.startsWith("/") ? CONTENT_ORIGIN + image : image;
+  const cover = image.startsWith("/") ? SITE_ORIGIN + image : image;
   return `<meta name="description" content="${description}">
     <link rel="canonical" href="${url}">
     <meta property="og:type" content="${item && path.startsWith("/posts/") ? "article" : "website"}">
@@ -107,7 +107,7 @@ export function sitemap(content) {
     }
   }
   const urls = paths.map(
-    (path) => `<url><loc>${CONTENT_ORIGIN}${path}</loc></url>`,
+    (path) => `<url><loc>${SITE_ORIGIN}${path}</loc></url>`,
   );
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join("")}</urlset>`;

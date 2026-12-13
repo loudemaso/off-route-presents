@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createSite } from "../netlify/functions/site.mjs";
 import { renderPage, sitemap } from "../render.mjs";
-import { CONTENT_ORIGIN } from "../shared-catalog.mjs";
+import { CATALOG_URL, SITE_ORIGIN } from "../shared-catalog.mjs";
 import fixture from "./fixture.json" with { type: "json" };
 
 const render = (path, content = fixture.content, now = "2026-11-15") =>
@@ -47,14 +47,16 @@ test("lists follow the page heading, missing image descriptions fall back to the
 });
 
 test("canonical URLs match public sitemap entries and never include account pages or the host header", async () => {
+  assert.equal(CATALOG_URL, "https://off-route-presents.netlify.app/api/published-content");
   const xml = sitemap(fixture.content);
   const urls = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
   assert.equal(urls.length, 9);
   for (const url of urls) {
-    assert.ok(url.startsWith(CONTENT_ORIGIN + "/"));
+    assert.ok(url.startsWith(SITE_ORIGIN + "/"));
     const html = render(new URL(url).pathname);
     assert.ok(html.includes('rel="canonical" href="' + url + '"'));
-    assert.match(html, /<meta property="og:image" content="https:\/\//);
+    assert.ok(html.includes('property="og:url" content="' + url + '"'));
+    assert.ok(html.includes('property="og:image" content="' + SITE_ORIGIN + '/'));
     assert.doesNotMatch(html, /content="undefined"/);
   }
   assert.doesNotMatch(xml, /sign-in|media-upload|reset-password/);
