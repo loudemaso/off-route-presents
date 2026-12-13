@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 300">
+  <title>Off Route record</title>
+  <defs>
+    <path id="groove" d="M48 134a108 108 0 1 1 216 0 108 108 0 1 1-216 0"/>
+    <clipPath id="side">
+      <path d="M156 134 0 99V15l156 119 172 40v95Z"/>
+    </clipPath>
+  </defs>
+  <g transform="rotate(10 156 134)">
+    <circle cx="156" cy="134" r="128" fill="#0c1c16" stroke="#f3ebd7" stroke-width="3"/>
+    <g fill="none" stroke="#f3ebd7" opacity=".73">
+      <circle cx="156" cy="134" r="121"/>
+      <use href="#groove"/>
+      <circle cx="156" cy="134" r="86"/>
+      <circle cx="156" cy="134" r="62"/>
+      <g stroke-width="2" clip-path="url(#side)">
+        <circle cx="156" cy="134" r="116"/>
+        <circle cx="156" cy="134" r="111"/>
+        <circle cx="156" cy="134" r="101"/>
+        <circle cx="156" cy="134" r="96"/>
+        <circle cx="156" cy="134" r="91"/>
+        <circle cx="156" cy="134" r="79"/>
+        <circle cx="156" cy="134" r="74"/>
+        <circle cx="156" cy="134" r="69"/>
+        <circle cx="156" cy="134" r="57"/>
+      </g>
+    </g>
+    <circle cx="156" cy="134" r="50" fill="#ff884c"/>
+    <circle cx="156" cy="134" r="6" fill="#10241c"/>
+  </g>
+  <path fill="#f3ebd7" stroke="#0c1c16" stroke-width="3" d="M156 145c44 29-54 31-26 44 26 12 113 5 102 40-9 29-117 17-92 68H41c-16-76 175-54 158-74-14-16-113-7-95-35 11-17 73-17 52-43Z"/>
+  <path d="M92 296c-11-59 136-43 123-72-8-18-108-11-100-33" stroke="#10241c" stroke-width="3" stroke-dasharray="12 10" fill="none"/>
+</svg>

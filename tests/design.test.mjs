@@ -1,0 +1,96 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createSite } from "../netlify/functions/site.mjs";
+import { renderPage, sitemap } from "../render.mjs";
+import { CONTENT_ORIGIN } from "../shared-catalog.mjs";
+import fixture from "./fixture.json" with { type: "json" };
+
+const render = (path, content = fixture.content, now = "2026-11-15") =>
+  renderPage(path, content, "test", new Date(now));
+
+test("tickets respect the Denver show date, status, and a real destination", () => {
+  const content = structuredClone(fixture.content);
+  const show = content.events[0];
+  assert.doesNotMatch(render("/", content), /Get tickets/);
+  show.ticket = "https://example.org/tickets";
+  for (const path of ["/", "/events/", "/events/test-event/"]) {
+    assert.match(
+      render(path, content, "2026-12-06T04:00:00Z"),
+      /href="https:\/\/example.org\/tickets">Get tickets/,
+    );
+    assert.doesNotMatch(
+      render(path, content, "2026-12-06T08:00:00Z"),
+      /Get tickets/,
+    );
+  }
+  for (const status of ["Sold out", "Coming soon", "Cancelled", "Free"]) {
+    show.ticketStatus = status;
+    assert.doesNotMatch(render("/events/", content), /Get tickets/);
+    assert.ok(render("/", content).includes(status));
+  }
+  assert.match(render("/events/test-event/", content), /Event information/);
+});
+
+test("lists follow the page heading, missing image descriptions fall back to the item name", () => {
+  const content = structuredClone(fixture.content);
+  for (const kind of ["posts", "artists", "events"]) {
+    const item = content[kind][0];
+    item.alt = "";
+    const html = render("/" + kind + "/", content);
+    assert.ok(html.includes('alt="' + item.name + '"'));
+    assert.match(html, /<h2><a href=/);
+    assert.doesNotMatch(html, /gallery\.js/);
+  }
+  const empty = render("/", { artists: [], events: [], posts: [] });
+  assert.doesNotMatch(empty, /Meet our artists|See what’s new/);
+});
+
+test("canonical URLs match public sitemap entries and never include account pages or the host header", async () => {
+  const xml = sitemap(fixture.content);
+  const urls = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+  assert.equal(urls.length, 9);
+  for (const url of urls) {
+    assert.ok(url.startsWith(CONTENT_ORIGIN + "/"));
+    const html = render(new URL(url).pathname);
+    assert.ok(html.includes('rel="canonical" href="' + url + '"'));
+    assert.match(html, /<meta property="og:image" content="https:\/\//);
+    assert.doesNotMatch(html, /content="undefined"/);
+  }
+  assert.doesNotMatch(xml, /sign-in|media-upload|reset-password/);
+  const site = createSite({ readContent: async () => fixture.content });
+  const response = await site(
+    new Request("https://branch.example/sitemap.xml"),
+  );
+  assert.match(response.headers.get("content-type"), /application\/xml/);
+  assert.equal(await response.text(), xml);
+});
+
+test("missing and unavailable pages retain status codes, navigation, and empty HEAD responses", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const site = createSite({ readContent: async () => fixture.content });
+  const outage = createSite({
+    readContent: async () => {
+      throw Error("offline");
+    },
+  });
+  for (const [handler, path, status] of [
+    [site, "/events/no-show/", 404],
+    [site, "/invalid/", 404],
+    [outage, "/", 503],
+  ]) {
+    for (const method of ["GET", "HEAD"]) {
+      const res = await handler(
+        new Request("https://example.org" + path, { method }),
+      );
+      assert.equal(res.status, status);
+      const html = await res.text();
+      if (method === "HEAD") assert.equal(html, "");
+      else {
+        assert.match(html, /content="noindex"/);
+        assert.match(html, /class="button"/);
+      }
+    }
+  }
+  assert.match(await readFile("dist/404.html", "utf8"), /Page not found/);
+});

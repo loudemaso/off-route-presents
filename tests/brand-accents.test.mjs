@@ -22,7 +22,6 @@ test("light accents reuse the original Posts hover color with readable contrast 
  assert.match(css,/--orange-on-light: #95401a;/);
  assert.match(css,/--orange: #ff884c;/);
  assert.match(css,/\.paper \{\s*--accent: var\(--orange-on-light\)/);
- assert.match(css,/\.kicker:before \{[^}]*color: inherit;/);
  assert.doesNotMatch(css,/headline-tail|headline-accent/);
  assert.match(css,/\.rule-link:is\(:hover, :focus-visible\) \{\s*color: var\(--accent\)/);
  assert.doesNotMatch(css,/#bd592d|#bf5126|#a74b23/);
@@ -31,9 +30,10 @@ test("light accents reuse the original Posts hover color with readable contrast 
  assert.ok((luminance('ff884c')+.05)/(luminance('17382b')+.05)>4.5);
 });
 
-test("light individual labels use ink while the graphic and homepage section labels retain orange",async()=>{
- const css=await readFile('styles.css','utf8');
- assert.match(css,/\.paper \.kicker \{\s*color: var\(--ink\)/);
- assert.match(css,/\.paper \.kicker:before \{\s*color: var\(--accent\)/);
- assert.match(css,/\.shows > \.wrap > \.kicker,\s*\.home-posts > \.wrap > \.kicker \{\s*color: var\(--accent\)/);
+test("date accents use the paper palette and page labels stay out of the headline",async()=>{
+ const css=await readFile("styles.css","utf8");
+ assert.match(css,/\.show-tile time strong \{[^}]*color: var\(--accent\)/);
+ assert.match(css,/\.kicker,[^{]+\{[^}]*clip-path: inset\(50%\)/);
+ assert.match(css,/\.hero h1 em \{\s*font-style: normal;\s*\}/);
+ assert.match(css,/\.artists \.person \.meta \{\s*color: var\(--orange\)/);
 });

@@ -1,3 +1,4 @@
+import { errorPage } from "./render.mjs";
 import { cp, mkdir, rm, writeFile, readFile } from "node:fs/promises";
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
@@ -26,6 +27,7 @@ await writeFile(
   "generated/assets.mjs",
   `export const assetVersion = ${JSON.stringify(version)};\n`,
 );
+await writeFile("dist/404.html", errorPage(404,version));
 for (const file of [
   "styles.css",
   "menu.js",
@@ -34,6 +36,12 @@ for (const file of [
   "Resources/Placeholders/forest-dance-floor.webp",
   "Resources/Type/shrikhand.ttf",
   "Resources/Type/OFL.txt",
+  "Resources/Type/figtree.woff2",
+  "Resources/Type/Figtree-OFL.txt",
+  "Resources/Brand/press.svg",
+  "Resources/Brand/edge.svg",
+  "Resources/Brand/turn.svg",
+  "Resources/Brand/road-record.svg",
 ]) {
   await mkdir("dist/" + file.split("/").slice(0, -1).join("/"), {
     recursive: true,

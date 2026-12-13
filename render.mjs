@@ -1,9 +1,21 @@
+import { CONTENT_ORIGIN } from "./shared-catalog.mjs";
 import { galleryItems, galleryGrid, gallerySection } from "./gallery.mjs";
 import { imageTag } from "./images.mjs";
 
-const graffiti = "/Resources/Brand/off-route-white-wordmark.png";
-const photo = (name) => "/Resources/Placeholders/" + name + ".webp";
-const stage = photo("forest-dance-floor");
+const wordmark = "/Resources/Brand/off-route-white-wordmark.png";
+const stage = "/Resources/Placeholders/forest-dance-floor.webp";
+// Map the existing stage artwork to the same forest, rust and paper inks as the bill.
+// Inline so the hero never depends on another request for its filter.
+const stageInks = `<svg width="0" height="0" aria-hidden="true" focusable="false">
+  <defs><filter id="stage-inks" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+    <feColorMatrix type="matrix" values=".38 .51 .11 0 0  .38 .51 .11 0 0  .38 .51 .11 0 0  0 0 0 1 0"/>
+    <feComponentTransfer>
+      <feFuncR type="table" tableValues=".04 .06 .33 .66 .86 .97 1 1 .98 .98"/>
+      <feFuncG type="table" tableValues=".09 .14 .18 .22 .29 .39 .56 .67 .81 .91"/>
+      <feFuncB type="table" tableValues=".075 .113 .11 .08 .12 .2 .27 .36 .54 .84"/>
+    </feComponentTransfer>
+  </filter></defs>
+</svg>`;
 
 const email = "brie@offroutepresents.com";
 const navigation = ["Events", "Artists", "Posts", "Gallery", "Contact"];
@@ -17,7 +29,7 @@ const pageHeadlines = {
 const pageURL = (name) => "/" + name.toLowerCase() + "/";
 const logo = (eager = false) =>
   imageTag(
-    { image: graffiti, alt: "Off Route Presents" },
+    { image: wordmark, alt: "Off Route Presents" },
     {
       className: "logo",
       widths: [96, 192],
@@ -25,6 +37,7 @@ const logo = (eager = false) =>
       width: 76,
       height: 64,
       eager,
+      highPriority: false,
     },
   );
 const button = (label, href) => `<a class="button" href="${href}">${label}</a>`;
@@ -36,19 +49,83 @@ const nav = (current) =>
         `<a href="${pageURL(name)}" ${current.startsWith(pageURL(name)) ? 'aria-current="page"' : ""}>${name}</a>`,
     )
     .join("");
-export function layout(path, title, content, cssVersion) {
+const descriptions = {
+  "/": "Underground electronic shows and artist management in Colorado. Find upcoming shows, explore the roster and browse photos from Off Route Presents.",
+  "/events/":
+    "Find upcoming Off Route shows, venues, lineups and ticket links, or revisit past dates.",
+  "/artists/":
+    "Meet the artists on the Off Route Presents roster, hear their music and get in touch about booking.",
+  "/posts/":
+    "Read show announcements, artist stories and notes from behind the booth.",
+  "/gallery/":
+    "Browse show photos, video and poster art from Off Route Presents.",
+  "/contact/":
+    "Contact Brie at Off Route Presents about booking, shows and artist management.",
+};
+
+function metadata(path, title, item) {
+  if (!Object.hasOwn(descriptions, path) && !item)
+    return '<meta name="robots" content="noindex">';
+  const section = "/" + path.split("/")[1] + "/";
+  const description =
+    item?.summary || descriptions[path] || descriptions[section];
+  const url = CONTENT_ORIGIN + path;
+  const image = item?.image || stage;
+  const cover = image.startsWith("/") ? CONTENT_ORIGIN + image : image;
+  return `<meta name="description" content="${description}">
+    <link rel="canonical" href="${url}">
+    <meta property="og:type" content="${item && path.startsWith("/posts/") ? "article" : "website"}">
+    <meta property="og:title" content="${title}">
+    <meta property="og:description" content="${description}">
+    <meta property="og:url" content="${url}">
+    <meta property="og:image" content="${cover}">
+    <meta name="twitter:card" content="summary_large_image">`;
+}
+
+export function layout(path, title, content, cssVersion, item) {
+  const pageTitle =
+    title === "Home" && path === "/"
+      ? "Off Route Presents"
+      : title + " | Off Route Presents";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10241c"><meta name="description" content="Independent electronic music events and artist management in Colorado. Explore Off Route shows, artists and posts.">
-  <title>${title === "Home" ? "Off Route Presents" : title + " | Off Route Presents"}</title><link rel="preload" href="/Resources/Type/shrikhand.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/styles.css?v=${cssVersion}"></head>
+  <meta name="theme-color" content="#10241c"><link rel="icon" href="/Resources/Brand/turn.svg">
+  <title>${pageTitle}</title>${metadata(path, pageTitle, item)}
+  <link rel="preload" href="/Resources/Type/figtree.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/Resources/Type/shrikhand.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/styles.css?v=${cssVersion}"></head>
   <body><a class="skip" href="#main">Skip to content</a><header class="masthead"><div id="account-banner" class="account-banner" hidden><div class="wrap account-bar"><span id="account-identity"></span><button id="account-logout" type="button">Log out</button><span id="account-status" role="status" aria-live="polite"></span></div></div><div class="wrap bar">
     <a class="brand header-brand" href="/" aria-label="Off Route Presents home">${logo(true)}</a>
     <button class="menu-toggle" type="button" aria-label="Navigation menu" aria-expanded="false" aria-controls="header-links"><span aria-hidden="true"></span></button>
     <div class="header-links" id="header-links"><nav class="ticket-nav" aria-label="Main">${nav(path)}</nav></div>
-  </div></header><script type="module" src="/account-banner.js"></script><script src="/menu.js" defer></script><script src="/gallery.js" defer></script>
+  </div></header><script type="module" src="/account-banner.js"></script><script src="/menu.js" defer></script>${content.includes('class="gallery-open"') ? '<script src="/gallery.js" defer></script>' : ""}
   <main id="main">${content}</main><footer><div class="wrap foot"><a class="brand" href="/">${logo()}</a><p>Independent electronic music<br>Colorado</p><nav aria-label="Footer">${nav(path)}</nav></div></footer></body></html>`;
 }
-const heading = (label, title, summary) =>
-  `<section class="intro"><div class="wrap">${kicker(label)}<h1>${title}</h1>${summary ? `<p>${summary}</p>` : ""}</div></section>`;
+export function sitemap(content) {
+  const paths = Object.keys(descriptions);
+  for (const kind of ["artists", "posts", "events"]) {
+    for (const item of content[kind]) {
+      if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug || ""))
+        paths.push(detail(kind, item));
+    }
+  }
+  const urls = paths.map(
+    (path) => `<url><loc>${CONTENT_ORIGIN}${path}</loc></url>`,
+  );
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join("")}</urlset>`;
+}
+
+export function errorPage(status, version) {
+  const missing = status === 404;
+  return layout(
+    "",
+    missing ? "Page not found" : "Site temporarily unavailable",
+    `<section class="intro"><div class="wrap"><h1>${missing ? "Lost the trail?" : "We’ll be back soon"}</h1>
+    <p>${missing ? "We couldn’t find that page. Check the address or head back to the shows." : "We can’t load the site right now. Please try again shortly."}</p>
+    ${missing ? button("Explore events", "/events/") : button("Contact Off Route", "/contact/")}</div></section>`,
+    version,
+  );
+}
+const heading = (label, title, summary, back) =>
+  `<section class="intro"><div class="wrap">${back ? `<a class="back" href="/${back}/">All ${back}</a>` : kicker(label)}<h1>${title}</h1>${summary ? `<p>${summary}</p>` : ""}</div></section>`;
 const detail = (kind, item) => "/" + kind + "/" + item.slug + "/";
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Denver",
@@ -75,22 +152,38 @@ const dateTag = (value) =>
       dateFormat.format(asDate(value)) +
       "</time>"
     : "";
-const photoTag = imageTag;
+const photoTag = (item, options) =>
+  imageTag(item.alt ? item : { ...item, alt: item.name }, options);
+const shortMonth = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Denver",
+  month: "short",
+});
+const weekday = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Denver",
+  weekday: "short",
+});
+function billDate(value) {
+  if (!value) return "";
+  const date = asDate(value);
+  const [year, , day] = dayFormat.format(date).split("-");
+  return `<time datetime="${date.toISOString()}"><span>${weekday.format(date)}, ${shortMonth.format(date)}</span> <strong>${day}</strong> <span>${year}</span></time>`;
+}
+const sectionHead = (label) =>
+  `${kicker(label)}<div class="section-head"><h2>${pageHeadlines[label]}</h2><a class="rule-link" href="${pageURL(label)}">All ${label.toLowerCase()}</a></div>`;
+
 const location = (show) =>
-  [show.venue, show.area, show.city, show.state].filter(Boolean).join(" · ");
+  [show.venue, show.area, [show.city, show.state].filter(Boolean).join(", ")]
+    .filter(Boolean)
+    .join(" · ");
 const linkItem = (kind, item) =>
   '<a href="' + detail(kind, item) + '">' + item.name + "</a>";
-const postCategory = (post) =>
-  post.category?.toLowerCase() === "field notes" ? "Posts" : post.category;
-const related = (label, html) => {
+const postMeta = (post) => {
+  const category =
+    post.category?.toLowerCase() === "field notes" ? "" : post.category;
+  return [category, dateTag(post.date)].filter(Boolean).join(" · ");
+};
+const related = (label, grid, html) => {
   if (!html) return "";
-  const grid = html.startsWith('<article class="show-tile')
-    ? "show-grid"
-    : html.startsWith('<article class="person')
-      ? "people-grid"
-      : html.startsWith('<article class="story-card')
-        ? "stories"
-        : "related-links";
   return `<section class="paper block related-content"><div class="wrap"><h2>${label}</h2><div class="${grid}">${html}</div></div></section>`;
 };
 const contactPage = () => [
@@ -109,12 +202,7 @@ export function parseRoute(path) {
   return match ? { path: normalized, kind: match[1], slug: match[2] } : null;
 }
 
-export function renderPage(
-  path,
-  content,
-  cssVersion,
-  now = new Date(),
-) {
+export function renderPage(path, content, cssVersion, now = new Date()) {
   const route = parseRoute(path);
   if (!route) return null;
   path = route.path;
@@ -141,108 +229,101 @@ export function renderPage(
     a.name.localeCompare(b.name);
   const postOrder = (a, b) =>
     asDate(b.date) - asDate(a.date) || a.slug.localeCompare(b.slug);
-  const upcoming = () =>
-    events
-      .filter((e) => !e.start || dayFormat.format(asDate(e.start)) >= today)
-      .sort(eventOrder);
-  const past = () =>
-    events
-      .filter((e) => e.start && dayFormat.format(asDate(e.start)) < today)
-      .sort(eventOrder)
-      .reverse();
+  const isPast = (show) =>
+    show.start && dayFormat.format(asDate(show.start)) < today;
+  const upcoming = () => events.filter((e) => !isPast(e)).sort(eventOrder);
+  const past = () => events.filter(isPast).sort(eventOrder).reverse();
   const lineup = (show) =>
     show.lineup
       .map((id) => artists.find((a) => a.id === id))
       .filter(Boolean)
       .map((a) => linkItem("artists", a))
       .join(" · ");
-  function showCard(show) {
-    return (
-      `<article class="show-tile${show.image ? "" : " no-cover"}">` +
-      (show.image
-        ? '<a class="flyer-link" href="' +
-          detail("events", show) +
-          '">' +
-          photoTag(show) +
-          "</a>"
-        : "") +
-      '<p class="meta">' +
-      dateTag(show.start) +
-      "</p><h3>" +
-      linkItem("events", show) +
-      "</h3><p>" +
-      location(show) +
-      '</p><p class="bill">' +
-      lineup(show) +
-      "</p></article>"
-    );
+  function ticketLink(show) {
+    if (!show.ticket || isPast(show)) return "";
+    switch (show.ticketStatus?.trim().toLowerCase()) {
+      case "sold out":
+      case "cancelled":
+      case "canceled":
+      case "postponed":
+        return "";
+      case "coming soon":
+      case "free":
+        return button("Event information", show.ticket);
+      default:
+        return button("Get tickets", show.ticket);
+    }
   }
-  function artistCard(a) {
-    return (
-      `<article class="person${a.image ? "" : " no-cover"}">` +
-      (a.image
-        ? '<a href="' + detail("artists", a) + '">' + photoTag(a) + "</a>"
-        : "") +
-      '<p class="meta">' +
-      a.genre +
-      "</p><h3>" +
-      linkItem("artists", a) +
-      "</h3><p>" +
-      a.summary +
-      "</p></article>"
-    );
+  function showCard(show, level = 3) {
+    const href = detail("events", show);
+    const artists = lineup(show);
+    const venue = location(show);
+    const time =
+      show.start?.length > 10 ? timeFormat.format(asDate(show.start)) : "";
+    const status = !isPast(show) && show.ticketStatus;
+    return `<article class="show-tile${show.image ? "" : " no-cover"}">
+      ${show.image ? `<a class="flyer-link" href="${href}">${photoTag(show, { sizes: "(max-width:700px) 30vw, 144px" })}</a>` : ""}
+      ${billDate(show.start)}
+      <div class="show-copy">
+        <h${level}>${linkItem("events", show)}</h${level}>
+        ${artists ? `<p class="bill">${artists}</p>` : ""}
+        ${venue || time ? `<p>${[venue, time].filter(Boolean).join(" · ")}</p>` : ""}
+      </div>
+      <div class="show-action">${status ? `<strong>${status}</strong>` : ""}
+        ${ticketLink(show) || `<a class="rule-link" href="${href}">Show details</a>`}
+      </div>
+    </article>`;
   }
-  function postCard(p) {
-    return (
-      `<article class="story-card${p.image ? "" : " no-cover"}">` +
-      (p.image
-        ? '<a class="frame" href="' +
-          detail("posts", p) +
-          '">' +
-          photoTag(p) +
-          "</a>"
-        : "") +
-      "<div>" +
-      kicker(postCategory(p)) +
-      dateTag(p.date) +
-      "<h3>" +
-      linkItem("posts", p) +
-      "</h3><p>" +
-      p.summary +
-      '</p><a class="rule-link" href="' +
-      detail("posts", p) +
-      '">Read the story</a></div></article>'
-    );
+  function artistCard(a, level = 3) {
+    return `<article class="person${a.image ? "" : " no-cover"}">
+      ${a.image ? `<a href="${detail("artists", a)}">${photoTag(a, { sizes: "(max-width:700px) 90vw, 44vw" })}</a>` : ""}
+      <div><h${level}>${linkItem("artists", a)}</h${level}>
+      ${a.genre ? `<p class="meta">${a.genre}</p>` : ""}
+      ${a.summary ? `<p class="bio">${a.summary}</p>` : ""}</div>
+    </article>`;
   }
-
+  function postCard(p, level = 3) {
+    return `<article class="story-card${p.image ? "" : " no-cover"}">
+      ${p.image ? `<a class="frame" href="${detail("posts", p)}">${photoTag(p, { sizes: "(max-width:700px) 90vw, 50vw" })}</a>` : ""}
+      <div><p class="meta">${postMeta(p)}</p>
+      <h${level}>${linkItem("posts", p)}</h${level}>
+      ${p.summary ? `<p>${p.summary}</p>` : ""}
+      <a class="rule-link" href="${detail("posts", p)}">Read the story</a></div></article>`;
+  }
+  const roster = () => artists.toSorted((a, b) => a.name.localeCompare(b.name));
+  const cards = (items, render, level = 3) =>
+    items.map((item) => render(item, level)).join("");
+  const newDates = "<p>New dates coming soon.</p>";
   const pages = {
     "/": () => [
       "Home",
-      `<section class="hero">${photoTag({ image: stage, alt: "A crowd gathered under amber lights at an outdoor electronic show" }, { className: "crowd", eager: true, widths: [768, 1280, 1920], sizes: "100vw" })}<div class="wash"></div>
-  <div class="wrap hero-inner"><div class="hero-copy">${kicker("Colorado / Independent electronic music")}<h1>Take the<br><em>long way.</em></h1><p>Underground shows and artist management.<br>For the ones who follow the sound.</p>${button("Explore events", "/events/")}</div></div></section>
-  <section class="paper shows"><div class="wrap">${kicker("Events")}<div class="section-head"><h2>${pageHeadlines.Events}</h2><a class="rule-link" href="/events/">All events</a></div><div class="show-grid">${upcoming().slice(0, 3).map(showCard).join("") || "<p>New dates coming soon.</p>"}</div></div></section>
-  <section class="artists"><div class="wrap">${kicker("Artists")}<div class="section-head"><h2>${pageHeadlines.Artists}</h2><a class="rule-link" href="/artists/">All artists</a></div><div class="people-grid">${artists
-    .toSorted((a, b) => a.name.localeCompare(b.name))
-    .slice(0, 3)
-    .map(artistCard)
-    .join("")}</div></div></section>
-  <section class="paper block home-posts"><div class="wrap">${kicker("Posts")}<div class="section-head"><h2>${pageHeadlines.Posts}</h2><a class="rule-link" href="/posts/">All posts</a></div>${posts.length ? postCard(posts.toSorted(postOrder)[0]) : ""}</div></section>
-  <section class="contact-band"><div class="wrap section-head"><h2>Get in touch.</h2>${button("Contact Off Route", "/contact/")}</div></section>`,
+      `<section class="hero">${stageInks}
+      ${photoTag({ image: stage, alt: "A crowd under amber lights at an outdoor electronic show" }, { className: "crowd", eager: true, widths: [768, 1280, 1920], sizes: "(max-width: 700px) 180vw, 100vw" })}
+      <div class="wash"></div>
+      <div class="wrap hero-inner"><div class="hero-copy"><h1>Take the<br><em>long way.</em></h1>
+      <p>Underground electronic shows and artist management in Colorado.</p>
+      ${button("Explore events", "/events/")}</div></div></section>
+      <section class="paper shows"><div class="wrap">${sectionHead("Events")}<div class="show-grid">${cards(upcoming().slice(0, 3), showCard) || newDates}</div></div></section>
+      ${artists.length ? `<section class="artists"><div class="wrap">${sectionHead("Artists")}<div class="people-grid">${cards(roster().slice(0, 3), artistCard)}</div></div></section>` : ""}
+      ${posts.length ? `<section class="paper block home-posts"><div class="wrap">${sectionHead("Posts")}${postCard(posts.toSorted(postOrder)[0])}</div></section>` : ""}
+      <section class="contact-band"><div class="wrap"><h2>Get in touch</h2>${button("Contact Off Route", "/contact/")}</div></section>`,
     ],
-    "/events/": () => [
-      "Events",
-      `${heading("Events", pageHeadlines.Events)}<section class="paper block"><div class="wrap show-grid">${upcoming().map(showCard).join("") || "<p>New dates coming soon.</p>"}</div></section>${past().length ? '<section class="paper block"><div class="wrap"><h2>Past shows</h2><div class="show-grid">' + past().map(showCard).join("") + "</div></div></section>" : ""}`,
-    ],
+    "/events/": () => {
+      const archive = past();
+      return [
+        "Events",
+        `${heading("Events", pageHeadlines.Events)}
+        <section class="paper block"><div class="wrap show-grid">${cards(upcoming(), showCard, 2) || newDates}</div></section>
+        ${archive.length ? `<section class="paper block archive"><div class="wrap"><h2>Past shows</h2><div class="show-grid">${cards(archive, showCard)}</div></div></section>` : ""}`,
+      ];
+    },
     "/artists/": () => [
       "Artists",
-      `${heading("Artists", pageHeadlines.Artists)}<section class="artists"><div class="wrap people-grid">${artists
-        .toSorted((a, b) => a.name.localeCompare(b.name))
-        .map(artistCard)
-        .join("")}</div></section>`,
+      `${heading("Artists", pageHeadlines.Artists)}<section class="artists"><div class="wrap people-grid">${cards(roster(), artistCard, 2) || '<p>Roster coming soon. <a class="rule-link" href="/contact/">Contact Brie</a></p>'}</div></section>`,
     ],
     "/posts/": () => [
       "Posts",
-      `${heading("Posts", pageHeadlines.Posts)}<section class="paper block"><div class="wrap stories">${posts.toSorted(postOrder).map(postCard).join("")}</div></section>`,
+      `${heading("Posts", pageHeadlines.Posts)}<section class="paper block"><div class="wrap stories">${cards(posts.toSorted(postOrder), postCard, 2) || '<p>Stories coming soon. <a class="rule-link" href="/events/">Explore events</a></p>'}</div></section>`,
     ],
   };
   if (pages[path]) return layout(path, ...pages[path](), cssVersion);
@@ -261,16 +342,12 @@ export function renderPage(
       ["Price", show.price],
       ["Lineup", lineup(show)],
     ];
-    const tickets =
-      show.ticket && show.ticketStatus !== "Sold out"
-        ? button(
-            show.ticketStatus === "Free" ? "Event information" : "Tickets",
-            show.ticket,
-          )
-        : show.ticketStatus;
+    const tickets = isPast(show)
+      ? '<a class="rule-link" href="/events/">Upcoming shows</a>'
+      : [show.ticketStatus, ticketLink(show)].filter(Boolean).join(" ");
     [title, body] = [
       show.name,
-      heading("Event", show.name, location(show)) +
+      heading("Event", show.name, "", "events") +
         `<section class="paper block"><div class="wrap event-layout${show.image ? "" : " no-cover"}">` +
         (show.image
           ? '<div class="full-flyer">' +
@@ -281,7 +358,6 @@ export function renderPage(
             "</div>"
           : "") +
         "<div>" +
-        kicker("Show details") +
         (show.start ? "<h2>" + dateTag(show.start) + "</h2>" : "") +
         '<dl class="facts">' +
         facts
@@ -289,18 +365,17 @@ export function renderPage(
           .map(([k, v]) => "<dt>" + k + "</dt><dd>" + v + "</dd>")
           .join("") +
         "</dl>" +
+        (tickets ? '<p class="ticket-action">' + tickets + "</p>" : "") +
         '<div class="prose">' +
         show.body +
-        "</div>" +
-        "<p>" +
-        tickets +
-        "</p></div></div></section>" +
+        "</div></div></div></section>" +
         related(
           "Related posts",
+          "stories",
           posts
             .filter((p) => p.events.includes(show.id))
             .sort(postOrder)
-            .map(postCard)
+            .map((item) => postCard(item))
             .join(""),
         ),
     ];
@@ -313,6 +388,7 @@ export function renderPage(
         "Artist profile",
         a.name,
         [a.genre, a.home].filter(Boolean).join(" · "),
+        "artists",
       ) +
         `<section class="artists"><div class="wrap duo${a.image ? "" : " no-cover"}">` +
         (a.image
@@ -324,27 +400,33 @@ export function renderPage(
             "</div>"
           : "") +
         "<div>" +
-        kicker("Biography") +
         '<div class="prose">' +
         a.body +
         "</div>" +
         "<p>" +
-        a.links.map(([k, url]) => button(k, url)).join(" ") +
+        [
+          ...a.links.map(
+            ([k, url]) => `<a class="rule-link" href="${url}">${k}</a>`,
+          ),
+          `<a class="rule-link" href="mailto:${email}">Booking</a>`,
+        ].join(" ") +
         "</p></div></div></section>" +
         related(
           "Related events",
+          "show-grid",
           events
             .filter((e) => e.lineup.includes(a.id))
             .sort(eventOrder)
-            .map(showCard)
+            .map((item) => showCard(item))
             .join(""),
         ) +
         related(
           "Related posts",
+          "stories",
           posts
             .filter((p) => p.artists.includes(a.id))
             .sort(postOrder)
-            .map(postCard)
+            .map((item) => postCard(item))
             .join(""),
         ),
     ];
@@ -354,18 +436,18 @@ export function renderPage(
     const relatedEvents = events
       .filter((e) => p.events.includes(e.id))
       .sort(eventOrder)
-      .map(showCard)
+      .map((item) => showCard(item))
       .join("");
     const relatedArtists = artists
       .filter((a) => p.artists.includes(a.id))
       .sort((a, b) => a.name.localeCompare(b.name))
-      .map(artistCard)
+      .map((item) => artistCard(item))
       .join("");
     [title, body] = [
       p.name,
-      heading(postCategory(p), p.name, p.summary) +
+      heading("Post", p.name, p.summary, "posts") +
         '<article class="paper block"><div class="wrap article"><p class="meta">' +
-        dateTag(p.date) +
+        postMeta(p) +
         (p.byline ? " · " + p.byline : "") +
         "</p>" +
         photoTag(p, { eager: true, sizes: "(max-width:740px) 89vw, 740px" }) +
@@ -373,11 +455,11 @@ export function renderPage(
         p.body +
         "</div>" +
         '<a class="rule-link" href="/posts/">Back to posts</a></div></article>' +
-        related("Related events", relatedEvents) +
-        related("Related artists", relatedArtists),
+        related("Related events", "show-grid", relatedEvents) +
+        related("Related artists", "people-grid", relatedArtists),
     ];
   }
 
   if (item) body += gallerySection(content, route.kind, item);
-  return layout(path, title, body, cssVersion);
+  return layout(path, title, body, cssVersion, item);
 }
