@@ -1,5 +1,5 @@
 import { readPublished } from "../../content-store.mjs";
-import { parseRoute, renderPage } from "../../render.mjs";
+import { parseRoute, renderPage, errorPage, sitemap } from "../../render.mjs";
 import { assetVersion } from "../../generated/assets.mjs";
 
 const headers = {
@@ -12,38 +12,39 @@ export function createSite({
   render = renderPage,
 } = {}) {
   return async function site(request, context) {
-    const route = parseRoute(new URL(request.url).pathname);
-    if (!route) return new Response("Page not found", { status: 404, headers });
+    const head = request.method === "HEAD";
+    const failure = (status) =>
+      new Response(head ? null : errorPage(status, assetVersion), {
+        status,
+        headers,
+      });
+    const path = new URL(request.url).pathname;
     try {
+      if (path === "/sitemap.xml") {
+        return new Response(head ? null : sitemap(await readContent(context)), {
+          headers: {
+            ...headers,
+            "Content-Type": "application/xml; charset=utf-8",
+          },
+        });
+      }
+      const route = parseRoute(path);
+      if (!route) return failure(404);
       const content =
         route.path === "/contact/" ? null : await readContent(context);
-      const html = render(
-        route.path,
-        content,
-        assetVersion,
-        new Date(),
-      );
-      return new Response(
-        request.method === "HEAD" ? null : html || "Page not found",
-        {
-          status: html ? 200 : 404,
-          headers,
-        },
-      );
+      const html = render(route.path, content, assetVersion, new Date());
+      if (!html) return failure(404);
+      return new Response(head ? null : html, { headers });
     } catch (error) {
       console.error(error.message);
-      return new Response(
-        request.method === "HEAD"
-          ? null
-          : "Content is temporarily unavailable. Please try again shortly.",
-        { status: 503, headers },
-      );
+      return failure(503);
     }
   };
 }
 export default createSite();
 export const config = {
   path: [
+    "/sitemap.xml",
     "/",
     "/gallery",
     "/gallery/",
