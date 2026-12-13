@@ -4,19 +4,6 @@ import { imageTag } from "./images.mjs";
 
 const wordmark = "/Resources/Brand/off-route-white-wordmark.png";
 const stage = "/Resources/Placeholders/forest-dance-floor.webp";
-// Map the existing stage artwork to the same forest, rust and paper inks as the bill.
-// Inline so the hero never depends on another request for its filter.
-const stageInks = `<svg width="0" height="0" aria-hidden="true" focusable="false">
-  <defs><filter id="stage-inks" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
-    <feColorMatrix type="matrix" values=".38 .51 .11 0 0  .38 .51 .11 0 0  .38 .51 .11 0 0  0 0 0 1 0"/>
-    <feComponentTransfer>
-      <feFuncR type="table" tableValues=".04 .06 .33 .66 .86 .97 1 1 .98 .98"/>
-      <feFuncG type="table" tableValues=".09 .14 .18 .22 .29 .39 .56 .67 .81 .91"/>
-      <feFuncB type="table" tableValues=".075 .113 .11 .08 .12 .2 .27 .36 .54 .84"/>
-    </feComponentTransfer>
-  </filter></defs>
-</svg>`;
-
 const email = "brie@offroutepresents.com";
 const navigation = ["Events", "Artists", "Posts", "Gallery", "Contact"];
 const pageHeadlines = {
@@ -305,7 +292,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
   const pages = {
     "/": () => [
       "Home",
-      `<section class="hero">${stageInks}
+      `<section class="hero">
       ${photoTag(homepagePhoto(content), { className: "crowd", eager: true, widths: [768, 1280, 1920], sizes: "(max-width: 700px) 180vw, 100vw" })}
       <div class="wash"></div>
       <div class="wrap hero-inner"><div class="hero-copy"><h1>Take the<br><em>long way.</em></h1>

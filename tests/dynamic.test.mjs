@@ -360,7 +360,14 @@ test("homepage keeps a static banner and event cards outside it", async () => {
   const css = await readFile("styles.css", "utf8");
   const bannerRules = [...css.matchAll(/\.crowd\s*\{([^}]*)\}/g)].map(match => match[1]);
   assert.equal(bannerRules.length, 2);
-  for (const rule of bannerRules) assert.doesNotMatch(rule, /animation|transition|transform/);
+  for (const rule of bannerRules) assert.doesNotMatch(rule, /animation|transition|transform|filter|mix-blend-mode/);
+  assert.doesNotMatch(hero, /stage-inks|feColorMatrix/);
+  const washes = [...css.matchAll(/\.wash\s*\{([^}]*background:[^}]*)\}/g)];
+  assert.equal(washes.length, 2);
+  for (const [, rule] of washes) {
+    assert.match(rule, /linear-gradient\(.*rgb\(0 0 0 \/ /);
+    assert.doesNotMatch(rule, /var\(--grain\)|#0c1c16/);
+  }
   assert.doesNotMatch(css, /@keyframes ambient|\.pinned/);
 });
 

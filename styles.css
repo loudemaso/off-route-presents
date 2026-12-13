@@ -241,17 +241,15 @@ nav a[aria-current] {
 .button:hover:after {
   transform: translateX(3px);
 }
-/* The banner stays still. Paper and ink are separate from the text. */
+/* Keep the photograph stationary and shade only with neutral black. */
 .hero {
   position: relative;
   isolation: isolate;
   background: var(--night);
   overflow: hidden;
 }
-.hero > svg { position: absolute; }
 .crowd,
-.wash,
-.hero:before {
+.wash {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -262,20 +260,10 @@ nav a[aria-current] {
   object-fit: cover;
   object-position: 68% 55%;
   z-index: -3;
-  filter: url("#stage-inks");
 }
 .wash {
   z-index: -2;
-  background:
-    linear-gradient(90deg, #0c1c16dd, #0c1c1666 36%, transparent 60%),
-    linear-gradient(0deg, #0c1c1677, transparent 42%);
-}
-.hero:before {
-  content: "";
-  z-index: -1;
-  background: var(--grain);
-  opacity: 1;
-  mix-blend-mode: overlay;
+  background: linear-gradient(90deg, rgb(0 0 0 / 64%), rgb(0 0 0 / 51%) 32%, rgb(0 0 0 / 16%) 72%);
 }
 .hero:after {
   content: "";
@@ -847,14 +835,7 @@ nav a[aria-current] {
     top: auto;
   }
   .wash {
-    background:
-      linear-gradient(
-        180deg,
-        var(--night) 26%,
-        rgba(12, 28, 22, 0.86) 36%,
-        transparent 66%
-      ),
-      linear-gradient(100deg, #0c1c1666, transparent 78%);
+    background: linear-gradient(180deg, #000 26%, rgb(0 0 0 / 59%) 42%, rgb(0 0 0 / 16%) 75%);
   }
   .show-tile,
   .show-tile:not(:has(time)) {
