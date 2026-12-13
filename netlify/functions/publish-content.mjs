@@ -8,6 +8,24 @@ import { isProduction, writableStore } from "../../content-store.mjs";
 import { PUBLISHED_KEY, publishRecord } from "../../published-content.mjs";
 import { defaultProperties } from "../../publishing-defaults.mjs";
 
+// Only clear previously published selections. Retry interrupted writebacks on
+// webhook redelivery, without repeating an image upload or changing Status.
+async function clearOldBanners(store, fetchPage, updatePage) {
+  const snapshot = await store.get(PUBLISHED_KEY, { type: "json" });
+  for (const record of Object.values(snapshot.records)) {
+    if (record.kind !== "gallery" || !record.clearBanner) continue;
+    const row = await fetchPage(record.id);
+    if (row.parent?.data_source_id !== sources.gallery || row.archived || row.in_trash ||
+        row.properties.Status?.status?.name !== "Published" ||
+        !row.properties["Homepage Banner"]?.checkbox ||
+        row.last_edited_time !== record.revision) continue;
+    const latest = await store.get(PUBLISHED_KEY, { type: "json" });
+    const pending = latest.records[record.id];
+    if (pending?.clearBanner && pending.revision === record.revision)
+      await updatePage(record.id, { "Homepage Banner": { checkbox: false } });
+  }
+}
+
 export function createPublisher({
   fetchPage = (id) => api("pages/" + id),
   openStore = writableStore,
@@ -77,8 +95,11 @@ export function createPublisher({
         }
         const prepared = published ? await prepare(page, store) : null;
         const previous = (await store.get(PUBLISHED_KEY, {type: "json"}))?.records?.[page.id];
-        if (previous && previous.revision >= page.last_edited_time && (published ? previous.fingerprint === prepared?.fingerprint && Boolean(prepared) : !previous.item))
+        if (previous && previous.revision >= page.last_edited_time && (published ? previous.fingerprint === prepared?.fingerprint && Boolean(prepared) : !previous.item)) {
+          if (kind === "gallery" && previous.item?.homepageBanner)
+            await clearOldBanners(store, fetchPage, updatePage);
           return Response.json({applied:false, unchanged:true}, {headers:privateHeaders});
+        }
         const unchanged = published && prepared && previous?.fingerprint === prepared.fingerprint;
         const item = published ? (unchanged ? previous.item : await load(page, store, prepared)) : null;
         const latest = await fetchPage(id);
@@ -93,6 +114,8 @@ export function createPublisher({
           item,
           ...(prepared && {fingerprint: prepared.fingerprint}),
         });
+        if (applied && kind === "gallery" && item?.homepageBanner)
+          await clearOldBanners(store, fetchPage, updatePage);
         if (applied) await store.delete("publishing-errors/" + page.id);
         return Response.json(
           {

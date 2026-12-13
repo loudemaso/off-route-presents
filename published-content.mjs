@@ -47,7 +47,19 @@ export async function publishRecord(store, entry) {
       throw new ContentValidationError(
         "Slug already published: " + entry.item.slug,
       );
-    snapshot.records[entry.id] = entry;
+    snapshot.records[entry.id] = structuredClone(entry);
+    if (entry.kind === "gallery" && entry.item?.homepageBanner) {
+      // Commit the switch together with the photo. A delayed webhook cannot
+      // displace a newer selection. Equal Notion timestamps use commit order.
+      const selected = Object.values(snapshot.records)
+        .filter(r => r.kind === "gallery" && r.item?.homepageBanner)
+        .sort((a, b) => b.revision.localeCompare(a.revision) ||
+          Number(b.id === entry.id) - Number(a.id === entry.id) || a.id.localeCompare(b.id));
+      for (const previous of selected.slice(1)) {
+        previous.item.homepageBanner = false;
+        previous.clearBanner = true;
+      }
+    }
     snapshot.updatedAt = new Date().toISOString();
     const result = await store.setJSON(PUBLISHED_KEY, snapshot, {
       onlyIfMatch: previous.etag,

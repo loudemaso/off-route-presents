@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { resolveCoverMedia } from "../cover-media.mjs";
 import { sources, loadPage } from "../notion.mjs";
 import { createPublisher } from "../netlify/functions/publish-content.mjs";
 import { PUBLISHED_KEY, snapshotContent } from "../published-content.mjs";
@@ -11,62 +10,9 @@ import site from "../netlify/functions/site.mjs";
 import { MemoryStore } from "./helpers.mjs";
 
 const mediaID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
-const image = { image: "/content-images/0123456789abcdef01234567.webp", imageWidth: 100, imageHeight: 75 };
 const relation = () => ({ properties: { "Cover Media": { relation: [{ id: mediaID }] } } });
 const mediaPage = () => ({ id: mediaID, parent: { data_source_id: sources.gallery }, properties: { Status: { status: { name: "Published" } } } });
-async function savedMedia() {
-  const store = new MemoryStore();
-  await store.setJSON(PUBLISHED_KEY, { version: 1, records: { [mediaID]: { id: mediaID, kind: "gallery", item: { id: mediaID, ...image } } } });
-  await store.set("media/0123456789abcdef01234567.webp", new Uint8Array([1]));
-  return store;
-}
-
-test("Cover Media reuses only a published persisted image, including cover-only records", async () => {
-  const store = await savedMedia();
-  const before = structuredClone(store.values);
-  assert.deepEqual(await resolveCoverMedia(relation(), store, { sourceID: sources.gallery, fetchPage: async id => {
-    assert.equal(id, mediaID); return mediaPage();
-  } }), image);
-  assert.deepEqual(store.values, before);
-});
-
-test("Cover Media rejects Drafts, inaccessible, deleted, wrong-source and unusable references", async () => {
-  for (const change of [
-    page => { page.properties.Status.status.name = "Draft"; },
-    page => { delete page.properties.Status; },
-    page => { page.archived = true; },
-    page => { page.in_trash = true; },
-    page => { page.parent.data_source_id = sources.artists; },
-    page => { page.id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"; },
-  ]) {
-    const page = mediaPage(); change(page);
-    const store = await savedMedia(); store.calls = [];
-    assert.equal(await resolveCoverMedia(relation(), store, {sourceID:sources.gallery,fetchPage:async()=>page}), null);
-    assert.equal(store.calls.length, 0, "unapproved references cannot read media storage");
-  }
-  for (const status of [403, 404, 429, 500])
-    assert.equal(await resolveCoverMedia(relation(), await savedMedia(), {sourceID:sources.gallery,fetchPage:async()=>{throw Error("Notion " + status);}}), null);
-  for (const property of [undefined, {relation:[]}, {relation:[{id:mediaID},{id:mediaID}]}, {has_more:true,relation:[{id:mediaID}]}, {relation:[{id:"../invalid"}]}]) {
-    assert.equal(await resolveCoverMedia({properties:{"Cover Media":property}}, await savedMedia(), {sourceID:sources.gallery,fetchPage:()=>{throw Error("must not fetch");}}), null);
-  }
-  for (const mutate of [
-    s => { s.records[mediaID].item = null; },
-    s => { s.records[mediaID].kind = "artists"; },
-    s => { s.records[mediaID].item.video = "https://player.vimeo.com/video/123"; },
-    s => { s.records[mediaID].item.image = "https://private.example/raw-upload"; },
-    s => { s.records[mediaID].item.imageWidth = 0; },
-    s => { delete s.records[mediaID]; },
-    s => { s.version = 0; },
-  ]) {
-    const store = await savedMedia(); const snapshot = await store.get(PUBLISHED_KEY); mutate(snapshot); await store.setJSON(PUBLISHED_KEY,snapshot);
-    assert.equal(await resolveCoverMedia(relation(),store,{sourceID:sources.gallery,fetchPage:async()=>mediaPage()}),null);
-  }
-  const missing = await savedMedia(); await missing.delete("media/0123456789abcdef01234567.webp");
-  assert.equal(await resolveCoverMedia(relation(),missing,{sourceID:sources.gallery,fetchPage:async()=>mediaPage()}),null);
-  assert.equal(await resolveCoverMedia(relation(),{get:async()=>{throw Error("storage unavailable");}},{sourceID:sources.gallery,fetchPage:async()=>mediaPage()}),null);
-});
-
-test("future publisher resolves central covers, falls back safely and keeps cover-only media out of real preview galleries", async t => {
+test("direct covers win even with legacy relations and published cover-only media", async t => {
   process.env.NOTION_TOKEN = "fake-test-only"; t.after(()=>delete process.env.NOTION_TOKEN);
   const bytes = await readFile("Resources/Placeholders/forest-dance-floor.webp");
   const legacyBytes = Buffer.concat([bytes, Buffer.from([1])]);
@@ -94,7 +40,7 @@ test("future publisher resolves central covers, falls back safely and keeps cove
     url=String(url);
     if(url===CATALOG_URL) return Response.json(publicCatalog(snapshotContent(await store.get(PUBLISHED_KEY))));
     if(url.includes("/blocks/")) return Response.json({results:[],has_more:false});
-    if(url==="https://api.notion.com/v1/pages/"+mediaID) return Response.json(structuredClone(source));
+
     if(url==="https://media.example/central.webp") return new Response(bytes);
     if(url==="https://media.example/legacy.webp") {legacyDownloads++;return new Response(legacyBytes);}
     throw Error("Unexpected network request "+url);
@@ -109,26 +55,27 @@ test("future publisher resolves central covers, falls back safely and keeps cove
   await publish(request(mediaID));
   const central = (await store.get(PUBLISHED_KEY)).records[mediaID].item.image;
   for(const row of parents) {
-    // Same parent revision: dependency fingerprint must still detect the change.
-    assert.equal((await (await publish(request(row.id))).json()).published,true);
-    assert.equal((await store.get(PUBLISHED_KEY)).records[row.id].item.image,central);
+    assert.equal((await (await publish(request(row.id))).json()).unchanged,true);
+    assert.notEqual((await store.get(PUBLISHED_KEY)).records[row.id].item.image,central);
   }
-  assert.equal(legacyDownloads,3,"published cover reuse must avoid duplicate downloads");
+  assert.equal(legacyDownloads,3);
   const content=snapshotContent(await store.get(PUBLISHED_KEY));
-  assert.equal(content.gallery[0].galleryVisible,false);
-  assert.equal(publicCatalog(content).content.gallery.length,0);
+  assert.equal(content.gallery[0].galleryVisible,undefined);
+  assert.equal(publicCatalog(content).content.gallery.length,1);
   for(const row of parents) {
     const kind=Object.keys(sources).find(kind=>sources[kind]===row.parent.data_source_id);
     const path=`/${kind}/page-${kind}/`;
     const response=await site(new Request("https://preview.example"+path),{deploy:{context:"branch-deploy"}});
     const html=await response.text(); assert.equal(response.status,200);
-    assert.ok(html.includes(encodeURIComponent(central))); assert.doesNotMatch(html, /class="gallery-open"/);
-    assert.doesNotMatch(renderPage(path,content,"test"), /class="gallery-open"/);
+    assert.ok(html.includes(encodeURIComponent(content[kind][0].image)));
+    for (const page of [html,renderPage(path,content,"test")])
+      assert.equal(page.includes('class="gallery-open"'),kind==="events");
   }
   const archive=await site(new Request("https://preview.example/gallery/"),{deploy:{context:"branch-deploy"}});
-  assert.doesNotMatch(await archive.text(), /Central cover|class="gallery-open"/);
-  // A Media Draft transition reverts the parent cover on its next publish.
+  assert.match(await archive.text(), /Open Central cover/);
+  // Unpublishing a Gallery record cannot change the direct cover.
   source.properties.Status.status.name="Draft";
+  await publish(request(mediaID));
   await publish(request(parents[0].id));
   assert.notEqual((await store.get(PUBLISHED_KEY)).records[parents[0].id].item.image,central);
   // Native page covers and no-cover records remain valid fallback states.

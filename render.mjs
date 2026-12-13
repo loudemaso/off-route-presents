@@ -202,6 +202,14 @@ export function parseRoute(path) {
   return match ? { path: normalized, kind: match[1], slug: match[2] } : null;
 }
 
+function homepagePhoto(content) {
+  // Hide from Gallery only controls the archive. Stable fallback for older feeds.
+  return (content.gallery || [])
+    .filter(item => item.homepageBanner && item.image && !item.video)
+    .sort((a, b) => a.id.localeCompare(b.id))[0] ??
+    { image: stage, alt: "A crowd under amber lights at an outdoor electronic show" };
+}
+
 export function renderPage(path, content, cssVersion, now = new Date()) {
   const route = parseRoute(path);
   if (!route) return null;
@@ -298,7 +306,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
     "/": () => [
       "Home",
       `<section class="hero">${stageInks}
-      ${photoTag({ image: stage, alt: "A crowd under amber lights at an outdoor electronic show" }, { className: "crowd", eager: true, widths: [768, 1280, 1920], sizes: "(max-width: 700px) 180vw, 100vw" })}
+      ${photoTag(homepagePhoto(content), { className: "crowd", eager: true, widths: [768, 1280, 1920], sizes: "(max-width: 700px) 180vw, 100vw" })}
       <div class="wash"></div>
       <div class="wrap hero-inner"><div class="hero-copy"><h1>Take the<br><em>long way.</em></h1>
       <p>Underground electronic shows and artist management in Colorado.</p>

@@ -8,8 +8,8 @@ test("main Gallery is an ordered image-only collage with intrinsic dimensions an
   const content=collageFixture();const html=renderPage("/gallery/",content,"test");
   assert.match(html.replace(/<[^>]*>/g, ""), /Relive the moment/);
   assert.match(html, /class="gallery-collage"/);
-  assert.doesNotMatch(html, /<figcaption>|class="gallery-grid"|Cover only/);
-  assert.equal((html.match(/class="gallery-open"/g)||[]).length,9);
+  assert.doesNotMatch(html, /<figcaption>|class="gallery-grid"/);
+  assert.equal((html.match(/class="gallery-open"/g)||[]).length,10);
   for(const item of content.gallery.slice(0,8)) {
     assert.ok(html.includes(`aria-label="Open ${item.name}"`));
     assert.ok(html.includes(`alt="${item.name}"`));

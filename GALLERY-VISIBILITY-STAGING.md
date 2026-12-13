@@ -1,8 +1,8 @@
 # Hide from Gallery: publishing contract
 
-The released publisher supports this contract: Media's exact checkbox `Hide from Gallery` is serialized as public boolean `hideFromGallery`. Missing or unchecked means false. Checked items are omitted from the main `/gallery/` archive only; linked Event, Artist and Post galleries and Cover Media resolution retain access to the published asset.
+The released publisher supports this contract: Media's exact checkbox `Hide from Gallery` is serialized as public boolean `hideFromGallery`. Missing or unchecked means false. Checked items are omitted from the main `/gallery/` archive only; linked Event, Artist and Post galleries retain access to the published asset. Homepage Banner is independent of the archive checkbox.
 
-`Media Purpose = Cover only` remains separate: these records are excluded from all public Gallery placements, while remaining usable as covers. Draft/Archived status still removes a record from the published catalog. No checkbox can publish a Draft or override purpose.
+Every published Media record is eligible, including records previously marked Cover only. Draft and Archived records are excluded. Gallery tags do not assign page covers.
 
 Sort is unchanged: optional numeric Display Order ascending first; otherwise Notion page `created_time` descending, then ID for a deterministic tie. `last_edited_time` and publication time do not supply `created`.
 

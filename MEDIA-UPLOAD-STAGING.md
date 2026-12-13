@@ -1,6 +1,6 @@
 # Media uploader — production and protected preview
 
-`/media-upload/` bulk-imports JPEG, PNG and WebP originals into the existing Notion Media table as Drafts. Editors add credit and Events/Artists/Posts relations in Notion afterward. The uploader does not publish records or change schemas. Keep Artists/Events/Posts direct Cover Image fields and existing uploads permanently; optional Cover Media relations coexist.
+`/media-upload/` bulk-imports JPEG, PNG and WebP originals into the existing Notion Media table as Drafts. Editors add credit and Events/Artists/Posts relations in Notion afterward. The uploader does not publish records or change schemas. Keep Artists/Events/Posts direct Cover Image fields and existing uploads permanently. Gallery uploads do not supply page covers.
 
 ## Access and configuration
 

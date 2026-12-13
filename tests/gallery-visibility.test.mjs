@@ -6,7 +6,6 @@ import { createPublishedCatalog } from "../netlify/functions/published-catalog.m
 import site from "../netlify/functions/site.mjs";
 import { sources } from "../notion.mjs";
 import { galleryItems } from "../gallery.mjs";
-import { resolveCoverMedia } from "../cover-media.mjs";
 import { PUBLISHED_KEY, snapshotContent } from "../published-content.mjs";
 import { CATALOG_URL } from "../shared-catalog.mjs";
 import { previewContent } from "../preview-content.mjs";
@@ -45,19 +44,16 @@ test("Hide from Gallery flows through the future publisher/catalog and hides onl
     assert.match(await render(path),/Open Archive visibility fixture/);
   const serialized=await(await catalog(new Request(CATALOG_URL),{deploy:{context:"production"}})).json();
   assert.equal(serialized.content.gallery[0].hideFromGallery,true,"catalog must retain the item and flag for detail pages");
-  const cover=await resolveCoverMedia({properties:{"Cover Media":{relation:[{id}]}}},store,{sourceID:sources.gallery,fetchPage:async()=>structuredClone(current)});
-  assert.ok(cover?.image,"main-archive visibility must not disable cover use");
   current.properties["Hide from Gallery"].checkbox=false;await update();
   assert.match(await render("/gallery/"),/Open Archive visibility fixture/);
   current.properties["Media Purpose"]={select:{name:"Cover only"}};await update();
-  assert.doesNotMatch(await render("/gallery/"),/Open Archive visibility fixture/);
-  assert.doesNotMatch(await render("/events/test-event/"),/Open Archive visibility fixture/);
-  assert.ok(await resolveCoverMedia({properties:{"Cover Media":{relation:[{id}]}}},store,{sourceID:sources.gallery,fetchPage:async()=>structuredClone(current)}));
+  assert.match(await render("/gallery/"),/Open Archive visibility fixture/);
+  assert.match(await render("/events/test-event/"),/Open Archive visibility fixture/);
   delete current.properties["Media Purpose"];
   for(const status of ["Draft","Archived"]){current.properties.Status.status.name=status;await update();assert.equal((await read()).gallery.length,0);}
 });
 
-test("archive checkbox does not change Display Order and newest-created sorting or purpose separation",()=>{
+test("archive checkbox does not change Display Order and newest-created sorting and ignores obsolete cover flags",()=>{
   const content={gallery:[
     {id:"old",created:"2026-01-01",events:["event"]},
     {id:"new",created:"2026-12-01",events:["event"]},
@@ -65,6 +61,6 @@ test("archive checkbox does not change Display Order and newest-created sorting 
     {id:"ordered",created:"2020-01-01",order:5,events:["event"]},
     {id:"cover",created:"2026-12-06",order:0,galleryVisible:false,events:["event"]},
   ]};
-  assert.deepEqual(galleryItems(content).map(i=>i.id),["ordered","new","old"]);
-  assert.deepEqual(galleryItems(content,"events","event").map(i=>i.id),["ordered","hidden","new","old"]);
+  assert.deepEqual(galleryItems(content).map(i=>i.id),["cover","ordered","new","old"]);
+  assert.deepEqual(galleryItems(content,"events","event").map(i=>i.id),["cover","ordered","hidden","new","old"]);
 });

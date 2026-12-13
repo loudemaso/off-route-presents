@@ -13,7 +13,7 @@ test("main Gallery eagerly loads only its first two image tiles with one high pr
   const response=await site(new Request("https://preview.example/gallery/"));
   const html=(await response.text()).split('<div class="gallery-collage">')[1].split('</main>')[0];
   const images=tags(html);
-  assert.equal(images.length,8);
+  assert.equal(images.length,9);
   assert.match(images[0],/loading="eager"/);
   assert.match(images[0],/fetchpriority="high"/);
   assert.match(images[1],/loading="eager"/);

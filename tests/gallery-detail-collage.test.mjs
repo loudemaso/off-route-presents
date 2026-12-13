@@ -11,9 +11,10 @@ for(const kind of ["events","artists","posts"]) {
     content.gallery.find(media=>media.id==="cover")[kind]=[item.id];
     content.gallery.push({id:"unrelated",name:"Unrelated media",image:"/unrelated.webp",[kind]:["other-page"]});
     const html=gallerySection(content,kind,item);
-    assert.equal((html.match(/class="gallery-open"/g)||[]).length,8);
+    assert.equal((html.match(/class="gallery-open"/g)||[]).length,9);
     assert.equal((html.match(/class="gallery-collage"/g)||[]).length,1);
-    assert.doesNotMatch(html, /<details|<summary|Show .* more photos|Unrelated media|<figcaption>|gallery-grid|Cover only|loading="eager"|fetchpriority/);
+    assert.doesNotMatch(html, /<details|<summary|Show .* more photos|Unrelated media|<figcaption>|gallery-grid|loading="eager"|fetchpriority/);
+    assert.match(html,/Open Cover only/);
     for(const media of content.gallery.slice(0,8)) {
       assert.ok(html.includes(`aria-label="Open ${media.name}"`));
       assert.ok(html.includes(`alt="${media.name}"`));

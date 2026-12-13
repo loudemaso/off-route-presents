@@ -1,4 +1,3 @@
-import { resolveCoverMedia } from "./cover-media.mjs";
 import { ContentValidationError, requiredFields } from "./validation.mjs";
 import { createHash } from "node:crypto";
 import { videoEmbed, isVideoSource } from "./video.mjs";
@@ -141,10 +140,6 @@ export async function readBlocks(id) {
     if (block.has_children) block.children = await readBlocks(block.id);
   return blocks;
 }
-const coverMedia = (row, store) => resolveCoverMedia(row, store, {
-  fetchPage: id => api("pages/" + id),
-  sourceID: sources.gallery,
-});
 export async function preparePage(row, store) {
   const blocks = await readBlocks(row.id);
   const properties = Object.fromEntries(
@@ -156,12 +151,11 @@ export async function preparePage(row, store) {
           "last_edited_time",
           "created_by",
           "last_edited_by",
-        ].includes(val.type) && name !== "Sample Content",
+        ].includes(val.type) && name !== "Sample Content" && name !== "Cover Media",
     ),
   );
-  const resolvedCover = row.parent?.data_source_id !== sources.gallery ? await coverMedia(row, store) : null;
   const canonical = JSON.stringify(
-    { properties, cover: row.cover, blocks, coverMedia: resolvedCover },
+    { properties, cover: row.cover, blocks },
     (key, value) => {
       if (
         [
@@ -183,7 +177,6 @@ export async function preparePage(row, store) {
   );
   return {
     blocks,
-    coverMedia: resolvedCover,
     fingerprint: createHash("sha256").update(canonical).digest("hex"),
   };
 }
@@ -259,10 +252,7 @@ export async function loadPage(row, store, prepared) {
     body: await body(row.id, store, prepared?.blocks),
   };
   if (kind !== "gallery") {
-    const selectedCover = prepared && Object.hasOwn(prepared, "coverMedia")
-      ? prepared.coverMedia : await coverMedia(row, store);
-    if (selectedCover) Object.assign(item, selectedCover);
-    else if (p["Cover Image"]?.files?.[0] ?? row.cover)
+    if (p["Cover Image"]?.files?.[0] ?? row.cover)
       Object.assign(item, await media(p["Cover Image"]?.files?.[0] ?? row.cover, store));
   }
   if (kind === "artists")
@@ -318,8 +308,7 @@ export async function loadPage(row, store, prepared) {
       );
     Object.assign(item, {
       video,
-      // Absent purpose preserves existing Gallery records during migration.
-      galleryVisible: p["Media Purpose"]?.select?.name !== "Cover only",
+      homepageBanner: p["Homepage Banner"]?.checkbox === true && !video && Boolean(item.image),
       caption: name,
       credit: get("Credit"),
       order: p["Display Order"]?.number ?? null,
