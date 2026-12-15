@@ -105,3 +105,14 @@ test("missing and unavailable pages retain status codes, navigation, and empty H
   }
   assert.match(await readFile("dist/404.html", "utf8"), /Page not found/);
 });
+
+test("navigation stays in the header and the footer contains only branding", () => {
+  for (const path of ["/", "/events/", "/artists/", "/posts/", "/gallery/", "/contact/"]) {
+    const html = render(path);
+    assert.match(html, /<nav class="ticket-nav" aria-label="Main">/);
+    const footer = html.split("<footer>")[1].split("</footer>")[0];
+    assert.doesNotMatch(footer, /<(nav|a|button)\b/);
+    assert.match(footer, /alt="Off Route Presents"/);
+    assert.match(footer, /Independent artist management, booking &amp; live events in Denver, Colorado\./);
+  }
+});

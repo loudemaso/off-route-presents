@@ -183,26 +183,14 @@ nav a[aria-current] {
   display: none;
 }
 .foot {
-  padding-block: var(--section);
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: start;
+  padding-block: clamp(2rem, 4vw, 3.5rem);
+  justify-content: flex-start;
+  gap: 1.5rem;
 }
 .foot p {
   max-width: 34ch;
   font-size: 1rem;
   line-height: 1.55;
-  margin-top: .35rem;
-}
-.foot nav {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0;
-}
-.foot nav a {
-  min-height: 2.25rem;
-  font-size: 1rem;
-  font-weight: 550;
 }
 .button {
   display: inline-flex;
@@ -772,16 +760,7 @@ nav a[aria-current] {
     height: 3.5rem;
   }
   .foot {
-    grid-template-columns: auto 1fr;
-    gap: 1.5rem 1rem;
-  }
-  .foot nav {
-    grid-column: 1 / -1;
-    border-top: 1px solid rgb(243 235 215 / 20%);
-    padding-top: 1rem;
-  }
-  .foot nav a {
-    min-height: 44px;
+    gap: 1rem;
   }
   .masthead nav {
     flex-wrap: wrap;

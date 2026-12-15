@@ -75,7 +75,7 @@ export function layout(path, title, content, cssVersion, item) {
     <button class="menu-toggle" type="button" aria-label="Navigation menu" aria-expanded="false" aria-controls="header-links"><span aria-hidden="true"></span></button>
     <div class="header-links" id="header-links"><nav class="ticket-nav" aria-label="Main">${nav(path)}</nav></div>
   </div></header><script type="module" src="/account-banner.js"></script><script src="/menu.js" defer></script>${content.includes('class="gallery-open"') ? '<script src="/gallery.js" defer></script>' : ""}
-  <main id="main">${content}</main><footer><div class="wrap foot"><a class="brand" href="/">${logo()}</a><p>Independent artist management, booking &amp; live events in Denver, Colorado.</p><nav aria-label="Footer">${nav(path)}</nav></div></footer></body></html>`;
+  <main id="main">${content}</main><footer><div class="wrap foot">${logo()}<p>Independent artist management, booking &amp; live events in Denver, Colorado.</p></div></footer></body></html>`;
 }
 export function sitemap(content) {
   const paths = Object.keys(descriptions);
