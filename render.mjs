@@ -6,13 +6,6 @@ const wordmark = "/Resources/Brand/off-route-white-wordmark.png";
 const stage = "/Resources/Placeholders/forest-dance-floor.webp";
 const email = "brie@offroutepresents.com";
 const navigation = ["Events", "Artists", "Posts", "Gallery", "Contact"];
-const pageHeadlines = {
-  Events: "See you there",
-  Artists: "Meet our artists",
-  Posts: "See what’s new",
-  Gallery: "Relive the moment",
-  Contact: "Get in touch",
-};
 const pageURL = (name) => "/" + name.toLowerCase() + "/";
 const logo = (eager = false) =>
   imageTag(
@@ -28,7 +21,6 @@ const logo = (eager = false) =>
     },
   );
 const button = (label, href) => `<a class="button" href="${href}">${label}</a>`;
-const kicker = (label) => `<p class="kicker">${label}</p>`;
 const nav = (current) =>
   navigation
     .map(
@@ -83,7 +75,7 @@ export function layout(path, title, content, cssVersion, item) {
     <button class="menu-toggle" type="button" aria-label="Navigation menu" aria-expanded="false" aria-controls="header-links"><span aria-hidden="true"></span></button>
     <div class="header-links" id="header-links"><nav class="ticket-nav" aria-label="Main">${nav(path)}</nav></div>
   </div></header><script type="module" src="/account-banner.js"></script><script src="/menu.js" defer></script>${content.includes('class="gallery-open"') ? '<script src="/gallery.js" defer></script>' : ""}
-  <main id="main">${content}</main><footer><div class="wrap foot"><a class="brand" href="/">${logo()}</a><p>Independent electronic music<br>Colorado</p><nav aria-label="Footer">${nav(path)}</nav></div></footer></body></html>`;
+  <main id="main">${content}</main><footer><div class="wrap foot"><a class="brand" href="/">${logo()}</a><p>Independent artist management, booking &amp; live events in Denver, Colorado.</p><nav aria-label="Footer">${nav(path)}</nav></div></footer></body></html>`;
 }
 export function sitemap(content) {
   const paths = Object.keys(descriptions);
@@ -111,8 +103,8 @@ export function errorPage(status, version) {
     version,
   );
 }
-const heading = (label, title, summary, back) =>
-  `<section class="intro"><div class="wrap">${back ? `<a class="back" href="/${back}/">All ${back}</a>` : kicker(label)}<h1>${title}</h1>${summary ? `<p>${summary}</p>` : ""}</div></section>`;
+const heading = (title, summary, back) =>
+  `<section class="intro"><div class="wrap">${back ? `<a class="back" href="/${back}/">All ${back}</a>` : ""}<h1>${title}</h1>${summary ? `<p>${summary}</p>` : ""}</div></section>`;
 const detail = (kind, item) => "/" + kind + "/" + item.slug + "/";
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Denver",
@@ -156,7 +148,7 @@ function billDate(value) {
   return `<time datetime="${date.toISOString()}"><span>${weekday.format(date)}, ${shortMonth.format(date)}</span> <strong>${day}</strong> <span>${year}</span></time>`;
 }
 const sectionHead = (label) =>
-  `${kicker(label)}<div class="section-head"><h2>${pageHeadlines[label]}</h2><a class="rule-link" href="${pageURL(label)}">All ${label.toLowerCase()}</a></div>`;
+  `<div class="section-head"><h2>${label}</h2><a class="rule-link" href="${pageURL(label)}">All ${label.toLowerCase()}</a></div>`;
 
 const location = (show) =>
   [show.venue, show.area, [show.city, show.state].filter(Boolean).join(", ")]
@@ -175,7 +167,7 @@ const related = (label, grid, html) => {
 };
 const contactPage = () => [
   "About and contact",
-  `${heading("Contact", pageHeadlines.Contact, `Questions or ideas? Email Brie at <a class="contact-email" href="mailto:${email}">${email}</a>.`)}`,
+  `${heading("Get in touch", `Questions or ideas? Email Brie at <a class="contact-email" href="mailto:${email}">${email}</a>.`)}`,
 ];
 
 export function parseRoute(path) {
@@ -222,7 +214,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
     return layout(
       path,
       "Gallery",
-      heading("Gallery", pageHeadlines.Gallery) +
+      heading("Gallery") +
         `<section class="paper block"><div class="wrap">${items.length ? galleryGrid(items, { archive: true, content }) : "<p>Photos coming soon.</p>"}</div></section>`,
       cssVersion,
     );
@@ -337,18 +329,18 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       const archive = past();
       return [
         "Events",
-        `${heading("Events", pageHeadlines.Events)}
+        `${heading("Events")}
         <section class="paper block"><div class="wrap show-grid">${cards(upcoming(), showCard, 2) || newDates}</div></section>
         ${archive.length ? `<section class="paper block archive"><div class="wrap"><h2>Past shows</h2><div class="show-grid">${cards(archive, showCard)}</div></div></section>` : ""}`,
       ];
     },
     "/artists/": () => [
       "Artists",
-      `${heading("Artists", pageHeadlines.Artists)}<section class="artists"><div class="wrap people-grid">${cards(roster(), artistCard, 2) || '<p>Roster coming soon. <a class="rule-link" href="/contact/">Contact Brie</a></p>'}</div></section>`,
+      `${heading("Artists")}<section class="artists"><div class="wrap people-grid">${cards(roster(), artistCard, 2) || '<p>Roster coming soon. <a class="rule-link" href="/contact/">Contact Brie</a></p>'}</div></section>`,
     ],
     "/posts/": () => [
       "Posts",
-      `${heading("Posts", pageHeadlines.Posts)}<section class="paper block"><div class="wrap stories">${cards(posts.toSorted(postOrder), postCard, 2) || '<p>Stories coming soon. <a class="rule-link" href="/events/">Explore events</a></p>'}</div></section>`,
+      `${heading("Posts")}<section class="paper block"><div class="wrap stories">${cards(posts.toSorted(postOrder), postCard, 2) || '<p>Stories coming soon. <a class="rule-link" href="/events/">Explore events</a></p>'}</div></section>`,
     ],
   };
   if (pages[path]) return layout(path, ...pages[path](), cssVersion);
@@ -372,7 +364,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       : [show.ticketStatus, ticketLink(show)].filter(Boolean).join(" ");
     [title, body] = [
       show.name,
-      heading("Event", show.name, "", "events") +
+      heading(show.name, "", "events") +
         `<section class="paper block"><div class="wrap event-layout${show.image ? "" : " no-cover"}">` +
         (show.image
           ? '<div class="full-flyer">' +
@@ -410,7 +402,6 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
     [title, body] = [
       a.name,
       heading(
-        "Artist profile",
         a.name,
         [a.genre, a.home].filter(Boolean).join(" · "),
         "artists",
@@ -470,7 +461,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       .join("");
     [title, body] = [
       p.name,
-      heading("Post", p.name, p.summary, "posts") +
+      heading(p.name, p.summary, "posts") +
         '<article class="paper block"><div class="wrap article"><p class="meta">' +
         postMeta(p) +
         (p.byline ? " · " + p.byline : "") +

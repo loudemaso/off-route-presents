@@ -43,7 +43,16 @@ test("lists follow the page heading, missing image descriptions fall back to the
     assert.doesNotMatch(html, /gallery\.js/);
   }
   const empty = render("/", { artists: [], events: [], posts: [] });
-  assert.doesNotMatch(empty, /Meet our artists|See what’s new/);
+  assert.doesNotMatch(empty, /<h2>(Artists|Posts)<\/h2>/);
+});
+
+test("homepage sections and index headings use the navigation labels", () => {
+  const home = render("/");
+  for (const label of ["Events", "Artists", "Posts", "Gallery"]) {
+    if (label !== "Gallery") assert.ok(home.includes(`<h2>${label}</h2>`));
+    assert.ok(render("/" + label.toLowerCase() + "/").includes(`<h1>${label}</h1>`));
+  }
+  assert.match(home, /<footer>.*Independent artist management, booking &amp; live events in Denver, Colorado\./);
 });
 
 test("canonical URLs match public sitemap entries and never include account pages or the host header", async () => {

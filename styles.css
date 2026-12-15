@@ -11,6 +11,7 @@
 }
 :root {
   --ink: #10241c;
+  --bar-height: 5.25rem;
   --night: #0c1c16;
   --forest: #15372a;
   --paper: #f3ebd7;
@@ -97,8 +98,6 @@ h3 {
   background: var(--paper) var(--grain);
   color: var(--ink);
 }
-/* The page name remains available to readers using assistive technology. */
-.kicker,
 .skip:not(:focus) {
   position: absolute;
   width: 1px;
@@ -120,7 +119,26 @@ h3 {
   position: sticky;
   top: 0;
   z-index: 3;
-  background: var(--night);
+  margin-bottom: calc(-1 * var(--bar-height));
+  background: linear-gradient(rgb(0 0 0 / 20%), transparent);
+  transition: transform 210ms ease, background-color 170ms ease;
+}
+.masthead.is-scrolled,
+.masthead:has(.menu-toggle[aria-expanded="true"]) {
+  background-color: rgb(12 28 22 / 96%);
+}
+.masthead.is-hidden:not(:has(:focus-visible)) {
+  transform: translateY(-100%);
+}
+.masthead:has(:focus-visible) {
+  transition: none;
+}
+body:has(.upload-workspace) .masthead:not(.is-scrolled):not(:has([aria-expanded="true"])) .bar {
+  color: var(--ink);
+  --accent: var(--orange-on-light);
+}
+body:has(.upload-workspace) .masthead:not(.is-scrolled):not(:has([aria-expanded="true"])) .logo {
+  filter: brightness(0);
 }
 .bar,
 .foot,
@@ -133,7 +151,7 @@ nav {
   gap: var(--gap);
 }
 .bar {
-  min-height: 5.25rem;
+  min-height: var(--bar-height);
 }
 .brand {
   display: block;
@@ -165,17 +183,26 @@ nav a[aria-current] {
   display: none;
 }
 .foot {
-  padding-block: 2.5rem;
-  flex-wrap: wrap;
+  padding-block: var(--section);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
 }
 .foot p {
-  margin-right: auto;
+  max-width: 34ch;
   font-size: 1rem;
+  line-height: 1.55;
+  margin-top: .35rem;
 }
 .foot nav {
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 0 1.5rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+.foot nav a {
+  min-height: 2.25rem;
+  font-size: 1rem;
+  font-weight: 550;
 }
 .button {
   display: inline-flex;
@@ -245,6 +272,7 @@ nav a[aria-current] {
 .hero {
   position: relative;
   isolation: isolate;
+  padding-top: var(--bar-height);
   background: var(--night);
   overflow: hidden;
 }
@@ -263,7 +291,8 @@ nav a[aria-current] {
 }
 .wash {
   z-index: -2;
-  background: linear-gradient(90deg, rgb(0 0 0 / 64%), rgb(0 0 0 / 51%) 32%, rgb(0 0 0 / 16%) 72%);
+  background: linear-gradient(rgb(0 0 0 / 58%), transparent 10rem),
+    linear-gradient(90deg, rgb(0 0 0 / 64%), rgb(0 0 0 / 51%) 32%, rgb(0 0 0 / 16%) 72%);
 }
 .hero:after {
   content: "";
@@ -381,11 +410,15 @@ nav a[aria-current] {
 .contact-band {
   background: var(--forest) var(--grain);
 }
+.intro,
+.upload-workspace {
+  padding-top: calc(var(--bar-height) + var(--section));
+}
 .intro h1 {
   font-size: clamp(2.75rem, 6.4vw, 6.25rem);
   max-width: 24ch;
 }
-.intro p:not(.kicker) {
+.intro p {
   font-size: clamp(1.125rem, 1.8vw, 1.5rem);
   max-width: 50ch;
   margin-top: 1rem;
@@ -398,7 +431,7 @@ nav a[aria-current] {
   margin-bottom: 1rem;
 }
 .intro:has(.back) {
-  padding-block: calc(var(--section) * 0.65) var(--section);
+  padding-top: calc(var(--bar-height) + var(--section) * 0.65);
 }
 .intro + .artists,
 .block + .block {
@@ -727,8 +760,10 @@ nav a[aria-current] {
   .wrap {
     width: 89%;
   }
+  :root {
+    --bar-height: 4.5rem;
+  }
   .bar {
-    min-height: 4.5rem;
     flex-wrap: wrap;
     gap: 0;
   }
@@ -737,14 +772,16 @@ nav a[aria-current] {
     height: 3.5rem;
   }
   .foot {
-    gap: 1rem;
-  }
-  .foot p {
-    font-size: 1rem;
+    grid-template-columns: auto 1fr;
+    gap: 1.5rem 1rem;
   }
   .foot nav {
-    width: 100%;
-    column-gap: 1rem;
+    grid-column: 1 / -1;
+    border-top: 1px solid rgb(243 235 215 / 20%);
+    padding-top: 1rem;
+  }
+  .foot nav a {
+    min-height: 44px;
   }
   .masthead nav {
     flex-wrap: wrap;
@@ -845,11 +882,9 @@ nav a[aria-current] {
   }
   .crowd {
     object-position: 82% center;
-    height: 74%;
-    top: auto;
   }
   .wash {
-    background: linear-gradient(180deg, #000 26%, rgb(0 0 0 / 59%) 42%, rgb(0 0 0 / 16%) 75%);
+    background: linear-gradient(180deg, rgb(0 0 0 / 64%) 0%, rgb(0 0 0 / 62%) 43%, rgb(0 0 0 / 14%) 82%);
   }
   .show-tile,
   .show-tile:not(:has(time)) {

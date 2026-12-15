@@ -2,6 +2,19 @@ const header = document.querySelector('.masthead');
 const toggle = header.querySelector('.menu-toggle');
 const compact = window.matchMedia('(max-width: 760px)');
 
+// Ignore tiny direction changes and elastic scrolling at the ends of the page.
+let lastY = 0;
+function trackHeader() {
+  const y = Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - window.innerHeight));
+  const pinned = y <= 8 || toggle.getAttribute('aria-expanded') === 'true';
+  header.classList.toggle('is-scrolled', y > 8);
+  if (!pinned && Math.abs(y - lastY) < 4) return;
+  header.classList.toggle('is-hidden', !pinned && y > lastY);
+  lastY = y;
+}
+window.addEventListener('scroll', trackHeader, { passive: true });
+header.addEventListener('focusin', () => header.classList.remove('is-hidden'));
+
 function closeMenu(returnFocus = false) {
   toggle.setAttribute('aria-expanded', 'false');
   if (returnFocus) toggle.focus();
