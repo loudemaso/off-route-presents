@@ -257,6 +257,7 @@ export async function loadPage(row, store, prepared) {
   }
   if (kind === "artists")
     Object.assign(item, {
+      order: p["Display Order"]?.number ?? null,
       genre: (p.Genres?.multi_select ?? [])
         .map((g) => escape(g.name))
         .join(" / "),

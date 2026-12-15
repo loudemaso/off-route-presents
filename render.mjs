@@ -189,6 +189,21 @@ export function parseRoute(path) {
   return match ? { path: normalized, kind: match[1], slug: match[2] } : null;
 }
 
+// Older published snapshots omit order entirely. Keep their initial Notion
+// priorities until each is next synced. Explicit null always means unranked.
+const legacyArtistOrder = new Map([
+  ["manic-focus", 10],
+  ["lucid-vision", 20],
+  ["buttonz", 30],
+  ["butl3r", 40],
+  ["doses", 50],
+  ["acorns", 60],
+]);
+function artistOrder(artist) {
+  const value = Object.hasOwn(artist, "order") ? artist.order : legacyArtistOrder.get(artist.slug);
+  return value ?? Infinity;
+}
+
 function homepagePhoto(content) {
   // Hide from Gallery only controls the archive. Stable fallback for older feeds.
   return (content.gallery || [])
@@ -285,7 +300,9 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       ${p.summary ? `<p>${p.summary}</p>` : ""}
       <a class="rule-link" href="${detail("posts", p)}">Read the story</a></div></article>`;
   }
-  const roster = () => artists.toSorted((a, b) => a.name.localeCompare(b.name));
+  const roster = () => artists.toSorted((a, b) =>
+    artistOrder(a) - artistOrder(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id)
+  );
   const cards = (items, render, level = 3) =>
     items.map((item) => render(item, level)).join("");
   const newDates = "<p>New dates coming soon.</p>";
@@ -298,13 +315,10 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       <div class="wrap hero-inner"><div class="hero-copy"><h1>Follow the music.<br><em>Find your people.</em></h1>
       <p>Independent artist management, booking &amp; live events in Denver, Colorado.</p>
       ${button("Explore events", "/events/")}</div></div></section>
-      <div class="paper"><div class="wrap brand-story">
-        <p>Off Route Presents is a <span>Denver-based</span> independent artist management, booking and live events company built around <em>a love for music and bringing people together.</em></p>
-        <svg class="story-wave" aria-hidden="true" viewBox="0 0 96 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
-          <path d="M2 20h10m6-3v6m6-11v16m6-9v2m6-14v26m6-20v14m6-24v34m6-27v20m6-15v10m6-17v24m6-17v10m6-7v4m6-2h10"/>
-        </svg>
-        <p>Our focus is on helping talented artists grow, introducing people to music they might not otherwise discover, and creating meaningful connections within the music community.</p>
-      </div></div>
+      <section class="paper" aria-labelledby="about-title"><div class="wrap brand-story">
+        <h2 id="about-title">About Off Route</h2>
+        <p>Off Route Presents is a Denver-based independent artist management, booking and live events company built around a love for music and bringing people together. Our focus is on helping talented artists grow, introducing people to music they might not otherwise discover, and creating meaningful connections within the music community.</p>
+      </div></section>
       <section class="paper shows"><div class="wrap">${sectionHead("Events")}<div class="show-grid">${cards(upcoming().slice(0, 3), showCard) || newDates}</div></div></section>
       ${artists.length ? `<section class="artists"><div class="wrap">${sectionHead("Artists")}<div class="people-grid">${cards(roster().slice(0, 3), artistCard)}</div></div></section>` : ""}
       ${posts.length ? `<section class="paper block home-posts"><div class="wrap">${sectionHead("Posts")}${postCard(posts.toSorted(postOrder)[0])}</div></section>` : ""}
