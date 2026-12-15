@@ -37,7 +37,7 @@ const nav = (current) =>
     )
     .join("");
 const descriptions = {
-  "/": "Underground electronic shows and artist management in Colorado. Find upcoming shows, explore the roster and browse photos from Off Route Presents.",
+  "/": "Independent artist management, booking & live events in Denver, Colorado. Find upcoming shows, explore the roster and browse photos from Off Route Presents.",
   "/events/":
     "Find upcoming Off Route shows, venues, lineups and ticket links, or revisit past dates.",
   "/artists/":
@@ -295,9 +295,13 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       `<section class="hero">
       ${photoTag(homepagePhoto(content), { className: "crowd", eager: true, widths: [768, 1280, 1920], sizes: "(max-width: 700px) 180vw, 100vw" })}
       <div class="wash"></div>
-      <div class="wrap hero-inner"><div class="hero-copy"><h1>Take the<br><em>long way.</em></h1>
-      <p>Underground electronic shows and artist management in Colorado.</p>
+      <div class="wrap hero-inner"><div class="hero-copy"><h1>Follow the music.<br><em>Find your people.</em></h1>
+      <p>Independent artist management, booking &amp; live events in Denver, Colorado.</p>
       ${button("Explore events", "/events/")}</div></div></section>
+      <div class="paper"><div class="wrap brand-story">
+        <p>Off Route Presents is a Denver-based independent artist management, booking and live events company built around a love for music and bringing people together.</p>
+        <p>Our focus is on helping talented artists grow, introducing people to music they might not otherwise discover, and creating meaningful connections within the music community.</p>
+      </div></div>
       <section class="paper shows"><div class="wrap">${sectionHead("Events")}<div class="show-grid">${cards(upcoming().slice(0, 3), showCard) || newDates}</div></div></section>
       ${artists.length ? `<section class="artists"><div class="wrap">${sectionHead("Artists")}<div class="people-grid">${cards(roster().slice(0, 3), artistCard)}</div></div></section>` : ""}
       ${posts.length ? `<section class="paper block home-posts"><div class="wrap">${sectionHead("Posts")}${postCard(posts.toSorted(postOrder)[0])}</div></section>` : ""}
