@@ -301,6 +301,15 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       <section class="paper shows"><div class="wrap">${sectionHead("Events")}<div class="show-grid">${cards(upcoming().slice(0, 3), showCard) || newDates}</div></div></section>
       ${artists.length ? `<section class="artists"><div class="wrap">${sectionHead("Artists")}<div class="people-grid">${cards(roster().slice(0, 3), artistCard)}</div></div></section>` : ""}
       ${posts.length ? `<section class="paper block home-posts"><div class="wrap">${sectionHead("Posts")}${postCard(posts.toSorted(postOrder)[0])}</div></section>` : ""}
+      <section class="founder wrap" aria-labelledby="founder-title">
+        <h2 id="founder-title">Meet the Founder</h2>
+        <img src="/Resources/Brand/brie-founder-portrait.jpg" width="473" height="606" alt="Brianne, founder of Off Route Presents" loading="lazy" decoding="async">
+        <div>
+          <p>Hi, I'm Brianne, the founder of Off Route Presents. I'm an artist manager, booking agent and event producer based in Denver. I've always loved introducing good people to good people, and music has been one of the most meaningful ways I've found to do that.</p>
+          <p>I started Off Route to help talented artists grow, introduce people to music they might not otherwise find, and create live music experiences that bring people together. Whether it's developing an artist, booking a show or producing an event, my goal is to create opportunities for artists and the community around them.</p>
+          <a href="mailto:brie@offroutepresents.com">brie@offroutepresents.com</a>
+        </div>
+      </section>
       <section class="contact-band"><div class="wrap"><h2>Get in touch</h2>${button("Contact Off Route", "/contact/")}</div></section>`,
     ],
     "/events/": () => {

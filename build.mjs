@@ -32,6 +32,7 @@ for (const file of [
   "styles.css",
   "menu.js",
   "gallery.js",
+  "Resources/Brand/brie-founder-portrait.jpg",
   "Resources/Brand/off-route-white-wordmark.png",
   "Resources/Placeholders/forest-dance-floor.webp",
   "Resources/Type/shrikhand.ttf",
