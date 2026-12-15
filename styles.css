@@ -334,23 +334,60 @@ nav a[aria-current] {
 }
 .brand-story {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1.28fr clamp(4rem, 7vw, 6rem) 1fr;
   align-items: center;
-  gap: clamp(2rem, 5vw, 5rem);
-  padding-block: clamp(1.75rem, 3.5vw, 3.5rem);
-  border-bottom: 1px solid var(--line);
+  gap: clamp(1.5rem, 3vw, 3.5rem);
+  padding-block: clamp(2rem, 4vw, 4rem);
+  border-bottom: 4px double var(--ink);
   text-wrap: pretty;
 }
 .brand-story p:first-child {
-  font-size: clamp(1.25rem, 1.65vw, 1.625rem);
-  line-height: 1.3;
-  font-weight: 700;
+  font: 400 clamp(1.3rem, 2vw, 2rem)/1.22 var(--display);
 }
-@media (max-width: 760px) {
+.brand-story span {
+  white-space: nowrap;
+}
+.brand-story em {
+  color: var(--orange-on-light);
+  font-style: normal;
+}
+.story-wave {
+  width: 100%;
+  color: var(--orange-on-light);
+}
+.brand-story p:last-child {
+  font-size: clamp(1.0625rem, 1.38vw, 1.25rem);
+  line-height: 1.5;
+}
+@media (max-width: 900px) {
   .brand-story {
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
+    grid-template-columns: minmax(0, 38rem);
+    justify-content: center;
+    gap: 1rem;
+    text-align: center;
+    text-wrap: balance;
   }
+  .story-wave {
+    width: 4rem;
+    justify-self: center;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .brand-story.entered p {
+    animation: story-arrival 500ms ease-out backwards;
+  }
+  .brand-story.entered .story-wave {
+    animation: wave-arrival 520ms 60ms ease-out backwards;
+  }
+  .brand-story.entered p:last-child {
+    animation-delay: 110ms;
+  }
+}
+@keyframes wave-arrival {
+  from { transform: scaleY(.25); }
+}
+@keyframes story-arrival {
+  from { opacity: .6; transform: translateY(10px); }
 }
 .block,
 .artists,
@@ -392,28 +429,10 @@ nav a[aria-current] {
 .block + .block {
   padding-top: 0;
 }
-.intro:has(.contact-email),
-.contact-band {
-  position: relative;
-  isolation: isolate;
-}
-.intro:has(.contact-email):after,
-.contact-band:after {
-  content: "";
-  position: absolute;
-  inset: 1.5rem max(6.5%, calc((100% - 81rem) / 2)) 0 auto;
-  width: 30%;
-  background: url("/Resources/Brand/road-record.svg") no-repeat right bottom /
-    contain;
-  z-index: -1;
-}
 .intro:has(.contact-email) {
   min-height: 60svh;
   display: flex;
   align-items: center;
-}
-.intro:has(.contact-email) .wrap {
-  padding-right: 30%;
 }
 .contact-email {
   display: inline-block;
@@ -425,15 +444,13 @@ nav a[aria-current] {
   max-width: 100%;
 }
 .contact-band {
-  padding-top: 2.5rem;
+  padding-block: 3rem;
 }
 .contact-band .wrap {
-  flex-direction: column;
-  align-items: start;
-  gap: 1.5rem;
-  padding-bottom: 3.5rem;
+  flex-wrap: wrap;
 }
 .contact-band .button {
+  margin-left: auto;
   background: var(--paper);
 }
 .contact-band .button:hover {
@@ -893,22 +910,6 @@ nav a[aria-current] {
   }
   .show-action .button {
     padding-inline: 1rem;
-  }
-  .intro:has(.contact-email) .wrap {
-    padding: 0;
-  }
-  .intro:has(.contact-email),
-  .contact-band {
-    padding-bottom: 13rem;
-  }
-  .intro:has(.contact-email):after,
-  .contact-band:after {
-    width: 13rem;
-    height: 12rem;
-    top: auto;
-  }
-  .contact-band .wrap {
-    padding-bottom: 0;
   }
   .people-grid,
   .story-card,

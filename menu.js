@@ -25,3 +25,15 @@ header.addEventListener('focusout', event => {
 compact.addEventListener('change', () => closeMenu());
 window.addEventListener('pageshow', () => closeMenu());
 header.classList.add('menu-ready');
+
+// Keep the introduction visible even if scripting or motion is disabled.
+const story = document.querySelector('.brand-story');
+if (story && 'IntersectionObserver' in window &&
+    window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+  const observer = new IntersectionObserver(([entry]) => {
+    if (entry.intersectionRatio < 0.15) return;
+    observer.disconnect();
+    story.classList.add('entered');
+  }, { threshold: 0.15 });
+  observer.observe(story);
+}

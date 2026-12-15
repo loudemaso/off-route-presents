@@ -299,7 +299,10 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       <p>Independent artist management, booking &amp; live events in Denver, Colorado.</p>
       ${button("Explore events", "/events/")}</div></div></section>
       <div class="paper"><div class="wrap brand-story">
-        <p>Off Route Presents is a Denver-based independent artist management, booking and live events company built around a love for music and bringing people together.</p>
+        <p>Off Route Presents is a <span>Denver-based</span> independent artist management, booking and live events company built around <em>a love for music and bringing people together.</em></p>
+        <svg class="story-wave" aria-hidden="true" viewBox="0 0 96 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+          <path d="M2 20h10m6-3v6m6-11v16m6-9v2m6-14v26m6-20v14m6-24v34m6-27v20m6-15v10m6-17v24m6-17v10m6-7v4m6-2h10"/>
+        </svg>
         <p>Our focus is on helping talented artists grow, introducing people to music they might not otherwise discover, and creating meaningful connections within the music community.</p>
       </div></div>
       <section class="paper shows"><div class="wrap">${sectionHead("Events")}<div class="show-grid">${cards(upcoming().slice(0, 3), showCard) || newDates}</div></div></section>
