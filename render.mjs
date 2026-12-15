@@ -316,7 +316,19 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       ${posts.length ? `<section class="paper block home-posts"><div class="wrap">${sectionHead("Posts")}${postCard(posts.toSorted(postOrder)[0])}</div></section>` : ""}
       <section class="founder wrap" aria-labelledby="founder-title">
         <h2 id="founder-title">Meet the Founder</h2>
-        <img src="/Resources/Brand/brie-founder-portrait.jpg" width="473" height="606" alt="Brianne, founder of Off Route Presents" loading="lazy" decoding="async">
+        <figure class="instant-print">
+          <span class="print-window"><img src="/Resources/Brand/brie-founder-portrait.jpg" width="473" height="606" alt="Brianne, founder of Off Route Presents" loading="lazy" decoding="async"></span>
+          <figcaption>
+            <svg viewBox="0 0 125 48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <g stroke-width="3.3">
+                <path d="M15 10Q13 22 9 37M5 15C10 5 39 0 36 11C35 16 20 22 14 23C44 15 37 32 19 37C11 40 4 40 5 36"/>
+                <path d="M39 36L44 19Q42 25 42 29Q50 15 57 19M61 21C59 28 54 39 64 34L71 30C85 26 86 16 78 19C72 21 65 36 75 36Q83 36 91 28"/>
+                <path d="M64 11l1-2M16 45Q49 39 86 41" stroke-width="2.6"/>
+                <path d="M107 34C105 28 93 18 100 15Q105 12 108 21C116 5 128 13 107 34Z" stroke-width="2.5"/>
+              </g>
+            </svg>
+          </figcaption>
+        </figure>
         <div>
           <p>Hi, I'm Brianne, the founder of Off Route Presents. I'm an artist manager, booking agent and event producer based in Denver. I've always loved introducing good people to good people, and music has been one of the most meaningful ways I've found to do that.</p>
           <p>I started Off Route to help talented artists grow, introduce people to music they might not otherwise find, and create live music experiences that bring people together. Whether it's developing an artist, booking a show or producing an event, my goal is to create opportunities for artists and the community around them.</p>
