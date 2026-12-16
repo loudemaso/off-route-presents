@@ -256,13 +256,16 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
         return button("Get tickets", show.ticket);
     }
   }
-  function showCard(show, level = 3) {
+  function showCard(show, level = 3, hideOnSaleWithTickets = false) {
     const href = detail("events", show);
     const artists = lineup(show);
     const venue = location(show);
     const time =
       show.start?.length > 10 ? timeFormat.format(asDate(show.start)) : "";
+    const ticketAction = ticketLink(show);
     const status = !isPast(show) && show.ticketStatus;
+    const hideStatus = hideOnSaleWithTickets && ticketAction &&
+      status?.trim().toLowerCase() === "on sale";
     return `<article class="show-tile${show.image ? "" : " no-cover"}">
       ${show.image ? `<a class="flyer-link" href="${href}">${photoTag(show, { sizes: "(max-width:700px) 30vw, 144px" })}</a>` : ""}
       ${billDate(show.start)}
@@ -271,8 +274,8 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
         ${artists ? `<p class="bill">${artists}</p>` : ""}
         ${venue || time ? `<p>${[venue, time].filter(Boolean).join(" · ")}</p>` : ""}
       </div>
-      <div class="show-action">${status ? `<strong>${status}</strong>` : ""}
-        ${ticketLink(show) || `<a class="rule-link" href="${href}">Show details</a>`}
+      <div class="show-action">${status && !hideStatus ? `<strong>${status}</strong>` : ""}
+        ${ticketAction || `<a class="rule-link" href="${href}">Show details</a>`}
       </div>
     </article>`;
   }
@@ -311,7 +314,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
         <h2 id="about-title">About Off Route</h2>
         <p>Off Route Presents is a Denver-based independent artist management, booking and live events company built around a love for music and bringing people together. Our focus is on helping talented artists grow, introducing people to music they might not otherwise discover, and creating meaningful connections within the music community.</p>
       </div></section>
-      <section class="paper shows"><div class="wrap">${sectionHead("Events")}<div class="show-grid">${cards(upcoming().slice(0, 3), showCard) || newDates}</div></div></section>
+      <section class="paper shows"><div class="wrap">${sectionHead("Events")}<div class="show-grid">${cards(upcoming().slice(0, 3), (show, level) => showCard(show, level, true)) || newDates}</div></div></section>
       ${artists.length ? `<section class="artists"><div class="wrap">${sectionHead("Artists")}<div class="people-grid">${cards(roster().slice(0, 3), artistCard)}</div></div></section>` : ""}
       ${posts.length ? `<section class="paper block home-posts"><div class="wrap">${sectionHead("Posts")}${postCard(posts.toSorted(postOrder)[0])}</div></section>` : ""}
       <section class="founder wrap" aria-labelledby="founder-title">
