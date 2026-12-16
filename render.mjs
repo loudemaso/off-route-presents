@@ -353,7 +353,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
     ],
     "/posts/": () => [
       "Posts",
-      `${heading("Posts")}<section class="paper block"><div class="wrap stories">${cards(posts.toSorted(postOrder), postCard, 2) || '<p>Stories coming soon. <a class="rule-link" href="/events/">Explore events</a></p>'}</div></section>`,
+      `${heading("Posts")}<section class="paper block"><div class="wrap stories">${cards(posts.toSorted(postOrder), postCard, 2) || '<p>Posts coming soon.</p>'}</div></section>`,
     ],
   };
   if (pages[path]) return layout(path, ...pages[path](), cssVersion);
