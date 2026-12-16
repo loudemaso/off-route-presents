@@ -5,6 +5,39 @@ import { imageTag } from "./images.mjs";
 const wordmark = "/Resources/Brand/off-route-white-wordmark.png";
 const stage = "/Resources/Placeholders/forest-dance-floor.webp";
 const email = "brie@offroutepresents.com";
+const instagram = (showHandle = false) =>
+  `<a class="instagram" href="https://www.instagram.com/offroutepresents/" aria-label="Off Route Presents on Instagram">
+    <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="4.5"/>
+      <circle cx="18" cy="6" r="1.3" fill="currentColor" stroke="none"/>
+    </svg>${showHandle ? "@offroutepresents" : ""}</a>`;
+
+const collective = `<section class="paper block collective" aria-labelledby="collective-title"><div class="wrap">
+  <h2 id="collective-title">The Off Route Collective</h2>
+  <p>Meet the independent creatives who help shape Off Route’s identity and bring our vision to life through design, technology, and live music production.</p>
+  <div class="collaborators">
+    <article>
+      <div class="monogram" aria-hidden="true">MH</div>
+      <h3>Megan Hamilton</h3><strong>Graphic Design &amp; Creative Branding</strong>
+      <p>Megan helps shape Off Route’s visual identity through branding, show artwork and artist merchandise.</p>
+      <div><a href="mailto:igloostudiosllc@gmail.com">Email Megan</a><a href="https://www.instagram.com/meganfknhamilton/">Instagram</a></div>
+    </article>
+    <article>
+      <img src="/Resources/Brand/lou-demaso.webp" width="800" height="800" alt="Lou DeMaso" loading="lazy" decoding="async">
+      <h3>Lou DeMaso</h3><strong>Website Design &amp; Development</strong>
+      <p>Lou designed and developed the Off Route Presents website and also works in live music photography.</p>
+      <div><a href="mailto:loudemaso@gmail.com">Email Lou</a><a href="https://louisdemaso.com/home/">Website</a></div>
+    </article>
+    <article>
+      <img src="/Resources/Brand/jacob-butler.jpg" width="638" height="359" alt="Jacob Butler" loading="lazy" decoding="async">
+      <h3>Jacob Butler</h3><strong>Lighting, Visuals &amp; Live Production</strong>
+      <p>Beyond his work as Butl3r, Jacob brings live music experiences to life through lighting design, VJ performances and livestream production.</p>
+      <div><a href="mailto:tubularld@gmail.com">Email Tubular LD</a><a href="mailto:ktdacharitystream@gmail.com">Email Keep The Dream Alive</a>
+        <a href="https://butl3rmusic.com/">Website</a><a href="https://www.instagram.com/th3.butl3r/">Instagram</a></div>
+    </article>
+  </div>
+</div></section>`;
+
 const newsletterPath = "/newsletter-received.html";
 function newsletterForm(registration = false) {
   return `<form class="newsletter-form" name="off-route-updates" method="POST" action="${newsletterPath}"${registration ? ' data-netlify="true" netlify-honeypot="bot-field" hidden' : ' data-newsletter-signup'}>
@@ -21,7 +54,7 @@ export function newsletterReceipt(version) {
     version);
 }
 
-const navigation = ["Events", "Artists", "Posts", "Gallery", "Contact"];
+const navigation = ["Events", "Artists", "Posts", "Gallery", "Merch", "Contact"];
 const pageURL = (name) => "/" + name.toLowerCase() + "/";
 const logo = (eager = false) =>
   imageTag(
@@ -54,6 +87,7 @@ const descriptions = {
     "Read show announcements, artist stories and notes from behind the booth.",
   "/gallery/":
     "Browse show photos, video and poster art from Off Route Presents.",
+  "/merch/": "Off Route Presents merch is coming soon.",
   "/contact/":
     "Contact Brie at Off Route Presents about booking, shows and artist management.",
 };
@@ -88,10 +122,11 @@ export function layout(path, title, content, cssVersion, item) {
   <link rel="preload" href="/Resources/Type/figtree.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/Resources/Type/shrikhand.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/styles.css?v=${cssVersion}"></head>
   <body><a class="skip" href="#main">Skip to content</a><header class="masthead"><div id="account-banner" class="account-banner" hidden><div class="wrap account-bar"><span id="account-identity"></span><button id="account-logout" type="button">Log out</button><span id="account-status" role="status" aria-live="polite"></span></div></div><div class="wrap bar">
     <a class="brand header-brand" href="/" aria-label="Off Route Presents home">${logo(true)}</a>
+    ${instagram()}
     <button class="menu-toggle" type="button" aria-label="Navigation menu" aria-expanded="false" aria-controls="header-links"><span aria-hidden="true"></span></button>
     <div class="header-links" id="header-links"><nav class="ticket-nav" aria-label="Main">${nav(path)}</nav></div>
   </div></header><script type="module" src="/account-banner.js"></script><script src="/menu.js" defer></script>${content.includes("data-newsletter-signup") ? '<script src="/newsletter.js" defer></script>' : ""}${content.includes('class="gallery-open"') ? '<script src="/gallery.js" defer></script>' : ""}
-  <main id="main">${content}</main><footer><div class="wrap foot">${logo()}<p>Independent artist management, booking &amp; live events in Denver, Colorado.</p></div></footer></body></html>`;
+  <main id="main">${content}</main><footer><div class="wrap foot">${logo()}<p>Independent artist management, booking &amp; live events in Denver, Colorado.</p><div class="foot-contact"><a href="mailto:${email}">${email}</a>${instagram(true)}</div></div></footer></body></html>`;
 }
 export function sitemap(content) {
   const paths = Object.keys(descriptions);
@@ -183,12 +218,12 @@ const related = (label, grid, html) => {
 };
 const contactPage = () => [
   "About and contact",
-  `${heading("Get in touch", `Questions or ideas? Email Brie at <a class="contact-email" href="mailto:${email}">${email}</a>`)}`,
+  `${heading("Get in touch", `Questions or ideas? Email Brie at <a class="contact-email" href="mailto:${email}">${email}</a><br>${instagram(true)}`)}`,
 ];
 
 export function parseRoute(path) {
   const normalized = path.endsWith("/") ? path : path + "/";
-  if (["/", "/contact/", "/gallery/"].includes(normalized))
+  if (["/", "/contact/", "/merch/", "/gallery/"].includes(normalized))
     return { path: normalized };
   const match =
     /^\/(events|artists|posts)(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?\/$/.exec(
@@ -225,6 +260,8 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
   if (!route) return null;
   path = route.path;
   if (path === "/contact/") return layout(path, ...contactPage(), cssVersion);
+  if (path === "/merch/") return layout(path, "Merch",
+    '<section class="intro merch"><div class="wrap"><h1>Merch</h1><p>Coming Soon</p></div></section>', cssVersion);
   if (path === "/gallery/") {
     const items = galleryItems(content);
     return layout(
@@ -322,7 +359,10 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       `<section class="hero">
       ${photoTag(homepagePhoto(content), { className: "crowd", eager: true, widths: [768, 1280, 1920], sizes: "(max-width: 700px) 180vw, 100vw" })}
       <div class="wash"></div>
-      <div class="wrap hero-inner"><div class="hero-copy"><h1>Follow the music.<br><em>Find your people.</em></h1>
+      <div class="wrap hero-inner"><div class="hero-copy">${imageTag({image: wordmark, alt: "Off Route Presents"}, {
+        className: "hero-logo", eager: true, widths: [320, 640, 960], sizes: "(max-width: 700px) 65vw, 380px", width: 2048, height: 1713
+      })}
+      <h1>Follow the music. <em>Find your people.</em></h1>
       <p>Independent artist management, booking &amp; live events in Denver, Colorado.</p>
       ${button("Explore events", "/events/")}</div></div></section>
       <section class="paper" aria-labelledby="about-title"><div class="wrap brand-story">
@@ -339,7 +379,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       <section class="founder wrap" aria-labelledby="founder-title">
         <h2 id="founder-title">Meet the Founder</h2>
         <figure class="instant-print">
-          <span class="print-window"><img src="/Resources/Brand/brie-founder-portrait.jpg" width="473" height="606" alt="Brianne, founder of Off Route Presents" loading="lazy" decoding="async"></span>
+          <span class="print-window"><img src="/Resources/Brand/brie-founder-portrait.jpg" width="473" height="606" alt="Brie, founder of Off Route Presents" loading="lazy" decoding="async"></span>
           <figcaption>
             <svg viewBox="0 0 125 48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <g stroke-width="3.3">
@@ -352,19 +392,26 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
           </figcaption>
         </figure>
         <div>
-          <p>Hi, I'm Brianne, the founder of Off Route Presents. I'm an artist manager, booking agent and event producer based in Denver. I've always loved introducing good people to good people, and music has been one of the most meaningful ways I've found to do that.</p>
-          <p>I started Off Route to help talented artists grow, introduce people to music they might not otherwise find, and create live music experiences that bring people together. Whether it's developing an artist, booking a show or producing an event, my goal is to create opportunities for artists and the community around them.</p>
+          <p>Hi, I’m Brie, the founder of Off Route Presents. I’m an artist manager, booking agent, and event producer passionate about artist development and creating unforgettable live music experiences.</p>
+          <p>With a background in music, event production, and community building, I started Off Route to champion talented artists, bring people together, and build spaces where music and culture can thrive.</p>
         </div>
       </section>
+      ${collective}
       <section class="contact-band"><div class="wrap"><h2>Get in touch</h2>${button("Contact Off Route", "/contact/")}</div></section>`,
     ],
     "/events/": () => {
       const archive = past();
       return [
         "Events",
-        `${heading("Events")}
-        <section class="paper block"><div class="wrap show-grid">${cards(upcoming(), (show, level) => showCard(show, level, true), 2) || newDates}</div></section>
-        ${archive.length ? `<section class="paper block archive"><div class="wrap"><h2>Past shows</h2><div class="show-grid">${cards(archive, showCard)}</div></div></section>` : ""}`,
+        `${heading("Events", '<a class="rule-link" href="#past-events">Jump to past events ↓</a>')}
+        <section class="paper block schedule" aria-labelledby="upcoming-events"><div class="wrap">
+          <h2 id="upcoming-events">Upcoming Events</h2>
+          <div class="show-grid">${cards(upcoming(), (show, level) => showCard(show, level, true)) || newDates}</div>
+        </div></section>
+        <section class="paper block archive" aria-labelledby="past-events"><div class="wrap">
+          <h2 id="past-events">Past Events</h2>
+          ${archive.length ? `<div class="show-grid">${cards(archive, showCard)}</div>` : "<p>After each show, you’ll find its lineup, artwork and any photos or recaps here.</p>"}
+        </div></section>`,
       ];
     },
     "/artists/": () => [

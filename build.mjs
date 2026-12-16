@@ -34,6 +34,8 @@ for (const file of [
   "menu.js",
   "newsletter.js",
   "gallery.js",
+  "Resources/Brand/lou-demaso.webp",
+  "Resources/Brand/jacob-butler.jpg",
   "Resources/Brand/brie-founder-portrait.jpg",
   "Resources/Brand/off-route-white-wordmark.png",
   "Resources/Placeholders/forest-dance-floor.webp",

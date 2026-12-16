@@ -31,7 +31,7 @@ export function createSite({
       const route = parseRoute(path);
       if (!route) return failure(404);
       const content =
-        route.path === "/contact/" ? null : await readContent(context);
+        ["/contact/", "/merch/"].includes(route.path) ? null : await readContent(context);
       const html = render(route.path, content, assetVersion, new Date());
       if (!html) return failure(404);
       return new Response(head ? null : html, { headers });
@@ -54,6 +54,8 @@ export const config = {
     "/artists/*",
     "/posts",
     "/posts/*",
+    "/merch",
+    "/merch/",
     "/contact",
     "/contact/",
   ],
