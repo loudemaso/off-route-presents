@@ -753,7 +753,19 @@ nav a[aria-current] {
     flex-wrap: wrap;
     gap: 0 1rem;
   }
-  .menu-ready .menu-toggle {
+  .menu-ready .bar {
+    width: calc(100% - 1.5rem);
+    flex-wrap: nowrap;
+    gap: .75rem;
+  }
+  .menu-ready .bar > a {
+    flex: none;
+    min-width: 44px;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .menu-ready .menu-toggle:not([hidden]) {
+    flex: none;
     display: grid;
     place-content: center;
     width: 48px;
