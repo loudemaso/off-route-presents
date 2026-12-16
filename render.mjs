@@ -344,7 +344,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       return [
         "Events",
         `${heading("Events")}
-        <section class="paper block"><div class="wrap show-grid">${cards(upcoming(), showCard, 2) || newDates}</div></section>
+        <section class="paper block"><div class="wrap show-grid">${cards(upcoming(), (show, level) => showCard(show, level, true), 2) || newDates}</div></section>
         ${archive.length ? `<section class="paper block archive"><div class="wrap"><h2>Past shows</h2><div class="show-grid">${cards(archive, showCard)}</div></div></section>` : ""}`,
       ];
     },
