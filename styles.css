@@ -137,14 +137,10 @@ body:has(.upload-workspace) .masthead:not(.is-scrolled):not(:has([aria-expanded=
   color: var(--ink);
   --accent: var(--orange-on-light);
 }
-body:has(.upload-workspace) .masthead:not(.is-scrolled):not(:has([aria-expanded="true"])) .logo {
-  filter: brightness(0);
-}
 .bar,
 .foot,
 .section-head,
-.contact-band .wrap,
-nav {
+.header-links {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -152,10 +148,7 @@ nav {
 }
 .bar {
   min-height: var(--bar-height);
-}
-.brand {
-  display: block;
-  flex: none;
+  justify-content: center;
 }
 .logo {
   width: 4.875rem;
@@ -229,7 +222,6 @@ nav a[aria-current] {
 }
 .rule-link:after,
 .hero .button:after,
-.contact-band .button:after,
 .back:before {
   content: "";
   flex: none;
@@ -291,6 +283,7 @@ nav a[aria-current] {
 }
 .hero-inner {
   display: flex;
+  justify-content: center;
   align-items: center;
   min-height: clamp(32rem, 42vw, 45rem);
   padding: 1rem 0 4rem;
@@ -395,8 +388,7 @@ nav a[aria-current] {
   flex: none;
 }
 .intro,
-.artists,
-.contact-band {
+.artists {
   background: var(--forest) var(--grain);
 }
 .intro,
@@ -439,15 +431,6 @@ nav a[aria-current] {
   text-underline-offset: 0.2em;
   width: fit-content;
   max-width: 100%;
-}
-.contact-band {
-  padding-block: 3rem;
-}
-.contact-band .wrap {
-  flex-wrap: wrap;
-}
-.contact-band .button {
-  margin-left: auto;
 }
 .newsletter {
   padding-block: clamp(2rem, 4vw, 3.5rem);
@@ -794,7 +777,7 @@ nav a[aria-current] {
   }
   .bar {
     flex-wrap: wrap;
-    gap: 0;
+    gap: 1.25rem;
   }
   .logo {
     width: 4rem;
@@ -803,7 +786,8 @@ nav a[aria-current] {
   .foot {
     gap: 1rem;
   }
-  .masthead nav {
+  .header-links {
+    justify-content: center;
     flex-wrap: wrap;
     gap: 0 1rem;
   }
@@ -857,14 +841,13 @@ nav a[aria-current] {
   @keyframes unfold { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }
   .menu-ready .menu-toggle[aria-expanded="true"] + .header-links {
     animation: unfold .18s ease-out;
-    display: block;
-  }
-  .menu-ready nav {
     display: grid;
     grid-template-columns: 1fr;
     font-size: 1.25rem;
   }
-  .menu-ready nav a {
+
+  .menu-ready .header-links a {
+    justify-content: center;
     min-height: 52px;
   }
 }
@@ -888,7 +871,7 @@ nav a[aria-current] {
     height: 0.8em;
   }
   .hero-inner {
-    align-items: flex-start;
+    align-items: center;
     padding: 1.5rem 0 4rem;
     min-height: clamp(32rem, 110vw, 39rem);
   }
@@ -1313,14 +1296,23 @@ html:has(.gallery-viewer[open]) { overflow: hidden; }
   vertical-align: middle;
 }
 .instagram:hover, .foot-contact a:hover { color: var(--accent); }
-.bar > .instagram { margin-left: auto; }
 .foot-contact {
-  display: grid;
-  justify-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem var(--gap);
   margin-left: auto;
-  font-weight: 650;
 }
-.foot-contact > a:first-child { padding-block: .6rem; }
+.foot-contact strong {
+  display: block;
+  color: var(--orange);
+  font-size: 1rem;
+}
+.foot-contact a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.foot-contact a:hover { text-decoration: underline; text-underline-offset: .25em; }
 .hero-logo {
   width: clamp(16rem, 29vw, 24rem);
   margin: 0 auto 1.4rem;
@@ -1329,8 +1321,6 @@ html:has(.gallery-viewer[open]) { overflow: hidden; }
 .hero-copy { text-align: center; }
 .hero-copy p { margin: 1rem auto 1.5rem; }
 .hero h1 em { display: inline-block; }
-.merch { min-height: 72svh; display: grid; align-items: center; }
-.merch p { color: var(--orange); font: 400 var(--name)/1.25 var(--display); }
 .collective .wrap > p { max-width: 60ch; margin: 1rem 0 var(--gap); font-size: 1.2rem; }
 .collaborators {
   display: grid;
@@ -1362,13 +1352,15 @@ html:has(.gallery-viewer[open]) { overflow: hidden; }
   text-underline-offset: .23em;
 }
 .collaborators a:hover { color: var(--orange-on-light); }
+@media (max-width: 1120px) {
+  .foot { flex-wrap: wrap; }
+  .foot-contact { width: 100%; }
+}
 @media (min-width: 761px) and (max-width: 950px) {
-  .bar, .bar nav { gap: 1rem; }
+  .bar, .header-links { gap: 1rem; }
 }
 @media (max-width: 760px) {
-  .foot { flex-wrap: wrap; }
   .foot p { flex: 1; }
-  .foot-contact { width: 100%; }
   .collaborators { grid-template-columns: 1fr; gap: 2.5rem; }
   .collaborators article { max-width: 30rem; }
   .hero-logo { width: min(65vw, 18rem); }

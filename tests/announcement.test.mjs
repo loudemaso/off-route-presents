@@ -46,6 +46,22 @@ test("Homepage, social links and merch work without published records", () => {
     assert.match(page, /mailto:brie@offroutepresents.com/);
     assert.match(page, /href="\/merch\/"/);
   }
-  assert.match(renderPage("/merch/", null, "v"), /Coming Soon/);
+  assert.match(renderPage("/merch/", null, "v"), /merch coming soon/i);
   assert.ok(sitemap(empty).includes("/merch/"));
+});
+
+test("Shared navigation, footer and section headers stay consistent", () => {
+  for (const path of ["/", "/artists/", "/events/", "/posts/", "/gallery/", "/merch/", "/contact/"]) {
+    const page = renderPage(path, empty, "v");
+    const header = page.split("</header>")[0].split("<header")[1];
+    assert.doesNotMatch(header, /<img/);
+    assert.match(header, /instagram.com\/offroutepresents\/.*?<a href="\/"[^>]*>Home<\/a>.*?>Events<\/a>/s);
+    assert.equal(header.match(/aria-current="page"/g)?.length, 1);
+    assert.ok(header.includes('href="' + path + '" aria-current="page"'));
+    assert.match(page, /<footer>.*Contact Off Route.*mailto:brie@offroutepresents.com.*Follow Off Route.*@offroutepresents/s);
+    assert.doesNotMatch(page, /contact-band|Jump to past events/);
+  }
+  const main = path => renderPage(path, empty, "v").split('<main id="main">')[1].split("</main>")[0];
+  assert.equal(main("/merch/").split("</section>")[0], main("/artists/").split("</section>")[0].replace("Artists", "Merch"));
+  assert.equal(main("/merch/"), main("/gallery/").replace("Gallery", "Merch").replace("Photos", "Off Route and artist merch"));
 });

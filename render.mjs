@@ -56,7 +56,7 @@ export function newsletterReceipt(version) {
 
 const navigation = ["Events", "Artists", "Posts", "Gallery", "Merch", "Contact"];
 const pageURL = (name) => "/" + name.toLowerCase() + "/";
-const logo = (eager = false) =>
+const logo = () =>
   imageTag(
     { image: wordmark, alt: "Off Route Presents" },
     {
@@ -65,8 +65,7 @@ const logo = (eager = false) =>
       sizes: "96px",
       width: 76,
       height: 64,
-      eager,
-      highPriority: false,
+      eager: false,
     },
   );
 const button = (label, href) => `<a class="button" href="${href}">${label}</a>`;
@@ -120,13 +119,16 @@ export function layout(path, title, content, cssVersion, item) {
   <meta name="theme-color" content="#10241c"><link rel="icon" href="/Resources/Brand/turn.svg">
   <title>${pageTitle}</title>${metadata(path, pageTitle, item)}
   <link rel="preload" href="/Resources/Type/figtree.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/Resources/Type/shrikhand.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/styles.css?v=${cssVersion}"></head>
-  <body><a class="skip" href="#main">Skip to content</a><header class="masthead"><div id="account-banner" class="account-banner" hidden><div class="wrap account-bar"><span id="account-identity"></span><button id="account-logout" type="button">Log out</button><span id="account-status" role="status" aria-live="polite"></span></div></div><div class="wrap bar">
-    <a class="brand header-brand" href="/" aria-label="Off Route Presents home">${logo(true)}</a>
+  <body><a class="skip" href="#main">Skip to content</a><header class="masthead"><div id="account-banner" class="account-banner" hidden><div class="wrap account-bar"><span id="account-identity"></span><button id="account-logout" type="button">Log out</button><span id="account-status" role="status" aria-live="polite"></span></div></div><nav class="wrap bar" aria-label="Main">
     ${instagram()}
+    <a href="/"${path === "/" ? ' aria-current="page"' : ""}>Home</a>
     <button class="menu-toggle" type="button" aria-label="Navigation menu" aria-expanded="false" aria-controls="header-links"><span aria-hidden="true"></span></button>
-    <div class="header-links" id="header-links"><nav class="ticket-nav" aria-label="Main">${nav(path)}</nav></div>
-  </div></header><script type="module" src="/account-banner.js"></script><script src="/menu.js" defer></script>${content.includes("data-newsletter-signup") ? '<script src="/newsletter.js" defer></script>' : ""}${content.includes('class="gallery-open"') ? '<script src="/gallery.js" defer></script>' : ""}
-  <main id="main">${content}</main><footer><div class="wrap foot">${logo()}<p>Independent artist management, booking &amp; live events in Denver, Colorado.</p><div class="foot-contact"><a href="mailto:${email}">${email}</a>${instagram(true)}</div></div></footer></body></html>`;
+    <div class="header-links" id="header-links">${nav(path)}</div>
+  </nav></header><script type="module" src="/account-banner.js"></script><script src="/menu.js" defer></script>${content.includes("data-newsletter-signup") ? '<script src="/newsletter.js" defer></script>' : ""}${content.includes('class="gallery-open"') ? '<script src="/gallery.js" defer></script>' : ""}
+  <main id="main">${content}</main><footer><div class="wrap foot">${logo()}<p>Independent artist management, booking &amp; live events in Denver, Colorado.</p><div class="foot-contact">
+    <div><strong>Contact Off Route</strong><a href="mailto:${email}">${email}</a></div>
+    <div><strong>Follow Off Route</strong>${instagram(true)}</div>
+  </div></div></footer></body></html>`;
 }
 export function sitemap(content) {
   const paths = Object.keys(descriptions);
@@ -261,7 +263,8 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
   path = route.path;
   if (path === "/contact/") return layout(path, ...contactPage(), cssVersion);
   if (path === "/merch/") return layout(path, "Merch",
-    '<section class="intro merch"><div class="wrap"><h1>Merch</h1><p>Coming Soon</p></div></section>', cssVersion);
+    heading("Merch") +
+      '<section class="paper block"><div class="wrap"><p>Off Route and artist merch coming soon.</p></div></section>', cssVersion);
   if (path === "/gallery/") {
     const items = galleryItems(content);
     return layout(
@@ -396,14 +399,13 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
           <p>With a background in music, event production, and community building, I started Off Route to champion talented artists, bring people together, and build spaces where music and culture can thrive.</p>
         </div>
       </section>
-      ${collective}
-      <section class="contact-band"><div class="wrap"><h2>Get in touch</h2>${button("Contact Off Route", "/contact/")}</div></section>`,
+      ${collective}`,
     ],
     "/events/": () => {
       const archive = past();
       return [
         "Events",
-        `${heading("Events", '<a class="rule-link" href="#past-events">Jump to past events ↓</a>')}
+        `${heading("Events")}
         <section class="paper block schedule" aria-labelledby="upcoming-events"><div class="wrap">
           <h2 id="upcoming-events">Upcoming Events</h2>
           <div class="show-grid">${cards(upcoming(), (show, level) => showCard(show, level, true)) || newDates}</div>
