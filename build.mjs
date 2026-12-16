@@ -32,6 +32,7 @@ await writeFile("dist/newsletter-received.html", newsletterReceipt(version));
 for (const file of [
   "styles.css",
   "menu.js",
+  "newsletter.js",
   "gallery.js",
   "Resources/Brand/brie-founder-portrait.jpg",
   "Resources/Brand/off-route-white-wordmark.png",

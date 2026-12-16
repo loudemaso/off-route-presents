@@ -120,6 +120,10 @@ test("navigation stays in the header and the footer contains only branding", () 
 test("newsletter signup and static Netlify registration agree", async () => {
   const home = render("/");
   assert.ok(home.includes('id="newsletter-title"'));
+  assert.match(home, /data-newsletter-signup/);
+  assert.match(home, /role="status"/);
+  assert.match(home, /src="\/newsletter\.js" defer/);
+  assert.doesNotMatch(newsletterReceipt("test"), /src="\/newsletter\.js"/);
   assert.ok(home.indexOf('<h2>Events</h2>') < home.indexOf('id="newsletter-title"'));
   for (const html of [home, newsletterReceipt("test")]) {
     assert.match(html, /name="off-route-updates" method="POST" action="\/newsletter-received\.html"/);

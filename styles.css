@@ -460,7 +460,7 @@ nav a[aria-current] {
 }
 .newsletter-inner p { max-width: 46ch; margin: 0.5rem 0 0; }
 .newsletter-form label { display: block; margin-bottom: 0.4rem; font-weight: 700; }
-.newsletter-form > div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.newsletter-controls { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .newsletter-form input[type="email"] {
   flex: 1 1 11rem;
   min-width: 0;
@@ -471,6 +471,26 @@ nav a[aria-current] {
   font: inherit;
 }
 .newsletter-form button { cursor: pointer; }
+.newsletter-status:not(.is-success):not(.is-error) { margin: 0; }
+.newsletter-status.is-success { color: #195b36; font-weight: 800; }
+.newsletter-status.is-error { color: #8c2828; }
+.newsletter-check:not([hidden]) {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background: #195b36;
+  color: #fff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .newsletter-check:not([hidden]) { animation: newsletter-pop 240ms ease-out both; }
+}
+@keyframes newsletter-pop {
+  from { transform: scale(0.65); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
 /* A chronological bill, including when no artwork or date has been published. */
 .show-tile {
   display: grid;

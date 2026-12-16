@@ -7,11 +7,12 @@ const stage = "/Resources/Placeholders/forest-dance-floor.webp";
 const email = "brie@offroutepresents.com";
 const newsletterPath = "/newsletter-received.html";
 function newsletterForm(registration = false) {
-  return `<form class="newsletter-form" name="off-route-updates" method="POST" action="${newsletterPath}"${registration ? ' data-netlify="true" netlify-honeypot="bot-field" hidden' : ""}>
+  return `<form class="newsletter-form" name="off-route-updates" method="POST" action="${newsletterPath}"${registration ? ' data-netlify="true" netlify-honeypot="bot-field" hidden' : ' data-newsletter-signup'}>
     <input type="hidden" name="form-name" value="off-route-updates">
     <p hidden><label>Leave this field blank <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
-    <label for="newsletter-email">Email address</label>
-    <div><input id="newsletter-email" name="email" type="email" autocomplete="email" required><button class="button" type="submit">Sign up</button></div>
+    <div class="newsletter-fields"><label for="newsletter-email">Email address</label>
+    <div class="newsletter-controls"><input id="newsletter-email" name="email" type="email" autocomplete="email" required><button class="button" type="submit">Sign up</button></div></div>
+    ${registration ? "" : '<p class="newsletter-status" role="status"><span class="newsletter-check" aria-hidden="true" hidden>✓</span><span data-newsletter-message></span></p>'}
   </form>`;
 }
 export function newsletterReceipt(version) {
@@ -89,7 +90,7 @@ export function layout(path, title, content, cssVersion, item) {
     <a class="brand header-brand" href="/" aria-label="Off Route Presents home">${logo(true)}</a>
     <button class="menu-toggle" type="button" aria-label="Navigation menu" aria-expanded="false" aria-controls="header-links"><span aria-hidden="true"></span></button>
     <div class="header-links" id="header-links"><nav class="ticket-nav" aria-label="Main">${nav(path)}</nav></div>
-  </div></header><script type="module" src="/account-banner.js"></script><script src="/menu.js" defer></script>${content.includes('class="gallery-open"') ? '<script src="/gallery.js" defer></script>' : ""}
+  </div></header><script type="module" src="/account-banner.js"></script><script src="/menu.js" defer></script>${content.includes("data-newsletter-signup") ? '<script src="/newsletter.js" defer></script>' : ""}${content.includes('class="gallery-open"') ? '<script src="/gallery.js" defer></script>' : ""}
   <main id="main">${content}</main><footer><div class="wrap foot">${logo()}<p>Independent artist management, booking &amp; live events in Denver, Colorado.</p></div></footer></body></html>`;
 }
 export function sitemap(content) {
