@@ -256,7 +256,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
         return button("Get tickets", show.ticket);
     }
   }
-  function showCard(show, level = 3, hideOnSaleWithTickets = false) {
+  function showCard(show, level = 3, statusInDetails = false) {
     const href = detail("events", show);
     const artists = lineup(show);
     const venue = location(show);
@@ -264,17 +264,16 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       show.start?.length > 10 ? timeFormat.format(asDate(show.start)) : "";
     const ticketAction = ticketLink(show);
     const status = !isPast(show) && show.ticketStatus;
-    const hideStatus = hideOnSaleWithTickets && ticketAction &&
-      status?.trim().toLowerCase() === "on sale";
+    const details = [venue, time, statusInDetails ? status : ""].filter(Boolean);
     return `<article class="show-tile${show.image ? "" : " no-cover"}">
       ${show.image ? `<a class="flyer-link" href="${href}">${photoTag(show, { sizes: "(max-width:700px) 30vw, 144px" })}</a>` : ""}
       ${billDate(show.start)}
       <div class="show-copy">
         <h${level}>${linkItem("events", show)}</h${level}>
         ${artists ? `<p class="bill">${artists}</p>` : ""}
-        ${venue || time ? `<p>${[venue, time].filter(Boolean).join(" · ")}</p>` : ""}
+        ${details.length ? `<p>${details.join(" · ")}</p>` : ""}
       </div>
-      <div class="show-action">${status && !hideStatus ? `<strong>${status}</strong>` : ""}
+      <div class="show-action">${status && !statusInDetails ? `<strong>${status}</strong>` : ""}
         ${ticketAction || `<a class="rule-link" href="${href}">Show details</a>`}
       </div>
     </article>`;
