@@ -1,3 +1,4 @@
+import { cardPath } from "./share-card.mjs";
 import { SITE_ORIGIN, CONTENT_ORIGIN } from "./shared-catalog.mjs";
 import { galleryItems, galleryGrid, gallerySection } from "./gallery.mjs";
 import { imageTag } from "./images.mjs";
@@ -111,6 +112,12 @@ function metadata(path, title, item) {
     <meta property="og:description" content="${description}">
     <meta property="og:url" content="${url}">
     <meta property="og:image" content="${cover}">
+    ${path === "/" ? `<meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Off Route Presents logo over the homepage photo">
+    <meta name="twitter:image" content="${cover}">
+    <meta name="twitter:image:alt" content="Off Route Presents logo over the homepage photo">` : ""}
     <meta name="twitter:card" content="summary_large_image">`;
 }
 
@@ -375,11 +382,12 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
   const cards = (items, render, level = 3) =>
     items.map((item) => render(item, level)).join("");
   const newDates = "<p>New dates coming soon.</p>";
+  const banner = path === "/" ? homepagePhoto(content) : null;
   const pages = {
     "/": () => [
       "Home",
       `<section class="hero">
-      ${photoTag(homepagePhoto(content), { className: "crowd", eager: true, widths: [768, 1280, 1920], sizes: "(max-width: 700px) 180vw, 100vw" })}
+      ${photoTag(banner, { className: "crowd", eager: true, widths: [768, 1280, 1920], sizes: "(max-width: 700px) 180vw, 100vw" })}
       <div class="wash"></div>
       <div class="wrap hero-inner"><div class="hero-copy">${imageTag({image: wordmark, alt: "Off Route Presents"}, {
         className: "hero-logo", eager: true, widths: [320, 640, 960], sizes: "(max-width: 700px) 65vw, 380px", width: 2048, height: 1713
@@ -444,7 +452,8 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       `${heading("Posts")}<section class="paper block"><div class="wrap stories">${cards(posts.toSorted(postOrder), postCard, 2) || '<p>Posts coming soon.</p>'}</div></section>`,
     ],
   };
-  if (pages[path]) return layout(path, ...pages[path](), cssVersion);
+  if (pages[path]) return layout(path, ...pages[path](), cssVersion,
+    banner ? { image: cardPath(banner.image) } : undefined);
   let title, body;
   if (route.kind === "events") {
     const show = item;

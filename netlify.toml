@@ -8,3 +8,7 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+[functions."share-image"]
+  external_node_modules = ["sharp"]
+  included_files = ["Resources/Brand/off-route-white-wordmark.png", "Resources/Placeholders/forest-dance-floor.webp"]
