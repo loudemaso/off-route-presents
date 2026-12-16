@@ -1,6 +1,5 @@
 const header = document.querySelector('.masthead');
 const toggle = header.querySelector('.menu-toggle');
-const compact = window.matchMedia('(max-width: 760px)');
 
 // Ignore tiny direction changes and elastic scrolling at the ends of the page.
 let lastY = 0;
@@ -43,16 +42,6 @@ const widthOf = element => element.getBoundingClientRect().width;
 function fitNavigation() {
   const focused = document.activeElement;
   const wasOpen = toggle.getAttribute('aria-expanded') === 'true';
-  if (!compact.matches) {
-    // Restore the original desktop grouping and spacing.
-    if (links[0].parentElement !== overflow) overflow.append(...links);
-    closeMenu();
-    if (focused === toggle) links[0].focus({ preventScroll: true });
-    else if (links.includes(focused) && focused !== document.activeElement)
-      focused.focus({ preventScroll: true });
-    return;
-  }
-
   // Measure the actual inline labels together, before reserving menu space.
   // Move the existing anchors so there is only one tab stop per destination.
   toggle.before(...links);
