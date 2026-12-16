@@ -372,10 +372,11 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       ["Age", show.age],
       ["Price", show.price],
       ["Lineup", lineup(show)],
+      ["Tickets", !isPast(show) && show.ticketStatus],
     ];
     const tickets = isPast(show)
       ? '<a class="rule-link" href="/events/">Upcoming shows</a>'
-      : [show.ticketStatus, ticketLink(show)].filter(Boolean).join(" ");
+      : ticketLink(show);
     [title, body] = [
       show.name,
       heading(show.name, "", "events") +
