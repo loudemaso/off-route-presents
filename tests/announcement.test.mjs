@@ -40,7 +40,7 @@ test("Published past show URLs retain artwork, date, venue, lineup, recaps and p
 
 test("Homepage, social links and merch work without published records", () => {
   const home = renderPage("/", empty, "v");
-  assert.match(home, /hero-logo.*Follow the music.*I’m Brie.*The Off Route Collective.*Megan Hamilton.*Lou DeMaso.*Jacob Butler/s);
+  assert.match(home, /hero-logo.*Follow the music.*I'm Brie.*The Off Route Collective.*Megan Hamilton.*Lou DeMaso.*Jacob Butler/s);
   for (const page of [home, renderPage("/contact/", null, "v"), renderPage("/merch", null, "v")]) {
     assert.match(page.split("</header>")[0], /instagram.com\/offroutepresents\//);
     assert.match(page, /mailto:brie@offroutepresents.com/);
