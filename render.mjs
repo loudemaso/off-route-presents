@@ -1,4 +1,4 @@
-import { SITE_ORIGIN } from "./shared-catalog.mjs";
+import { SITE_ORIGIN, CONTENT_ORIGIN } from "./shared-catalog.mjs";
 import { galleryItems, galleryGrid, gallerySection } from "./gallery.mjs";
 import { imageTag } from "./images.mjs";
 
@@ -110,12 +110,27 @@ function metadata(path, title, item) {
     <meta name="twitter:card" content="summary_large_image">`;
 }
 
+const siteHost = new URL(SITE_ORIGIN).hostname;
+const netlifyHost = new URL(CONTENT_ORIGIN).hostname;
+const internalHosts = new Set([siteHost, siteHost.replace(/^www\./, ""), netlifyHost]);
+
+// Templates and the Notion publisher emit double-quoted hrefs. Apply the rule
+// at render time so previously published rich text works without republishing.
+function externalLinks(html) {
+  return html.replace(/<a\b[^>]*?\shref="([^"]*)"[^>]*>/gi, (tag, href) => {
+    if (!/^(?:https?:)?\/\//i.test(href)) return tag;
+    const url = URL.parse(href, SITE_ORIGIN);
+    if (!url || internalHosts.has(url.hostname) || url.hostname.endsWith("--" + netlifyHost)) return tag;
+    return tag.slice(0, -1) + ' target="_blank" rel="noopener">';
+  });
+}
+
 export function layout(path, title, content, cssVersion, item) {
   const pageTitle =
     title === "Home" && path === "/"
       ? "Off Route Presents"
       : title + " | Off Route Presents";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  return externalLinks(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10241c"><link rel="icon" href="/Resources/Brand/turn.svg">
   <title>${pageTitle}</title>${metadata(path, pageTitle, item)}
   <link rel="preload" href="/Resources/Type/figtree.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/Resources/Type/shrikhand.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/styles.css?v=${cssVersion}"></head>
@@ -128,7 +143,7 @@ export function layout(path, title, content, cssVersion, item) {
   <main id="main">${content}</main><footer><div class="wrap foot">${logo()}<p>Independent artist management, booking &amp; live events in Denver, Colorado.</p><div class="foot-contact">
     <div><strong>Contact Off Route</strong><a href="mailto:${email}">${email}</a></div>
     <div><strong>Follow Off Route</strong>${instagram(true)}</div>
-  </div></div></footer></body></html>`;
+  </div></div></footer></body></html>`);
 }
 export function sitemap(content) {
   const paths = Object.keys(descriptions);

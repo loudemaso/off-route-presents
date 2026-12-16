@@ -12,7 +12,7 @@ const catalog = {
   events: [gig, { ...gig, name: "Early", id: "early", slug: "early", start: "2026-10-01", ticket: "" },
     { ...gig, name: "Undated", id: "tba", slug: "tba", start: "", ticket: "" }],
   artists: [{ id: "a", slug: "artist", name: "Opening Artist" }],
-  posts: [{ id: "p", events: ["night"], slug: "recap", name: "Night recap", date: "2026-12-19" }],
+  posts: [{ id: "p", artists: [], events: ["night"], slug: "recap", name: "Night recap", date: "2026-12-19" }],
   gallery: [{ id: "g", events: ["night"], image: "/photo.jpg", name: "Live photo" }],
 };
 const after = new Date("2026-12-18T07:00:00Z");
@@ -64,4 +64,31 @@ test("Shared navigation, footer and section headers stay consistent", () => {
   const main = path => renderPage(path, empty, "v").split('<main id="main">')[1].split("</main>")[0];
   assert.equal(main("/merch/").split("</section>")[0], main("/artists/").split("</section>")[0].replace("Artists", "Merch"));
   assert.equal(main("/merch/"), main("/gallery/").replace("Gallery", "Merch").replace("Photos", "Off Route and artist merch"));
+});
+
+test("External destinations open separately across templates and published Notion content", () => {
+  const before = new Date("2026-12-17T12:00:00Z");
+  const artist = {
+    ...catalog.artists[0],
+    links: [["Listen", "https://music.example/artist"]],
+    body: '<a href="https://press.example/post?a=1&amp;b=2">Review</a>' +
+      '<a href="https://offroutepresents.com/events/">Events</a>' +
+      '<a href="https://www.offroutepresents.com/gallery/">Gallery</a>' +
+      '<a href="//offroutepresents.com.example.org/">External</a>',
+  };
+  const data = { ...catalog, artists: [artist] };
+  const pages = ["/", "/events/", "/events/night/", "/artists/artist/", "/contact/"]
+    .map(path => renderPage(path, data, "v", before)).join("");
+  const tags = [...pages.matchAll(/<a\b[^>]*\shref="([^"]+)"[^>]*>/g)];
+  for (const url of [gig.ticket, "https://music.example/artist", "https://press.example/post?a=1&amp;b=2",
+    "https://www.instagram.com/offroutepresents/", "https://louisdemaso.com/home/", "//offroutepresents.com.example.org/"]) {
+    assert.ok(tags.some(([, href]) => href === url), url);
+  }
+  for (const [tag, href] of tags) {
+    if (/^(https?:)?\/\//.test(href) && !/^https:\/\/(www\.)?offroutepresents\.com\//.test(href)) {
+      assert.match(tag, /target="_blank" rel="noopener"/);
+    } else {
+      assert.doesNotMatch(tag, /target=/);
+    }
+  }
 });
