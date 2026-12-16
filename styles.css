@@ -150,10 +150,9 @@ body:has(.upload-workspace) .masthead:not(.is-scrolled):not(:has([aria-expanded=
   min-height: var(--bar-height);
   justify-content: center;
 }
-.logo {
-  width: 4.875rem;
-  height: 4rem;
-  object-fit: contain;
+.foot .logo {
+  width: 6.25rem;
+  height: auto;
 }
 nav a,
 .back,
@@ -181,9 +180,7 @@ nav a[aria-current] {
   gap: 1.5rem;
 }
 .foot p {
-  max-width: 34ch;
-  font-size: 1rem;
-  line-height: 1.55;
+  font: 400 clamp(1rem, 1.65vw, 1.5rem)/1.3 var(--display);
 }
 .button {
   display: inline-flex;
@@ -741,9 +738,8 @@ nav a[aria-current] {
     flex-wrap: wrap;
     gap: 1.25rem;
   }
-  .logo {
-    width: 4rem;
-    height: 3.5rem;
+  .foot .logo {
+    width: 5rem;
   }
   .foot {
     gap: 1rem;

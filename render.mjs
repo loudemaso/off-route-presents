@@ -61,10 +61,10 @@ const logo = () =>
     { image: wordmark, alt: "Off Route Presents" },
     {
       className: "logo",
-      widths: [96, 192],
-      sizes: "96px",
-      width: 76,
-      height: 64,
+      widths: [100, 200, 300],
+      sizes: "(max-width: 760px) 80px, 100px",
+      width: 2048,
+      height: 1713,
       eager: false,
     },
   );
@@ -140,7 +140,7 @@ export function layout(path, title, content, cssVersion, item) {
     <button class="menu-toggle" type="button" aria-label="Navigation menu" aria-expanded="false" aria-controls="header-links"><span aria-hidden="true"></span></button>
     <div class="header-links" id="header-links">${nav(path)}</div>
   </nav></header><script type="module" src="/account-banner.js"></script><script src="/menu.js" defer></script>${content.includes("data-newsletter-signup") ? '<script src="/newsletter.js" defer></script>' : ""}${content.includes('class="gallery-open"') ? '<script src="/gallery.js" defer></script>' : ""}
-  <main id="main">${content}</main><footer><div class="wrap foot">${logo()}<p>Independent artist management, booking &amp; live events in Denver, Colorado.</p><div class="foot-contact">
+  <main id="main">${content}</main><footer><div class="wrap foot">${logo()}<p>Follow the music.<br>Find your people.</p><div class="foot-contact">
     <div><strong>Contact Off Route</strong><a href="mailto:${email}">${email}</a></div>
     <div><strong>Follow Off Route</strong>${instagram(true)}</div>
   </div></div></footer></body></html>`);
