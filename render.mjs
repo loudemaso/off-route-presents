@@ -17,7 +17,10 @@ const collective = `<section class="paper block collective" aria-labelledby="col
   <p>Meet the independent creatives who help shape Off Route’s identity and bring our vision to life through design, technology, and live music production.</p>
   <div class="collaborators">
     <article>
-      <div class="monogram" aria-hidden="true">MH</div>
+      <figure>
+        <img src="/Resources/Brand/megan-hamilton-live.jpg" width="1024" height="682" alt="Megan Hamilton performing behind the decks with one arm raised" loading="lazy" decoding="async">
+        <figcaption>Photo by Brittany Teuber</figcaption>
+      </figure>
       <h3>Megan Hamilton</h3><strong>Graphic Design &amp; Creative Branding</strong>
       <p>Megan helps shape Off Route’s visual identity through branding, show artwork and artist merchandise.</p>
       <div><a href="mailto:igloostudiosllc@gmail.com">Email Megan</a><a href="https://www.instagram.com/meganfknhamilton/">Instagram</a></div>

@@ -1297,19 +1297,22 @@ html:has(.gallery-viewer[open]) { overflow: hidden; }
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--gap);
 }
-.collaborators img, .monogram {
+.collaborators img {
   width: 100%;
   aspect-ratio: 5 / 4;
   object-fit: cover;
   object-position: center 29%;
   margin-bottom: 1.35rem;
 }
-.monogram {
-  display: grid;
-  place-items: center;
-  background: var(--forest) var(--grain);
-  color: var(--orange);
-  font: 400 clamp(4rem, 8vw, 8rem)/1 var(--display);
+.collaborators figure { position: relative; margin: 0 0 1.35rem; }
+.collaborators figure img { margin: 0; }
+.collaborators figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 1.5rem .75rem .5rem;
+  background: linear-gradient(transparent, rgb(0 0 0 / 80%));
+  color: white;
+  font-size: .8125rem;
 }
 .collaborators h3 { font-size: var(--name); }
 .collaborators strong { color: var(--orange-on-light); }
