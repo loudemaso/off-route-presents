@@ -1,3 +1,4 @@
+import { favicon } from "./favicon.mjs";
 import { errorPage, newsletterReceipt } from "./render.mjs";
 import { cp, mkdir, rm, writeFile, readFile } from "node:fs/promises";
 import { build } from "esbuild";
@@ -6,6 +7,7 @@ import { createHash } from "node:crypto";
 // Code builds never read Notion or modify published content.
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist", { recursive: true });
+for (const size of [16, 32, 64]) await writeFile("dist/off-route-" + size + ".png", await favicon(size));
 await mkdir("generated", { recursive: true });
 // Non-secret build metadata is bundled with Functions; BRANCH and CONTEXT are not runtime variables.
 const deployment = {

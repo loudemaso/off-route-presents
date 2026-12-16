@@ -142,7 +142,8 @@ export function layout(path, title, content, cssVersion, item) {
       ? "Off Route Presents"
       : title + " | Off Route Presents";
   return externalLinks(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10241c"><link rel="icon" href="/Resources/Brand/turn.svg">
+  <meta name="theme-color" content="#10241c">
+  ${[16, 32, 64].map(size => `<link rel="icon" type="image/png" sizes="${size}x${size}" href="/off-route-${size}.png">`).join("")}
   <title>${pageTitle}</title>${metadata(path, pageTitle, item)}
   <link rel="preload" href="/Resources/Type/figtree.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/Resources/Type/shrikhand.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/styles.css?v=${cssVersion}"></head>
   <body><a class="skip" href="#main">Skip to content</a><header class="masthead"><div id="account-banner" class="account-banner" hidden><div class="wrap account-bar"><span id="account-identity"></span><button id="account-logout" type="button">Log out</button><span id="account-status" role="status" aria-live="polite"></span></div></div><nav class="wrap bar" aria-label="Main">
