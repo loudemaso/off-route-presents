@@ -447,11 +447,30 @@ nav a[aria-current] {
 }
 .contact-band .button {
   margin-left: auto;
-  background: var(--paper);
 }
-.contact-band .button:hover {
-  background: var(--orange);
+.newsletter {
+  padding-block: clamp(2rem, 4vw, 3.5rem);
+  border-block: 1px solid var(--line);
 }
+.newsletter-inner {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  align-items: center;
+  gap: var(--gap);
+}
+.newsletter-inner p { max-width: 46ch; margin: 0.5rem 0 0; }
+.newsletter-form label { display: block; margin-bottom: 0.4rem; font-weight: 700; }
+.newsletter-form > div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.newsletter-form input[type="email"] {
+  flex: 1 1 11rem;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  font: inherit;
+}
+.newsletter-form button { cursor: pointer; }
 /* A chronological bill, including when no artwork or date has been published. */
 .show-tile {
   display: grid;

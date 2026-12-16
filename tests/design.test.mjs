@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createSite } from "../netlify/functions/site.mjs";
-import { renderPage, sitemap } from "../render.mjs";
+import { renderPage, sitemap, newsletterReceipt } from "../render.mjs";
 import { CATALOG_URL, SITE_ORIGIN } from "../shared-catalog.mjs";
 import fixture from "./fixture.json" with { type: "json" };
 
@@ -115,4 +115,18 @@ test("navigation stays in the header and the footer contains only branding", () 
     assert.match(footer, /alt="Off Route Presents"/);
     assert.match(footer, /Independent artist management, booking &amp; live events in Denver, Colorado\./);
   }
+});
+
+test("newsletter signup and static Netlify registration agree", async () => {
+  const home = render("/");
+  assert.ok(home.includes('id="newsletter-title"'));
+  assert.ok(home.indexOf('<h2>Events</h2>') < home.indexOf('id="newsletter-title"'));
+  for (const html of [home, newsletterReceipt("test")]) {
+    assert.match(html, /name="off-route-updates" method="POST" action="\/newsletter-received\.html"/);
+    assert.match(html, /name="email" type="email" autocomplete="email" required/);
+    assert.match(html, /name="bot-field"/);
+  }
+  const html = await readFile("dist/newsletter-received.html", "utf8");
+  assert.match(html, /data-netlify="true" netlify-honeypot="bot-field" hidden/);
+  assert.doesNotMatch(render("/contact/"), /class="contact-email"[^>]+>[^<]+<\/a>\./);
 });

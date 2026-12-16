@@ -1,4 +1,4 @@
-import { errorPage } from "./render.mjs";
+import { errorPage, newsletterReceipt } from "./render.mjs";
 import { cp, mkdir, rm, writeFile, readFile } from "node:fs/promises";
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
@@ -28,6 +28,7 @@ await writeFile(
   `export const assetVersion = ${JSON.stringify(version)};\n`,
 );
 await writeFile("dist/404.html", errorPage(404,version));
+await writeFile("dist/newsletter-received.html", newsletterReceipt(version));
 for (const file of [
   "styles.css",
   "menu.js",

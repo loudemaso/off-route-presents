@@ -5,6 +5,21 @@ import { imageTag } from "./images.mjs";
 const wordmark = "/Resources/Brand/off-route-white-wordmark.png";
 const stage = "/Resources/Placeholders/forest-dance-floor.webp";
 const email = "brie@offroutepresents.com";
+const newsletterPath = "/newsletter-received.html";
+function newsletterForm(registration = false) {
+  return `<form class="newsletter-form" name="off-route-updates" method="POST" action="${newsletterPath}"${registration ? ' data-netlify="true" netlify-honeypot="bot-field" hidden' : ""}>
+    <input type="hidden" name="form-name" value="off-route-updates">
+    <p hidden><label>Leave this field blank <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+    <label for="newsletter-email">Email address</label>
+    <div><input id="newsletter-email" name="email" type="email" autocomplete="email" required><button class="button" type="submit">Sign up</button></div>
+  </form>`;
+}
+export function newsletterReceipt(version) {
+  return layout(newsletterPath, "Thanks for signing up",
+    heading("Thanks for signing up", 'You’re on the list for Off Route updates. <a href="/">Back to home</a>') + newsletterForm(true),
+    version);
+}
+
 const navigation = ["Events", "Artists", "Posts", "Gallery", "Contact"];
 const pageURL = (name) => "/" + name.toLowerCase() + "/";
 const logo = (eager = false) =>
@@ -167,7 +182,7 @@ const related = (label, grid, html) => {
 };
 const contactPage = () => [
   "About and contact",
-  `${heading("Get in touch", `Questions or ideas? Email Brie at <a class="contact-email" href="mailto:${email}">${email}</a>.`)}`,
+  `${heading("Get in touch", `Questions or ideas? Email Brie at <a class="contact-email" href="mailto:${email}">${email}</a>`)}`,
 ];
 
 export function parseRoute(path) {
@@ -314,6 +329,10 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
         <p>Off Route Presents is a Denver-based independent artist management, booking and live events company built around a love for music and bringing people together. Our focus is on helping talented artists grow, introducing people to music they might not otherwise discover, and creating meaningful connections within the music community.</p>
       </div></section>
       <section class="paper shows"><div class="wrap">${sectionHead("Events")}<div class="show-grid">${cards(upcoming().slice(0, 3), (show, level) => showCard(show, level, true)) || newDates}</div></div></section>
+      <section class="paper newsletter" aria-labelledby="newsletter-title"><div class="wrap newsletter-inner">
+        <div><h2 id="newsletter-title">Sign up for updates</h2><p>Newsletter coming soon. Get updates on shows, artists, and what’s happening in Denver’s music scene.</p></div>
+        ${newsletterForm()}
+      </div></section>
       ${artists.length ? `<section class="artists"><div class="wrap">${sectionHead("Artists")}<div class="people-grid">${cards(roster().slice(0, 3), artistCard)}</div></div></section>` : ""}
       ${posts.length ? `<section class="paper block home-posts"><div class="wrap">${sectionHead("Posts")}${postCard(posts.toSorted(postOrder)[0])}</div></section>` : ""}
       <section class="founder wrap" aria-labelledby="founder-title">
