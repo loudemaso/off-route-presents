@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createSite } from "../netlify/functions/site.mjs";
-import { renderPage, sitemap } from "../render.mjs";
+import { renderPage, sitemap, newsletterReceipt } from "../render.mjs";
 import { CATALOG_URL, SITE_ORIGIN } from "../shared-catalog.mjs";
 import fixture from "./fixture.json" with { type: "json" };
 
@@ -43,7 +43,16 @@ test("lists follow the page heading, missing image descriptions fall back to the
     assert.doesNotMatch(html, /gallery\.js/);
   }
   const empty = render("/", { artists: [], events: [], posts: [] });
-  assert.doesNotMatch(empty, /Meet our artists|See what’s new/);
+  assert.doesNotMatch(empty, /<h2>(Artists|Posts)<\/h2>/);
+});
+
+test("homepage sections and index headings use the navigation labels", () => {
+  const home = render("/");
+  for (const label of ["Events", "Artists", "Posts", "Gallery"]) {
+    if (label !== "Gallery") assert.ok(home.includes(`<h2>${label}</h2>`));
+    assert.ok(render("/" + label.toLowerCase() + "/").includes(`<h1>${label}</h1>`));
+  }
+  assert.match(home, /<footer>.*Independent artist management, booking &amp; live events in Denver, Colorado\./);
 });
 
 test("canonical URLs match public sitemap entries and never include account pages or the host header", async () => {
@@ -95,4 +104,33 @@ test("missing and unavailable pages retain status codes, navigation, and empty H
     }
   }
   assert.match(await readFile("dist/404.html", "utf8"), /Page not found/);
+});
+
+test("navigation stays in the header and the footer contains only branding", () => {
+  for (const path of ["/", "/events/", "/artists/", "/posts/", "/gallery/", "/contact/"]) {
+    const html = render(path);
+    assert.match(html, /<nav class="ticket-nav" aria-label="Main">/);
+    const footer = html.split("<footer>")[1].split("</footer>")[0];
+    assert.doesNotMatch(footer, /<(nav|a|button)\b/);
+    assert.match(footer, /alt="Off Route Presents"/);
+    assert.match(footer, /Independent artist management, booking &amp; live events in Denver, Colorado\./);
+  }
+});
+
+test("newsletter signup and static Netlify registration agree", async () => {
+  const home = render("/");
+  assert.ok(home.includes('id="newsletter-title"'));
+  assert.match(home, /data-newsletter-signup/);
+  assert.match(home, /role="status"/);
+  assert.match(home, /src="\/newsletter\.js" defer/);
+  assert.doesNotMatch(newsletterReceipt("test"), /src="\/newsletter\.js"/);
+  assert.ok(home.indexOf('<h2>Events</h2>') < home.indexOf('id="newsletter-title"'));
+  for (const html of [home, newsletterReceipt("test")]) {
+    assert.match(html, /name="off-route-updates" method="POST" action="\/newsletter-received\.html"/);
+    assert.match(html, /name="email" type="email" autocomplete="email" required/);
+    assert.match(html, /name="bot-field"/);
+  }
+  const html = await readFile("dist/newsletter-received.html", "utf8");
+  assert.match(html, /data-netlify="true" netlify-honeypot="bot-field" hidden/);
+  assert.doesNotMatch(render("/contact/"), /class="contact-email"[^>]+>[^<]+<\/a>\./);
 });
