@@ -221,7 +221,6 @@ nav a[aria-current] {
   color: var(--accent);
 }
 .rule-link:after,
-.hero .button:after,
 .back:before {
   content: "";
   flex: none;
@@ -305,43 +304,6 @@ nav a[aria-current] {
   font-weight: 550;
   line-height: 1.38;
   margin: 1.5rem 0 1.75rem;
-}
-.hero .button {
-  position: relative;
-  padding-right: 1.75rem;
-  clip-path: polygon(
-    0 0,
-    100% 0,
-    100% 39%,
-    98.8% 42%,
-    98% 46%,
-    97.8% 50%,
-    98% 54%,
-    98.8% 58%,
-    100% 61%,
-    100% 100%,
-    0 100%,
-    0 61%,
-    1.2% 58%,
-    2% 54%,
-    2.2% 50%,
-    2% 46%,
-    1.2% 42%,
-    0 39%
-  );
-}
-.hero .button:focus-visible {
-  outline-offset: -6px;
-  outline-color: var(--ink);
-}
-.hero .button:after {
-  margin-left: 0.5rem;
-}
-.hero .button:before {
-  content: "";
-  position: absolute;
-  inset: 0 4.125rem 0 auto;
-  border-right: 2px dashed rgb(12 28 22 / 45%);
 }
 .brand-story {
   display: grid;
@@ -1319,7 +1281,7 @@ html:has(.gallery-viewer[open]) { overflow: hidden; }
   filter: drop-shadow(0 3px 12px rgb(0 0 0 / 36%));
 }
 .hero-copy { text-align: center; }
-.hero-copy p { margin: 1rem auto 1.5rem; }
+.hero-copy p { margin: 1rem auto 0; }
 .hero h1 em { display: inline-block; }
 .collective .wrap > p { max-width: 60ch; margin: 1rem 0 var(--gap); font-size: 1.2rem; }
 .collaborators {

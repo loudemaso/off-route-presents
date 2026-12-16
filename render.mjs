@@ -382,7 +382,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       })}
       <h1>Follow the music. <em>Find your people.</em></h1>
       <p>Independent artist management, booking &amp; live events in Denver, Colorado.</p>
-      ${button("Explore events", "/events/")}</div></div></section>
+      </div></div></section>
       <section class="paper" aria-labelledby="about-title"><div class="wrap brand-story">
         <h2 id="about-title">About Off Route</h2>
         <p>Off Route Presents is a Denver-based independent artist management, booking and live events company built around a love for music and bringing people together. Our focus is on helping talented artists grow, introducing people to music they might not otherwise discover, and creating meaningful connections within the music community.</p>
