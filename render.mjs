@@ -5,12 +5,13 @@ import { imageTag } from "./images.mjs";
 const wordmark = "/Resources/Brand/off-route-white-wordmark.png";
 const stage = "/Resources/Placeholders/forest-dance-floor.webp";
 const email = "brie@offroutepresents.com";
-const instagram = (showHandle = false) =>
-  `<a class="instagram" href="https://www.instagram.com/offroutepresents/" aria-label="Off Route Presents on Instagram">
+const instagram = (variant = "icon") =>
+  `<a class="instagram" href="https://www.instagram.com/offroutepresents/" aria-label="${variant === "contact" ? "Or send us a DM on Instagram @offroutepresents" : "Off Route Presents on Instagram"}">
+    ${variant === "contact" ? "<span>Or send us a DM</span>" : ""}
     <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="4.5"/>
       <circle cx="18" cy="6" r="1.3" fill="currentColor" stroke="none"/>
-    </svg>${showHandle ? "@offroutepresents" : ""}</a>`;
+    </svg>${variant === "icon" ? "" : "@offroutepresents"}</a>`;
 
 const collective = `<section class="paper block collective" aria-labelledby="collective-title"><div class="wrap">
   <h2 id="collective-title">The Off Route Collective</h2>
@@ -145,7 +146,7 @@ export function layout(path, title, content, cssVersion, item) {
   </nav></header><script type="module" src="/account-banner.js"></script><script src="/menu.js" defer></script>${content.includes("data-newsletter-signup") ? '<script src="/newsletter.js" defer></script>' : ""}${content.includes('class="gallery-open"') ? '<script src="/gallery.js" defer></script>' : ""}
   <main id="main">${content}</main><footer><div class="wrap foot">${logo()}<p>Follow the music.<br>Find your people.</p><div class="foot-contact">
     <div><strong>Contact Off Route</strong><a href="mailto:${email}">${email}</a></div>
-    <div><strong>Follow Off Route</strong>${instagram(true)}</div>
+    <div><strong>Follow Off Route</strong>${instagram("footer")}</div>
   </div></div></footer></body></html>`);
 }
 export function sitemap(content) {
@@ -238,7 +239,7 @@ const related = (label, grid, html) => {
 };
 const contactPage = () => [
   "About and contact",
-  `${heading("Get in touch", `Questions or ideas? Email Brie at <a class="contact-email" href="mailto:${email}">${email}</a><br>${instagram(true)}`)}`,
+  `${heading("Get in touch", `Questions or ideas? Email Brie at <a class="contact-email" href="mailto:${email}">${email}</a><br>${instagram("contact")}`)}`,
 ];
 
 export function parseRoute(path) {

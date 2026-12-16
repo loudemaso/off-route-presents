@@ -450,6 +450,18 @@ nav a[aria-current] {
   display: flex;
   align-items: center;
 }
+.intro .instagram {
+  display: flex;
+  width: fit-content;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: .35rem;
+  margin-top: 1rem;
+}
+.intro .instagram span { margin-right: .35rem; }
+@media (max-width: 540px) {
+  .intro .instagram span { flex-basis: 100%; }
+}
 .contact-email {
   display: inline-block;
   font-weight: 700;
