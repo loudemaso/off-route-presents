@@ -398,7 +398,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       </div></div></section>
       <section class="paper" aria-labelledby="about-title"><div class="wrap brand-story">
         <h2 id="about-title">About Off Route</h2>
-        <p>Off Route Presents is a Denver-based independent artist management, booking and live events company built around a love for music and bringing people together. Our focus is on helping talented artists grow, introducing people to music they might not otherwise discover, and creating meaningful connections within the music community.</p>
+        <p>Off Route Presents is a newly launched Denver-based independent artist management, booking and live events company built around a simple idea: introducing good people to good people. We're focused on creating opportunities for artists, breaking down barriers in the music industry, and building a community where people can collaborate, learn from one another and lift each other up. We believe music discovery, meaningful connections, and the confidence to pursue your passion go hand in hand.</p>
       </div></section>
       <section class="paper shows"><div class="wrap">${sectionHead("Events")}<div class="show-grid">${cards(upcoming().slice(0, 3), (show, level) => showCard(show, level, true)) || newDates}</div></div></section>
       <section class="paper newsletter" aria-labelledby="newsletter-title"><div class="wrap newsletter-inner">
@@ -423,8 +423,8 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
           </figcaption>
         </figure>
         <div>
-          <p>Hi, I’m Brie, the founder of Off Route Presents. I’m an artist manager, booking agent, and event producer passionate about artist development and creating unforgettable live music experiences.</p>
-          <p>With a background in music, event production, and community building, I started Off Route to champion talented artists, bring people together, and build spaces where music and culture can thrive.</p>
+          <p>Hi, I'm Brie, the founder of Off Route Presents. I'm an artist manager, booking agent, and event producer based in Denver. I've always loved connecting people, and music has been one of the most meaningful ways I've found to do that.</p>
+          <p>I started Off Route because I believe talented artists deserve opportunities to be heard, and that music has the power to bring people together in ways that go far beyond the dance floor. My goal is to open doors for artists, instill confidence in their abilities and create spaces where we can collaborate, learn from one another and lift each other up. I want people to discover new music, feel supported in pursuing their passions, and find their people along the way.</p>
         </div>
       </section>
       ${collective}`,
