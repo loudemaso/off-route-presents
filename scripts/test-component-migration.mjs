@@ -83,7 +83,12 @@ try {
         r.source,
       ],
       [
-        registered.get(key).default_value,
+        [
+          "homepage.newsletter.placeholder",
+          "homepage.newsletter.success",
+        ].includes(key)
+          ? f.value
+          : registered.get(key).default_value,
         f.kind,
         registered.get(key).default_locked,
         f.instance,

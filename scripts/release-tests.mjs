@@ -35,6 +35,7 @@ async function send(body, id, status = 200, source = origin) {
   return JSON.parse(txt);
 }
 const key = "homepage.hero.title";
+assert.doesNotMatch(await page(), /Preview only|No address was submitted/);
 const read = { action: "read", keys: [key] };
 assert.equal(
   (await fetch(origin + "/api/preview", { method: "POST" })).status,

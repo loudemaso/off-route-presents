@@ -49,11 +49,13 @@ export default function Newsletter() {
         <input
           hidden
           tabIndex={-1}
-          autoComplete="off"
+          autoComplete="email"
+          name="email"
           name="bot-field"
           id="bot-field"
         />
       )}
+      {!live && <small>Preview only. No address will be submitted.</small>}
       {!done ? (
         <div className="newsletter-fields">
           {editing ? (
@@ -68,7 +70,8 @@ export default function Newsletter() {
             <input
               id="newsletter-email"
               type="email"
-              autoComplete="off"
+              autoComplete="email"
+              name="email"
               placeholder={placeholder}
               hidden={editing}
               required
@@ -110,7 +113,11 @@ export default function Newsletter() {
             <span className="newsletter-check" aria-hidden="true">
               ✓
             </span>
-            <Editable field="homepage.newsletter.success" />
+            {live ? (
+              <Editable field="homepage.newsletter.success" />
+            ) : (
+              "Preview only. No address was submitted."
+            )}
           </>
         )}
       </p>

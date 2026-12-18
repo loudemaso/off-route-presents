@@ -1,9 +1,9 @@
 // Tiny fallbacks for client-only widgets. Ordinary Fields receive one seed from the server.
 export const widgetCopy = {
   "homepage.newsletter.label": "Email address",
-  "homepage.newsletter.placeholder": "Preview only",
+  "homepage.newsletter.placeholder": "Email address",
   "homepage.newsletter.submit": "Sign up",
-  "homepage.newsletter.success": "Preview only. No address was submitted.",
+  "homepage.newsletter.success": "You’re on the list!",
   "gallery.viewer.play": "Play video",
   "gallery.viewer.failed": "This photo couldn’t load. Please try again.",
   "gallery.viewer.related": "Related",

@@ -26,6 +26,11 @@ with sync_playwright() as tools:
         def hit(name):
             b=page.get_by_role("button",name=name,exact=True).first
             b.tap() if mobile else b.click()
+        page.get_by_role("button", name="Edit", exact=True).wait_for()
+        page.route("**/newsletter-form.html", lambda route: route.fulfill(status=200, body="Thanks"))
+        page.locator("#newsletter-email").fill("test@example.invalid")
+        hit("Sign up")
+        page.get_by_text("You’re on the list!", exact=True).first.wait_for()
         hit("Edit")
         hit("Account: "+user)
         assert not page.get_by_label("View as").count()

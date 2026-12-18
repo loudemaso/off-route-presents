@@ -40,7 +40,7 @@ Invalid content preserves the last valid publication, returns `published: false`
 
 ## Code changes and development
 
-Use Node 24, npm ci, Python Playwright and Chromium. Run npm run verify:preview and npm run verify:release. The latter uses an isolated local database, a test Identity authority and fixture content. No tests send newsletter submissions or write to Notion. Review on dev, then use a merge commit into main and keep dev. Confirm the production deploy, six migrations on initial rollout, the registered form, the published catalog and sign-in.
+Use Node 24, npm ci, Python Playwright and Chromium. Run npm run verify:preview and npm run verify:release. The latter uses an isolated local database, a test Identity authority and fixture content. No tests send newsletter submissions or write to Notion. Review on dev, then use a merge commit into main and keep dev. Confirm the production deploy, seven migrations on initial rollout, the registered form, the published catalog and sign-in.
 
 `NOTION_TOKEN` is used server-side by the publisher and, as authorized, the signed-in production/branch Draft uploader. `PUBLISH_SECRET` authenticates `/publish`. Keep both in Netlify, never in source or browser code. The production website must remain public for Notion webhook delivery; the publisher itself requires its secret.
 

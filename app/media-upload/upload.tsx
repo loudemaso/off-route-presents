@@ -201,7 +201,7 @@ export default function Upload({ signedIn }: { signedIn: boolean }) {
               : mode === "signin"
                 ? "Sign in to your website account to upload photos."
                 : mode === "setup"
-                  ? "Uploads are not activated. No files can be sent from this preview."
+                  ? "Media Upload is currently unavailable. No files have been sent."
                   : "")}
           {!simulated && mode === "signin" && (
             <>
