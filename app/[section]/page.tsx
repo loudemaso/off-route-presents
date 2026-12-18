@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { catalog, meta } from "../catalog";
-import Editor, { Field } from "../editor";
+import Editor, { Editable } from "../editor";
 import { Events, Artists, Posts } from "../collections";
 import { email, Instagram } from "../ui";
 import Gallery from "../gallery";
@@ -30,7 +30,7 @@ export default async function Page(props: Props) {
       <Editor>
         <section className="intro">
           <div className="wrap">
-            <Field name="contact" original="Get in touch" />
+            <Editable as="h1" field="contact.hero.title" />
             <p>
               Questions or ideas? Email Brie at{" "}
               <a className="contact-email" href={"mailto:" + email}>
@@ -46,7 +46,7 @@ export default async function Page(props: Props) {
   const heading = (
     <section className="intro">
       <div className="wrap">
-        <Field name={k} original={titles[k]} />
+        <Editable as="h1" field={`${k}.hero.title`} />
       </div>
     </section>
   );
@@ -56,11 +56,7 @@ export default async function Page(props: Props) {
         {heading}
         <section className="paper block">
           <div className="wrap">
-            <Field
-              as="p"
-              name="merchCopy"
-              original="Off Route and artist merch coming soon."
-            />
+            <Editable as="p" field="merch.hero.description" />
           </div>
         </section>
       </Editor>

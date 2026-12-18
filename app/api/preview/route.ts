@@ -1,13 +1,6 @@
 import { getDeployStore } from "@netlify/blobs";
 import clean from "sanitize-html";
-import {
-  base,
-  validKey,
-  rich,
-  limit,
-  type Key,
-  type State,
-} from "../../fields";
+import { base, validKey, fields, type Key, type State } from "../../fields";
 import { randomUUID } from "node:crypto";
 
 type Row = State & { owner: string; editor: string };
@@ -39,7 +32,7 @@ function storage() {
   )
     throw Error("No preview");
   const db = getDeployStore({
-    name: "homepage-lab-v1",
+    name: "page-copy-v2",
     deployID: process.env.LAB_DEPLOY,
     consistency: "strong",
   });
@@ -71,14 +64,9 @@ function visible({ revision, edits, locks }: Row) {
   return { revision, edits, locks };
 }
 function validated(k: Key, v: unknown) {
-  if (typeof v !== "string" || !v.trim() || v.length > limit(k)) return null;
-  if (k === "banner")
-    return /^https:\/\/off-route-presents\.netlify\.app\/content-images\/[a-f0-9]{24}\.(jpg|jpeg|png|webp|avif|gif)$/.test(
-      v,
-    )
-      ? v
-      : null;
-  if (!rich(k)) return v.trim().replace(/[\r\n]+/g, " ");
+  if (typeof v !== "string" || !v.trim() || v.length > fields[k].max)
+    return null;
+  if (!fields[k].rich) return v.trim().replace(/[\r\n]+/g, " ");
   const html = clean(v, {
     allowedTags: ["p", "strong", "em", "b", "i", "u", "s", "br", "a"],
     allowedAttributes: { a: ["href"] },
@@ -139,6 +127,8 @@ export async function POST(req: Request) {
       state: visible(row),
       ...(admin ? { editor: row.editor } : {}),
     });
+  if (b.action !== "reset" && !validKey(b.key))
+    return reply({ error: "Unknown field" }, 400);
   const key: Key = b.key;
   if (!admin && (b.action !== "save" || row.locks[key]))
     return reply(
@@ -159,9 +149,7 @@ export async function POST(req: Request) {
   if (b.action === "reset") {
     row.edits = {};
     row.locks = { ...base.locks };
-  } else if (typeof key !== "string" || !validKey(key))
-    return reply({ error: "Unknown field" }, 400);
-  else if (b.action === "lock" && typeof b.locked === "boolean")
+  } else if (b.action === "lock" && typeof b.locked === "boolean")
     row.locks[key] = b.locked;
   else if (b.action === "save") {
     const value = validated(key, b.value);
@@ -170,7 +158,8 @@ export async function POST(req: Request) {
         { error: "Enter valid content within the length limit." },
         400,
       );
-    row.edits[key] = value;
+    if (value === fields[key].value) delete row.edits[key];
+    else row.edits[key] = value;
   } else return reply({ error: "Unknown operation" }, 400);
   row.revision++;
   if (!(await db.write(b.id, row, etag)))

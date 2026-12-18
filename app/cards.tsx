@@ -14,13 +14,8 @@ import {
   ticket,
 } from "./catalog";
 import { Photo, Anchor } from "./ui";
-import { Text } from "./editor";
 function ItemLink({ item, kind }: { item: Item; kind: Kind }) {
-  return (
-    <a href={detail(kind, item)}>
-      <Text name={`name:${item.id}`} original={item.name} />
-    </a>
-  );
+  return <a href={detail(kind, item)}>{item.name}</a>;
 }
 export function DateTag({
   value,
@@ -137,11 +132,7 @@ export function ArtistCard({
           <ItemLink kind="artists" item={a} />
         </H>
         {a.genre && <p className="meta">{a.genre}</p>}
-        {a.summary && (
-          <p className="bio">
-            <Text name={`summary:${a.id}`} original={a.summary} />
-          </p>
-        )}
+        {a.summary && <p className="bio">{a.summary}</p>}
       </div>
     </article>
   );
@@ -179,11 +170,7 @@ export function PostCard({
         <H>
           <ItemLink kind="posts" item={post} />
         </H>
-        {post.summary && (
-          <p>
-            <Text name={`summary:${post.id}`} original={post.summary} />
-          </p>
-        )}
+        {post.summary && <p>{post.summary}</p>}
         <a className="rule-link" href={href}>
           Read the story
         </a>

@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { catalog, detail, meta, slugOK } from "../../catalog";
-import Editor from "../../editor";
 import Detail from "../../details";
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ section: string; slug: string }> };
@@ -29,8 +28,8 @@ export async function generateMetadata(props: Props) {
 }
 export default async function Page(props: Props) {
   return (
-    <Editor>
+    <main id="main">
       <Detail {...await find(props)} />
-    </Editor>
+    </main>
   );
 }

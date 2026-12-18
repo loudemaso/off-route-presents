@@ -1,5 +1,5 @@
 "use client";
-import { Logo, Photo as Picture } from "./ui";
+
 import dynamic from "next/dynamic";
 import {
   createContext,
@@ -9,28 +9,13 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import {
-  base,
-  fieldLabel,
-  limit,
-  rich,
-  type Key,
-  type Photo,
-  type State,
-  type Access,
-  type Values,
-} from "./fields";
+import { base, fields, type Key, type State, type Access } from "./fields";
 const Inline = dynamic(() => import("./inline"), {
   ssr: false,
   loading: () => <span>Opening editor…</span>,
 });
-const storageKey = "off-route-lab-" + process.env.LAB_DEPLOY;
+const storageKey = "off-route-page-copy-v2-" + process.env.LAB_DEPLOY;
 type Session = Access & { editor?: string; admin: boolean };
-type Props = {
-  initial?: Values;
-  photos?: Photo[];
-  children: ReactNode;
-};
 function Lock({ locked }: { locked: boolean }) {
   return (
     <svg
@@ -58,46 +43,104 @@ async function post(data: object) {
     throw Error("Preview unavailable. Reload to reconnect.");
   return { ...(await r.json()), status: r.status };
 }
-function photo(url: string, width: number) {
-  if (!url.startsWith("https://off-route-presents.netlify.app/content-images/"))
-    return url;
+type Controls = {
+  editing: boolean;
+  admin: boolean;
+  state: State;
+  active: Key | null;
+  busy: boolean;
+  begin: (field: Key) => void;
+  change: (value: string) => void;
+  toggle: (field: Key) => void;
+};
+const Context = createContext<Controls | null>(null);
+
+// Each component opts in only the static copy it owns. The same key is the
+// accessible button text, storage key and API permission boundary.
+export function Editable({
+  field,
+  as: Tag = "span",
+  id,
+}: {
+  field: Key;
+  as?: "span" | "em" | "p" | "h1" | "h2" | "div";
+  id?: string;
+}) {
+  const editor = useContext(Context);
+  const spec = fields[field];
+  const value = editor?.state.edits[field] ?? spec.value;
+  const body = spec.rich ? (
+    <div
+      className="formatted"
+      id={id}
+      dangerouslySetInnerHTML={{ __html: value }}
+    />
+  ) : (
+    <Tag id={id}>{value}</Tag>
+  );
+  if (!editor?.editing) return body;
+  const { admin, state, active, busy, begin, change, toggle } = editor;
+  const locked = !!state.locks[field];
+  const protectedField = locked && !admin;
+  const open = active === field;
+  const Box = Tag === "span" || Tag === "em" ? "span" : "div";
   return (
-    "https://off-route-presents.netlify.app/.netlify/images?url=" +
-    encodeURIComponent(new URL(url).pathname) +
-    "&w=" +
-    width +
-    "&fm=webp&q=82"
+    <Box
+      className={
+        "lab-field" +
+        (protectedField ? " protected" : "") +
+        (open ? " editing" : "")
+      }
+      data-field={field}
+      data-tag={Tag}
+    >
+      <span className="field-tools">
+        <button
+          type="button"
+          disabled={busy || protectedField || !!active}
+          onClick={() => begin(field)}
+        >
+          {field}
+        </button>
+        {admin ? (
+          <button
+            type="button"
+            className="lock"
+            aria-label={(locked ? "Unlock " : "Lock ") + field}
+            title={locked ? "Unlock for editor" : "Lock for editor"}
+            aria-pressed={locked}
+            disabled={busy || !!active}
+            onClick={() => toggle(field)}
+          >
+            <Lock locked={locked} />
+          </button>
+        ) : (
+          locked && (
+            <span role="img" title="Read only" aria-label="Locked">
+              <Lock locked />
+            </span>
+          )
+        )}
+      </span>
+      {open ? (
+        <Inline
+          key={field}
+          value={value}
+          formatted={spec.rich}
+          change={change}
+        />
+      ) : (
+        <Box className="target" onClick={() => begin(field)}>
+          {body}
+        </Box>
+      )}
+    </Box>
   );
 }
-type Tag = "div" | "h1" | "h2" | "p" | "span";
-type Tools = {
-  editing: boolean;
-  values: Values;
-  field: (k: Key, tag?: Tag, id?: string, original?: string) => ReactNode;
-  hero: ReactNode;
-};
-const Context = createContext<Tools | null>(null);
-export function Field({
-  name,
-  as = "h1",
-  id,
-  original = "",
-}: {
-  name: Key;
-  as?: Tag;
-  id?: string;
-  original?: string;
-}) {
-  return useContext(Context)!.field(name, as, id, original);
-}
-export function Text({ name, original }: { name: Key; original: string }) {
-  return useContext(Context)?.values[name] ?? original;
-}
-export function Hero() {
-  return useContext(Context)!.hero;
-}
-export default function Editor({ initial = {}, photos = [], children }: Props) {
-  const [session, setSession] = useState<Session | null>(null);
+export default function Editor({ children }: { children: ReactNode }) {
+  // undefined = connecting, null = fresh profile. Don't create a workspace
+  // on a page view. Allocate one on the first write or explicit invitation.
+  const [session, setSession] = useState<Session | null>();
   const [view, setView] = useState<"visitor" | "admin" | "editor">("visitor");
   const [state, setState] = useState<State>(base);
   const [active, setActive] = useState<Key | null>(null);
@@ -106,8 +149,8 @@ export default function Editor({ initial = {}, photos = [], children }: Props) {
   const [status, say] = useState("");
   const started = useRef(false);
   const editing = view !== "visitor",
-    admin = view === "admin" && session?.admin;
-  const values = { ...initial, ...state.edits };
+    owner = session === null || !!session?.admin,
+    admin = view === "admin" && owner;
   const token =
     view === "editor" && session?.admin ? session.editor : session?.token;
   const locked = (key: Key) => !!state.locks[key] && !admin;
@@ -127,13 +170,16 @@ export default function Editor({ initial = {}, photos = [], children }: Props) {
       }
       const guest = sessionStorage.getItem(storageKey);
       const saved = guest || localStorage.getItem(storageKey);
-      let access = saved ? JSON.parse(saved) : null;
-      let r = access ? await post({ ...access, action: "read" }) : null;
-      if (!r || (!guest && r.status === 404)) {
-        r = await post({ action: "create" });
-        if (r.error) throw Error(r.error);
-        access = { id: r.id, token: r.token };
-        localStorage.setItem(storageKey, JSON.stringify(access));
+      if (!saved) {
+        setSession(null);
+        return;
+      }
+      const access: Access = JSON.parse(saved);
+      const r = await post({ ...access, action: "read" });
+      if (!guest && r.status === 404) {
+        localStorage.removeItem(storageKey);
+        setSession(null);
+        return;
       }
       if (r.error) throw Error(r.error);
       setSession({ ...access, admin: r.admin, editor: r.editor });
@@ -170,8 +216,20 @@ export default function Editor({ initial = {}, photos = [], children }: Props) {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [active]);
+  async function workspace(): Promise<Session> {
+    if (session) return session;
+    if (session === undefined)
+      throw Error("Preview unavailable. Reload to reconnect.");
+    const r = await post({ action: "create" });
+    if (r.error) throw Error(r.error);
+    const access = { id: r.id, token: r.token };
+    localStorage.setItem(storageKey, JSON.stringify(access));
+    const created = { ...access, admin: true, editor: r.editor };
+    setSession(created);
+    return created;
+  }
   async function update(action: "lock" | "save" | "reset", key?: Key) {
-    if (!session || busy) return;
+    if (session === undefined || busy) return;
     if (
       action === "reset" &&
       !confirm("Discard all preview edits and restore the original locks?")
@@ -180,10 +238,15 @@ export default function Editor({ initial = {}, photos = [], children }: Props) {
     setBusy(true);
     say("");
     try {
+      if (action === "reset" && !session) {
+        say("Preview restored");
+        return;
+      }
+      const access = await workspace();
       const r = await post({
         action,
-        id: session.id,
-        token,
+        id: access.id,
+        token: view === "editor" && access.admin ? access.editor : access.token,
         revision: state.revision,
         key,
         ...(action === "lock" && key
@@ -198,7 +261,7 @@ export default function Editor({ initial = {}, photos = [], children }: Props) {
         return;
       }
       if (action === "lock" && key)
-        say(fieldLabel(key) + (r.state.locks[key] ? " locked" : " unlocked"));
+        say(key + (r.state.locks[key] ? " locked" : " unlocked"));
       else {
         setActive(null);
         say(action === "reset" ? "Preview restored" : "Saved to preview");
@@ -209,155 +272,45 @@ export default function Editor({ initial = {}, photos = [], children }: Props) {
       setBusy(false);
     }
   }
-  function begin(k: Key, original = "") {
+  function begin(k: Key) {
     if (!editing || active || busy || locked(k)) return;
     say("");
     setActive(k);
-    setDraft(values[k] ?? original);
+    setDraft(state.edits[k] ?? fields[k].value);
   }
-  function label(k: Key, original = "") {
-    if (!editing) return null;
-    const isLocked = !!state.locks[k];
-    return (
-      <div className="field-tools">
-        <button
-          disabled={busy || locked(k) || !!active}
-          onClick={() => begin(k, original)}
-        >
-          {fieldLabel(k)}
-        </button>
-        {admin ? (
-          <button
-            className="lock"
-            aria-label={(isLocked ? "Unlock " : "Lock ") + fieldLabel(k)}
-            title={isLocked ? "Unlock for editor" : "Lock for editor"}
-            disabled={busy || !!active}
-            onClick={() => update("lock", k)}
-          >
-            <Lock locked={isLocked} />
-          </button>
-        ) : (
-          isLocked && (
-            <span title="Read only" aria-label="Locked">
-              <Lock locked />
-            </span>
-          )
-        )}
-      </div>
-    );
-  }
-  function field(
-    k: Key,
-    Tag: Tag = "div",
-    id?: string,
-    original = "",
-  ): ReactNode {
-    const open = active === k;
-    const body = rich(k) ? (
-      <div
-        className="formatted"
-        dangerouslySetInnerHTML={{ __html: values[k] ?? original }}
-      />
-    ) : (
-      <Tag id={id}>{values[k] ?? original}</Tag>
-    );
-    if (!editing) return body;
-    return (
-      <div
-        className={
-          "lab-field " +
-          "field-" +
-          k.split(":")[0] +
-          (locked(k) ? " protected" : "") +
-          (open ? " editing" : "")
-        }
-        data-field={k}
-      >
-        {label(k, original)}
-        {open ? (
-          <Inline
-            key={k}
-            value={values[k] ?? original}
-            formatted={rich(k)}
-            change={setDraft}
-          />
-        ) : (
-          <div className="target" onClick={() => begin(k, original)}>
-            {body}
-          </div>
-        )}
-      </div>
-    );
-  }
-  const banner = active === "banner" ? draft : values.banner || "";
-  const photoURL = photos.some((p) => p.url === banner)
-    ? banner
-    : initial.banner || "";
   async function copyLink() {
+    if (!admin || busy) return;
+    setBusy(true);
     try {
+      const access = await workspace();
       await navigator.clipboard.writeText(
         location.origin +
           location.pathname +
           "#editor=" +
-          session!.id +
+          access.id +
           "." +
-          session!.editor,
+          access.editor,
       );
       say("Editor link copied");
     } catch {
-      say("Clipboard unavailable. Use the Editor view here.");
+      say("Could not copy the link. Use the Editor view here.");
+    } finally {
+      setBusy(false);
     }
   }
-  const hero = initial.banner ? (
-    <section className="hero">
-      <Picture
-        className="crowd"
-        item={{
-          image: photoURL,
-          alt:
-            photos.find((p) => p.url === photoURL)?.alt ||
-            "A crowd under amber lights at an outdoor electronic show",
-        }}
-        eager
-        widths={[768, 1280, 1920]}
-        sizes="(max-width: 700px) 180vw, 100vw"
-      />
-      <div className="wash" />
-      <div className="wrap hero-inner">
-        <div className="hero-copy">
-          <Logo hero />
-          {editing && <div className="banner-tool">{label("banner")}</div>}
-          {active === "banner" && (
-            <div className="photo-list">
-              {photos.map((p) => (
-                <button
-                  key={p.url}
-                  type="button"
-                  aria-pressed={p.url === draft}
-                  onClick={() => setDraft(p.url)}
-                >
-                  <img src={photo(p.url, 200)} alt={p.alt} />
-                </button>
-              ))}
-            </div>
-          )}
-          {editing ? (
-            <div className="lab-headline">
-              {field("tagline", "span")}
-              {field("accent", "span")}
-            </div>
-          ) : (
-            <h1>
-              {values.tagline} <em>{values.accent}</em>
-            </h1>
-          )}
-          {field("sub", "p")}
-        </div>
-      </div>
-    </section>
-  ) : null;
   return (
-    <Context.Provider value={{ editing, values, field, hero }}>
+    <Context.Provider
+      value={{
+        editing,
+        admin,
+        state,
+        active,
+        busy,
+        begin,
+        change: setDraft,
+        toggle: (field) => update("lock", field),
+      }}
+    >
       <main id="main" className={editing ? "lab-edit" : undefined}>
         {children}
       </main>
@@ -369,8 +322,7 @@ export default function Editor({ initial = {}, photos = [], children }: Props) {
           {active ? (
             <>
               <span>
-                {fieldLabel(active)}{" "}
-                {active !== "banner" && draft.length + " / " + limit(active)}
+                {active} {draft.length + " / " + fields[active].max}
               </span>
               <button
                 disabled={busy}
@@ -387,14 +339,14 @@ export default function Editor({ initial = {}, photos = [], children }: Props) {
                   busy ||
                   locked(active) ||
                   !draft.trim() ||
-                  draft.length > limit(active)
+                  draft.length > fields[active].max
                 }
                 onClick={() => update("save", active)}
               >
                 {busy ? "Saving…" : "Save preview"}
               </button>
             </>
-          ) : session ? (
+          ) : session !== undefined ? (
             <>
               <select
                 aria-label="View as"
@@ -406,7 +358,7 @@ export default function Editor({ initial = {}, photos = [], children }: Props) {
                 }}
               >
                 <option value="visitor">Visitor</option>
-                {session.admin && <option value="admin">Admin · Lou</option>}
+                {owner && <option value="admin">Admin · Lou</option>}
                 <option value="editor">Editor · Brie</option>
               </select>
               {admin && (
@@ -424,9 +376,7 @@ export default function Editor({ initial = {}, photos = [], children }: Props) {
                 disabled={busy}
                 onClick={() => {
                   say("");
-                  setView(
-                    editing ? "visitor" : session.admin ? "admin" : "editor",
-                  );
+                  setView(editing ? "visitor" : owner ? "admin" : "editor");
                 }}
               >
                 {editing ? "Done" : "Edit page"}

@@ -35,8 +35,7 @@ body:has(.lab-bar) {
 .lab-bar button,
 .lab-bar select,
 .field-tools button,
-.field-tools > span,
-.photo-list button {
+.field-tools > span {
   border: none;
   background: none;
   color: inherit;
@@ -81,6 +80,7 @@ body:has(.lab-bar) {
   min-width: 0;
 }
 .field-tools {
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   margin: 0 0 0.45rem;
@@ -90,6 +90,18 @@ body:has(.lab-bar) {
   font:
     650 14px/1 Figtree,
     sans-serif;
+}
+.field-tools button:first-child,
+.lab-inner span,
+.lab-status {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.field-tools button:first-child {
+  font:
+    600 13px/1.3 ui-monospace,
+    monospace;
+  padding: 0.35rem 0.65rem;
 }
 .field-tools button:disabled {
   cursor: default;
@@ -130,7 +142,7 @@ body:has(.lab-bar) {
 .lab-edit .hero-copy {
   width: min(100%, 62rem);
 }
-.lab-headline {
+.lab-edit .hero h1 {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -140,23 +152,20 @@ body:has(.lab-bar) {
     serif;
   margin: 0.75rem 0;
 }
-.lab-headline .field-accent {
+.lab-edit .hero [data-tag="em"] {
   color: #ff884c;
 }
-.lab-field.field-sub {
+.lab-field[data-field="homepage.hero.description"] {
   margin: 1rem auto 0;
   max-width: 40ch;
 }
-.lab-field.field-sub p {
+.lab-field[data-field="homepage.hero.description"] p {
   margin: 0 auto;
 }
 .lab-field .target > * {
   margin-top: 0;
 }
-.lab-field.field-heading .puck-wrap,
-.lab-field.field-founder .puck-wrap,
-.lab-field.field-collective .puck-wrap,
-.lab-field.field-signup .puck-wrap {
+.lab-field[data-tag="h2"] .puck-wrap {
   font:
     400 clamp(1.625rem, 2.65vw, 2.625rem)/1.08 Shrikhand,
     serif;
@@ -164,13 +173,8 @@ body:has(.lab-bar) {
 .lab-edit .brand-story {
   align-items: start;
 }
-.lab-edit .founder .lab-field.field-founder,
-.lab-edit .collective .lab-field.field-collective {
-  display: block;
-  padding: 0;
-}
 .collective .wrap > .formatted,
-.lab-field.field-intro {
+.lab-field[data-field="homepage.collective.body"] {
   max-width: 60ch;
   margin: 1rem 0 var(--gap);
   font-size: 1.2rem;
@@ -195,25 +199,15 @@ body:has(.lab-bar) {
   min-height: 0;
   padding: 0;
 }
-.photo-list {
-  display: flex;
-  max-width: 80vw;
-  gap: 0.5rem;
-  overflow-x: auto;
-  margin: auto;
-  padding: 0.5rem;
+.lab-edit .hero h1 .lab-field,
+.lab-edit .hero h1 .target {
+  display: block;
 }
-.photo-list button {
-  padding: 0;
-  flex: 0 0 5rem;
+.lab-edit .hero h1 .lab-field {
+  max-width: 100%;
 }
-.photo-list button[aria-pressed="true"] {
-  outline: 3px solid var(--orange);
-}
-.photo-list img {
-  width: 5rem;
-  height: 4rem;
-  object-fit: cover;
+.lab-edit .section-head {
+  flex-wrap: wrap;
 }
 @media (max-width: 760px) {
   .lab-inner b {
@@ -239,8 +233,9 @@ body:has(.lab-bar) {
   .lab-field .field-tools {
     vertical-align: top;
   }
-  .lab-headline {
+  .lab-edit .hero h1 {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .lab-field .puck-wrap .Puck {
@@ -251,7 +246,7 @@ body:has(.lab-bar) {
 .lab-field .puck-wrap [contenteditable]:focus {
   outline: none;
 }
-.lab-field.field-sub .puck-wrap {
+.lab-field[data-field="homepage.hero.description"] .puck-wrap {
   font-size: clamp(1.125rem, 1.46vw, 1.375rem);
 }
 .lab-field .puck-wrap [data-puck-component] {

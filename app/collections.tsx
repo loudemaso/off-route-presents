@@ -1,6 +1,6 @@
 import { type Catalog, roster, past, eventOrder, postOrder } from "./catalog";
 import { ArtistCard, PostCard, EventCard } from "./cards";
-import { Field } from "./editor";
+import { Editable } from "./editor";
 export function Events({ c }: { c: Catalog }) {
   const upcoming = c.events.filter((e) => !past(e)).sort(eventOrder),
     archive = c.events
@@ -14,9 +14,8 @@ export function Events({ c }: { c: Catalog }) {
         aria-labelledby="upcoming-events"
       >
         <div className="wrap">
-          <Field
-            name="upcoming"
-            original="Upcoming Events"
+          <Editable
+            field="events.upcoming.title"
             as="h2"
             id="upcoming-events"
           />
@@ -33,7 +32,7 @@ export function Events({ c }: { c: Catalog }) {
       </section>
       <section className="paper block archive" aria-labelledby="past-events">
         <div className="wrap">
-          <Field name="past" original="Past Events" as="h2" id="past-events" />
+          <Editable field="events.past.title" as="h2" id="past-events" />
           {archive.length ? (
             <div className="show-grid">
               {archive.map((show) => (

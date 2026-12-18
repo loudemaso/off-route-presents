@@ -1,9 +1,5 @@
 import { cache } from "react";
-import {
-  fetchPublishedCatalog,
-  SITE_ORIGIN,
-  CONTENT_ORIGIN,
-} from "../shared-catalog.mjs";
+import { fetchPublishedCatalog, SITE_ORIGIN } from "../shared-catalog.mjs";
 import { cardPath } from "../share-card.mjs";
 import type { Metadata } from "next";
 export type Kind = "events" | "artists" | "posts";
@@ -90,11 +86,16 @@ export const catalog = cache(async (): Promise<Catalog> => {
 });
 export const stage = "/Resources/Placeholders/forest-dance-floor.webp";
 export function banner(c: Catalog) {
-  return (
-    c.gallery
-      .filter((m) => m.homepageBanner && m.image && !m.video)
-      .sort((a, b) => a.id.localeCompare(b.id))[0]?.image || stage
-  );
+  const selected = c.gallery
+    .filter((m) => m.homepageBanner && m.image && !m.video)
+    .sort((a, b) => a.id.localeCompare(b.id))[0];
+  return {
+    image: selected?.image || stage,
+    alt:
+      selected?.alt ||
+      selected?.name ||
+      "A crowd under amber lights at an outdoor electronic show",
+  };
 }
 const zone = "America/Denver";
 export const dayFormat = new Intl.DateTimeFormat("en-CA", {
@@ -150,18 +151,6 @@ export function roster(c: Catalog) {
       rank(a) - rank(b) ||
       a.name.localeCompare(b.name) ||
       a.id.localeCompare(b.id),
-  );
-}
-export function photos(c: Catalog) {
-  const gallery = c.gallery
-    .filter((p) => !p.video && p.image)
-    .sort((a, b) => a.id.localeCompare(b.id));
-  return Array.from(
-    new Map(
-      [...gallery, ...c.artists, ...c.events, ...c.posts]
-        .filter((p) => p.image?.startsWith(CONTENT_ORIGIN + "/content-images/"))
-        .map((p) => [p.image!, { url: p.image!, alt: p.alt || p.name }]),
-    ).values(),
   );
 }
 const descriptions: Record<string, string> = {

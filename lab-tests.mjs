@@ -32,14 +32,17 @@ test("workspace isolation, role enforcement, stale drafts and reset", async () =
   const editor = { id: r.id, token: r.editor };
   const save = {
     action: "save",
-    key: "about",
+    key: "homepage.about.body",
     value: "<p>hello <strong>there</strong></p>",
     revision: 0,
   };
   await call(save, 401);
   await call({ ...editor, action: "reset" }, 403);
-  await call({ ...editor, action: "lock", key: "heading", locked: true }, 403);
-  await call({ ...editor, ...save, key: "tagline" }, 403);
+  await call(
+    { ...editor, action: "lock", key: "homepage.about.title", locked: true },
+    403,
+  );
+  await call({ ...editor, ...save, key: "homepage.hero.title" }, 403);
   await call({ ...editor, ...save, key: "layout" }, 400);
   await call(
     { ...editor, ...save, key: "banner", value: "https://example.com" },
@@ -48,35 +51,35 @@ test("workspace isolation, role enforcement, stale drafts and reset", async () =
   const changed = await call({
     ...admin,
     action: "lock",
-    key: "about",
+    key: "homepage.about.body",
     locked: true,
     revision: 0,
   });
-  assert.equal(changed.state.locks.about, true);
+  assert.equal(changed.state.locks["homepage.about.body"], true);
   await call({ ...editor, ...save }, 403);
-  await call({ ...editor, ...save, key: "heading" }, 409);
+  await call({ ...editor, ...save, key: "homepage.about.title" }, 409);
   await call({
     ...editor,
     ...save,
-    key: "heading",
+    key: "homepage.about.title",
     revision: 1,
     value: "Hello",
   });
   const unlocked = await call({
     ...admin,
     action: "lock",
-    key: "about",
+    key: "homepage.about.body",
     locked: false,
     revision: 2,
   });
-  assert.equal(unlocked.state.edits.heading, "Hello");
+  assert.equal(unlocked.state.edits["homepage.about.title"], "Hello");
   const result = await call({
     ...editor,
     ...save,
     revision: 3,
     value: save.value + "<script>bad()</script>",
   });
-  assert.equal(result.state.edits.about, save.value);
+  assert.equal(result.state.edits["homepage.about.body"], save.value);
   const seen = await call({ ...editor, action: "read" });
   assert.deepEqual(Object.keys(seen).sort(), ["admin", "state"]);
   assert.equal(seen.admin, false);
@@ -118,7 +121,13 @@ test("public sitemap, detail routes and canonical metadata stay on the React sit
     );
     assert.match(html, /property="og:image"/);
     assert.match(html, /id="main"/);
-    assert.match(html, /class="lab-bar"/);
+    if (path.split("/").filter(Boolean).length === 2) {
+      assert.doesNotMatch(
+        html,
+        /class="lab-bar"|Preview controls|data-field=/,
+        path,
+      );
+    } else assert.match(html, /class="lab-bar"/, path);
     assert.doesNotMatch(
       html,
       /src="\/(menu|gallery|newsletter|account-banner)\.js"/,
@@ -154,28 +163,87 @@ test("account, upload, receipt, branded 404 and production boundaries", async ()
     assert.match(await res.text(), /Lost the trail/);
   }
 });
-test("individual title locks are scoped to the record, not the page type", async () => {
+test("only explicitly declared page keys can be saved or locked", async () => {
+  const { fields, validKey } = await import("./app/fields.ts");
   const row = await call({ action: "create" });
-  const key = "name:one";
+  const auth = { id: row.id, token: row.token, revision: 0 };
+  assert.deepEqual(row.state.edits, {});
+  for (const key of Object.keys(fields)) {
+    assert.match(key, /^[a-z]+\.[a-z]+\.[a-z]+$/);
+    assert.ok(validKey(key));
+  }
+  for (const key of [
+    "tagline",
+    "about",
+    "banner",
+    "name:one",
+    "summary:two",
+    "artists.one.name",
+    "homepage.hero.image",
+    "homepage.artists.title.extra",
+    "__proto__",
+    "constructor",
+    ["homepage.hero.title"],
+    null,
+  ]) {
+    assert.equal(validKey(key), false);
+    await call({ ...auth, action: "save", key, value: "Changed" }, 400);
+    await call({ ...auth, action: "lock", key, locked: true }, 400);
+  }
+  const current = await call({ ...auth, action: "read" });
+  assert.deepEqual(current.state, row.state);
+});
+test("an opt-in homepage heading has its own value and lock, separate from the listing", async () => {
+  const row = await call({ action: "create" });
+  const home = "homepage.artists.title",
+    listing = "artists.hero.title";
+  const admin = { id: row.id, token: row.token },
+    editor = { id: row.id, token: row.editor };
+  const save = { action: "save", key: home, value: "Our roster" };
   await call({
+    ...admin,
     action: "lock",
-    key,
-    token: row.token,
-    id: row.id,
-    revision: 0,
+    key: home,
     locked: true,
+    revision: 0,
   });
-  const save = {
-    action: "save",
-    token: row.editor,
-    id: row.id,
-    value: "New title",
-    revision: 1,
-  };
-  await call({ ...save, key }, 403);
-  await call({ ...save, key: "name:invalid:key" }, 400);
-  const updated = await call({ ...save, key: "name:two" });
-  assert.deepEqual(updated.state.edits, { "name:two": "New title" });
+  await call({ ...editor, ...save, revision: 1 }, 403);
+  await call({ ...admin, ...save, revision: 1 });
+  const updated = await call({
+    ...editor,
+    ...save,
+    key: listing,
+    value: "Artists we love",
+    revision: 2,
+  });
+  assert.deepEqual(updated.state.edits, {
+    [home]: "Our roster",
+    [listing]: "Artists we love",
+  });
+  const restored = await call({
+    ...admin,
+    ...save,
+    value: "Artists",
+    revision: 3,
+  });
+  assert.deepEqual(restored.state.edits, { [listing]: "Artists we love" });
+  assert.equal(restored.state.locks[home], true);
+});
+test("the banner follows Notion and ignores video records", async () => {
+  const { banner, stage } = await import("./app/catalog.ts");
+  const gallery = [
+    { id: "a", image: "/video.jpg", video: "movie", homepageBanner: true },
+    {
+      id: "b",
+      image: "/cover.jpg",
+      alt: "Show",
+      homepageBanner: true,
+      hideFromGallery: true,
+    },
+  ];
+  assert.deepEqual(banner({ gallery }), { image: "/cover.jpg", alt: "Show" });
+  gallery[1].homepageBanner = false;
+  assert.equal(banner({ gallery }).image, stage);
 });
 test("Denver dates, ticket rules, missing dates and artist ordering", async () => {
   const { dayFormat, past, ticket, eventOrder, roster } =

@@ -20,7 +20,7 @@ export default function Gallery({
             (x) =>
               media[k]?.includes(x.id) && x.name.trim() && slugOK.test(x.slug),
           )
-          .map((x) => ({ name: x.name, href: detail(k, x), id: x.id }));
+          .map((x) => ({ name: x.name, href: detail(k, x) }));
         return links.length
           ? [{ label: k[0].toUpperCase() + k.slice(1), links }]
           : [];

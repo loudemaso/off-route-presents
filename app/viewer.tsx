@@ -2,14 +2,13 @@
 import { type CSSProperties, useRef, useState } from "react";
 import type { Media } from "./catalog";
 import { Photo } from "./ui";
-import { Text } from "./editor";
 type Tile = Pick<
   Media,
   "id" | "name" | "image" | "imageHeight" | "imageWidth" | "credit" | "video"
 > & {
   related: {
     label: string;
-    links: { name: string; id: string; href: string }[];
+    links: { name: string; href: string }[];
   }[];
 };
 export default function Viewer({
@@ -185,12 +184,7 @@ export default function Viewer({
                     <ul>
                       {group.links.map((link) => (
                         <li key={link.href}>
-                          <a href={link.href}>
-                            <Text
-                              name={`name:${link.id}`}
-                              original={link.name}
-                            />
-                          </a>
+                          <a href={link.href}>{link.name}</a>
                         </li>
                       ))}
                     </ul>

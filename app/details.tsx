@@ -22,7 +22,6 @@ import {
   PostMeta,
 } from "./cards";
 import { Anchor, Photo, email, external } from "./ui";
-import { Field } from "./editor";
 import Gallery from "./gallery";
 function Prose({ item }: { item: Item }) {
   // The published Notion body is already validated and serialized by the publisher.
@@ -211,13 +210,11 @@ export default function Detail({
           <a className="back" href={"/" + kind + "/"}>
             All {kind}
           </a>
-          <Field name={`name:${item.id}`} original={item.name} />
+          <h1>{item.name}</h1>
           {kind === "artists" && (item.genre || item.home) ? (
             <p>{[item.genre, item.home].filter(Boolean).join(" · ")}</p>
           ) : null}
-          {kind === "posts" && item.summary ? (
-            <Field name={`summary:${item.id}`} as="p" original={item.summary} />
-          ) : null}
+          {kind === "posts" && item.summary ? <p>{item.summary}</p> : null}
         </div>
       </section>
       {kind === "events" ? (
