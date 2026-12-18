@@ -1,4 +1,5 @@
 "use client";
+import { usePicture } from "./content/image";
 import { useRef, useState, useLayoutEffect } from "react";
 import {
   fields,
@@ -10,7 +11,7 @@ import {
 } from "./fields";
 
 // Re-encode on device before saving. Original files and EXIF data never
-// enter the preview. Keep all six images together below the response limit.
+// enter the preview. Keep uploads small before sending them to object storage.
 async function resize(file: File, logo: boolean) {
   if (
     !/^image\/(jpeg|png|webp|heic|heif|avif)$/i.test(file.type) ||
@@ -48,14 +49,23 @@ async function resize(file: File, logo: boolean) {
 
 type Options = {
   field: Key;
+  originalValue: string;
   draft: string;
   change: (next: string) => void;
   working: (value: boolean) => void;
   busy: boolean;
 };
-function Picture({ field, draft, change, working, busy }: Options) {
-  const original: PictureValue = JSON.parse(fields[field].value);
+function Picture({
+  originalValue,
+  field,
+  draft,
+  change,
+  working,
+  busy,
+}: Options) {
+  const original: PictureValue = JSON.parse(originalValue);
   const value: PictureValue = JSON.parse(draft);
+  const preview = usePicture(field, value.src);
   const [error, setError] = useState("");
   const picker = useRef<HTMLInputElement>(null);
   const logo = field.endsWith(".logo");
@@ -78,7 +88,7 @@ function Picture({ field, draft, change, working, busy }: Options) {
   return (
     <>
       <div className="photo-row">
-        <img alt="" src={value.src} />
+        <img alt="" src={preview} />
         <input
           type="file"
           hidden
@@ -104,7 +114,7 @@ function Picture({ field, draft, change, working, busy }: Options) {
             disabled={busy}
             onClick={() => {
               setError("");
-              change(fields[field].value);
+              change(originalValue);
             }}
           >
             Original

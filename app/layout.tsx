@@ -1,5 +1,5 @@
 import "./lab.css";
-import { instances } from "./fields";
+import { contentService } from "./content/service";
 import Editor, { Editable } from "./editor";
 import { AccountProvider } from "./identity";
 import Header from "./header";
@@ -16,7 +16,7 @@ export const metadata = {
   },
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
-  const footer = instances["global.footer"];
+  const footer = contentService.component("global.footer");
   return (
     <html lang="en">
       <head>

@@ -425,7 +425,11 @@ export function validDestination(raw: string) {
   }
 }
 
-export function compoundValue(key: Key, raw: string) {
+export function compoundValue(
+  key: Key,
+  raw: string,
+  original = fields[key].value,
+) {
   const spec = fields[key];
   if (raw.length > spec.max) return null;
   try {
@@ -447,7 +451,8 @@ export function compoundValue(key: Key, raw: string) {
       v.alt.length <= 240 &&
       typeof v.credit === "string" &&
       v.credit.length <= 120 &&
-      (v.src === JSON.parse(spec.value).src ||
+      (v.src === JSON.parse(original).src ||
+        /^media:[0-9a-f]{64}$/.test(v.src) ||
         /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(
           v.src,
         ))
@@ -462,3 +467,13 @@ export function compoundValue(key: Key, raw: string) {
   }
   return null;
 }
+export const extraFields = fieldKeys.filter(
+  (k) =>
+    k.startsWith("gallery.viewer.") ||
+    k.endsWith(".empty") ||
+    k.endsWith(".success") ||
+    k === "artists.roster.contact" ||
+    k.startsWith("error.") ||
+    k.startsWith("missing.") ||
+    k.startsWith("receipt."),
+);

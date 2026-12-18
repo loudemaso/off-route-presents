@@ -1,5 +1,5 @@
 import { NetlifyDB } from "@netlify/database-dev";
-import { site, fields, components, fieldKeys, base } from "../app/fields.ts";
+import { site, fields, components, fieldKeys } from "../app/fields.ts";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -46,10 +46,14 @@ try {
   const before = await snapshot();
   await db.applyMigrations(folder);
   const { readdir } = await import("node:fs/promises");
+  const registered = new Map();
   for (let f of (await readdir(folder))
     .sort()
     .filter((f) => f.endsWith("_register_components.sql"))) {
     const text = await readFile(folder + "/" + f, "utf8");
+    for (const row of JSON.parse(text.split("$registry$")[1])) {
+      if (!registered.has(row.field_key)) registered.set(row.field_key, row);
+    }
     await db.exec(text);
     await db.exec(text);
   }
@@ -79,13 +83,13 @@ try {
         r.source,
       ],
       [
-        f.value,
+        registered.get(key).default_value,
         f.kind,
-        !!base.locks[key],
+        registered.get(key).default_locked,
         f.instance,
         f.type,
         f.property,
-        f.max,
+        registered.get(key).max_length,
         "static",
       ],
       key,

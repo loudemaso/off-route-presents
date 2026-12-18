@@ -40,7 +40,16 @@ for (const field_key of fieldKeys) {
   };
   const old = prior.get(field_key);
   if (old) {
-    for (const prop of Object.keys(next))
+    // Existing copy and starting locks belong to Postgres. Limits belong to
+    // TypeScript. Only changes to identity or storage format need a migration.
+    for (const prop of [
+      "site_id",
+      "instance_id",
+      "component_type",
+      "property_name",
+      "kind",
+      "source",
+    ])
       if (old[prop] !== next[prop])
         throw Error(
           "Registered " +

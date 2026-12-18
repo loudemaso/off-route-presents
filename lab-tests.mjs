@@ -55,7 +55,7 @@ test("workspace isolation, role enforcement, stale reset protection and reset", 
     locked: true,
     revision: 0,
   });
-  assert.equal(changed.state.locks["homepage.about.body"], true);
+  assert.equal(changed.patch.locked, true);
   await call({ ...editor, ...save }, 403);
   await call({ ...admin, action: "reset", revision: 0 }, 409);
   await call({
@@ -72,14 +72,19 @@ test("workspace isolation, role enforcement, stale reset protection and reset", 
     locked: false,
     revision: 2,
   });
-  assert.equal(unlocked.state.edits["homepage.about.title"], "Hello");
+  assert.equal(
+    (await call({ ...admin, action: "read" })).state.edits[
+      "homepage.about.title"
+    ],
+    "Hello",
+  );
   const result = await call({
     ...editor,
     ...save,
     revision: 3,
     value: save.value + "<script>bad()</script>",
   });
-  assert.equal(result.state.edits["homepage.about.body"], save.value);
+  assert.equal(result.patch.edit, save.value);
   const seen = await call({ ...editor, action: "read" });
   assert.deepEqual(Object.keys(seen).sort(), ["admin", "state"]);
   assert.equal(seen.admin, false);
@@ -97,7 +102,7 @@ test("native copy stays plain and rich paragraphs retain only supported formatti
   const key = "homepage.newsletter.description";
   await call({ ...save, key, value: "x".repeat(321) }, 400);
   const plain = await call({ ...save, key, value: "  Shows\n& <friends>  " });
-  assert.equal(plain.state.edits[key], "Shows & <friends>");
+  assert.equal(plain.patch.edit, "Shows & <friends>");
 
   const body = { ...save, key: "homepage.founder.body", revision: 1 };
   await call({ ...body, value: "<p><br></p>" }, 400);
@@ -108,7 +113,7 @@ test("native copy stays plain and rich paragraphs retain only supported formatti
     ...body,
     value: html + '<p><a href="javascript:void(0)">Text</a><img src="x"></p>',
   });
-  assert.equal(rich.state.edits[body.key], html + "<p><a>Text</a></p>");
+  assert.equal(rich.patch.edit, html + "<p><a>Text</a></p>");
 });
 
 test("public sitemap, detail routes and canonical metadata stay on the React site", async () => {
@@ -242,7 +247,7 @@ test("an opt-in homepage heading has its own value and lock, separate from the l
     value: "Artists we love",
     revision: 2,
   });
-  assert.deepEqual(updated.state.edits, {
+  assert.deepEqual((await call({ ...editor, action: "read" })).state.edits, {
     [home]: "Our roster",
     [listing]: "Artists we love",
   });
@@ -252,8 +257,10 @@ test("an opt-in homepage heading has its own value and lock, separate from the l
     value: "Artists",
     revision: 3,
   });
-  assert.deepEqual(restored.state.edits, { [listing]: "Artists we love" });
-  assert.equal(restored.state.locks[home], true);
+  assert.deepEqual((await call({ ...admin, action: "read" })).state.edits, {
+    [listing]: "Artists we love",
+  });
+  assert.equal(restored.patch.locked, true);
 });
 test("the banner follows Notion and ignores video records", async () => {
   const { banner, stage } = await import("./app/catalog.ts");
@@ -380,8 +387,13 @@ test("last accepted field save wins and never replaces locks or sibling fields",
     locked: true,
   });
   const result = await call(edit);
-  assert.equal(result.state.edits[key], "Brie");
-  assert.equal(result.state.locks["homepage.about.body"], true);
+  assert.equal(result.patch.edit, "Brie");
+  assert.equal(
+    (await call({ id, token, action: "read" })).state.locks[
+      "homepage.about.body"
+    ],
+    true,
+  );
   const other = [
     "homepage.artists.title",
     "homepage.hero.description",
@@ -393,10 +405,10 @@ test("last accepted field save wins and never replaces locks or sibling fields",
     assert.equal(saved.state.edits[name], "Brie");
   await call({ ...edit, token, action: "lock", locked: true });
   const denied = await call({ ...edit, value: "Should be refused" }, 403);
-  assert.equal(denied.state.edits[key], "Brie");
+  assert.equal(denied.patch.edit, "Brie");
   await call({ ...edit, token, action: "lock", locked: false });
   assert.equal(
-    (await call({ ...edit, value: "After unlock" })).state.edits[key],
+    (await call({ ...edit, value: "After unlock" })).patch.edit,
     "After unlock",
   );
 });
@@ -500,8 +512,13 @@ test("links and pictures validate both parts and enforce editor locks", async ()
     url: "mailto:hello@example.org",
   });
   const changed = await call({ ...save, value });
-  assert.equal(changed.state.edits[key], value);
-  assert.equal(changed.state.edits["collective.jacob.email"], undefined);
+  assert.equal(changed.patch.edit, value);
+  assert.equal(
+    (await call({ id, token, action: "read" })).state.edits[
+      "collective.jacob.email"
+    ],
+    undefined,
+  );
   await call({ ...save, action: "lock", token, locked: true });
   await call({ ...save, value }, 403);
   const photo = "homepage.founder.photo";
@@ -630,9 +647,94 @@ test("group locks compose, are server enforced, and never erase saved Fields or 
     id,
     token,
     action: "reset",
-    revision: locked.state.revision,
+    revision: locked.patch.revision,
   });
   assert.deepEqual(reset.state.groups, {});
   assert.equal(reset.state.locks["homepage.hero.title"], true);
   await save(key);
+});
+
+test("page reads include only the requested Fields and edits never echo sibling values", async () => {
+  const keys = ["homepage.about.title", "footer.brand.tagline"];
+  const { id, token, state } = await call({ action: "create", keys });
+  assert.deepEqual(Object.keys(state.defaults).sort(), [...keys].sort());
+  await call({
+    id,
+    token,
+    action: "save",
+    key: "contact.hero.title",
+    value: "PRIVATE SIBLING",
+  });
+  const partial = await call({ id, token, action: "read", keys });
+  assert.deepEqual(partial.state.edits, {});
+  const r = await call({
+    id,
+    token,
+    action: "save",
+    key: keys[0],
+    value: "Short",
+  });
+  assert.deepEqual(r, {
+    patch: {
+      key: keys[0],
+      revision: 2,
+      edit: "Short",
+      locked: null,
+      groups: {},
+    },
+  });
+  await call({ id, token, action: "read", keys: ["events.card.tickets"] }, 400);
+});
+
+test("image bytes are private, reusable on metadata edits and absent from page reads and history payloads", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const data = await readFile("public/Resources/Brand/lou-demaso.webp");
+  const key = "collective.lou.photo";
+  const { id, token, editor } = await call({ action: "create", keys: [key] });
+  const save = { action: "save", id, token: editor, key };
+  const initial = {
+    alt: "Lou",
+    credit: "Test",
+    src: "data:image/webp;base64," + data.toString("base64"),
+  };
+  const result = await call({ ...save, value: JSON.stringify(initial) });
+  const photo = JSON.parse(result.patch.edit);
+  assert.match(photo.src, /^media:[a-f0-9]{64}$/);
+  assert.ok(JSON.stringify(result).length < 512);
+  const request = { action: "media", id, token, key, src: photo.src };
+  const media = async () =>
+    fetch(origin + "/api/preview", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(request),
+    });
+  const file = await media();
+  assert.equal(file.headers.get("Content-Type"), "image/webp");
+  assert.deepEqual(Buffer.from(await file.arrayBuffer()), data);
+  await call({ ...request, token: crypto.randomUUID() }, 403);
+  await call({ ...request, key: "collective.jacob.photo" }, 404);
+  const other = await call({ action: "create", keys: [] });
+  await call({ ...request, id: other.id, token: other.token }, 404);
+  await call(
+    { ...save, id: other.id, token: other.token, value: result.patch.edit },
+    400,
+  );
+  const change = await call({
+    ...save,
+    value: JSON.stringify({ ...photo, credit: "New" }),
+  });
+  assert.equal(JSON.parse(change.patch.edit).src, photo.src);
+  const read = await call({ action: "read", id, token, keys: [key] });
+  assert.deepEqual(JSON.parse(read.state.edits[key]), {
+    ...photo,
+    credit: "New",
+  });
+  const patch = await call({
+    ...save,
+    key: "homepage.about.title",
+    value: "Hello",
+  });
+  assert.ok(JSON.stringify(patch).length < 256);
+  await call({ ...save, value: read.state.defaults[key] });
+  await call(request, 404);
 });

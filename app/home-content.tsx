@@ -1,5 +1,6 @@
-import { instances, people } from "./fields";
-const portrait = instances["homepage.founder"].keys;
+import { people } from "./fields";
+import { contentService } from "./content/service";
+const portrait = contentService.component("homepage.founder").keys;
 import { Editable } from "./editor";
 export function Portrait() {
   return (
@@ -32,7 +33,12 @@ export function Portrait() {
     </figure>
   );
 }
-function PersonCard({ card }: { card: (typeof people)[number] }) {
+function PersonCard({
+  contentId,
+}: {
+  contentId: (typeof people)[number]["id"];
+}) {
+  const card = contentService.component(contentId);
   const { keys, linkKeys } = card;
   return (
     <article data-component={card.id}>
@@ -52,7 +58,7 @@ export function Collaborators() {
   return (
     <div className="collaborators">
       {people.map((card) => (
-        <PersonCard key={card.id} card={card} />
+        <PersonCard key={card.id} contentId={card.id} />
       ))}
     </div>
   );

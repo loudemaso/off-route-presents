@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useId } from "react";
+import { extraFields } from "./fields";
 import { usePathname } from "next/navigation";
 import {
   fields,
@@ -376,26 +377,15 @@ function Profile({
                     }}
                   >
                     <option value="">Choose…</option>
-                    {(Object.keys(fields) as Key[])
-                      .filter(
-                        (k) =>
-                          k.startsWith("gallery.viewer.") ||
-                          k.endsWith(".empty") ||
-                          k.endsWith(".success") ||
-                          k === "artists.roster.contact" ||
-                          k.startsWith("error.") ||
-                          k.startsWith("missing.") ||
-                          k.startsWith("receipt."),
-                      )
-                      .map((k) => (
-                        <option
-                          key={k}
-                          value={k}
-                          disabled={p.view !== "admin" && isLocked(p.policy, k)}
-                        >
-                          {k}
-                        </option>
-                      ))}
+                    {extraFields.map((k) => (
+                      <option
+                        key={k}
+                        value={k}
+                        disabled={p.view !== "admin" && isLocked(p.policy, k)}
+                      >
+                        {k}
+                      </option>
+                    ))}
                   </select>
                 </label>
               )}

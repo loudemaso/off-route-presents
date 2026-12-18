@@ -5,6 +5,7 @@
   "scripts": {
     "register": "node scripts/register-components.mjs",
     "test:migration": "node scripts/test-component-migration.mjs",
+    "test:content": "node scripts/test-content.mjs",
     "prebuild": "npm run register",
     "predev": "npm run register",
     "dev": "node scripts/local-fields.mjs dev --webpack",

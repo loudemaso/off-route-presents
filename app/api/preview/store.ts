@@ -1,17 +1,23 @@
 import { getDatabase, type DatabaseConnection } from "@netlify/database";
+import { externalize } from "../../content/media.ts";
 import { createHash, randomUUID } from "node:crypto";
 import {
   site,
   fields,
-  fieldKeys,
   validKey,
+  scopeId,
   type State,
   type Key,
-} from "../../fields";
+} from "../../fields.ts";
 
 // Never use a deploy ID as the data key. Netlify selects the database branch.
 
 let database: DatabaseConnection | undefined;
+export async function disconnect() {
+  const current = database;
+  database = undefined;
+  await current?.pool.end();
+}
 function sqlClient() {
   if (
     !process.env.LAB_DEPLOY ||
@@ -31,16 +37,12 @@ export const invitation = (owner: string) =>
     .slice(0, 32)
     .replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
 
-// The catalog is immutable for a deploy. A cold start reads PostgreSQL once.
-// A failed load can retry and never falls back to writable, unregistered keys.
-let seed: Promise<State> | undefined;
-export function catalogState() {
-  return (seed ??= loadCatalog().catch((error) => {
-    seed = undefined;
-    throw error;
-  }));
-}
-async function loadCatalog(): Promise<State> {
+// Read just the requested registrations. Defaults are owned by PostgreSQL
+// once inserted. Kind and property identity are checked for unsafe remapping.
+// The workspace query below reads current locks, edits and revision together.
+export async function catalogState(keys: Key[]) {
+  if (!keys.length)
+    return { revision: 0, defaults: {}, locks: {}, groups: {}, edits: {} };
   const sql = sqlClient();
   const rows = await sql<{
     field_key: string;
@@ -48,13 +50,13 @@ async function loadCatalog(): Promise<State> {
     default_locked: boolean;
     kind: string;
     instance_id: string;
-    component_type: string;
     property_name: string;
-    max_length: number;
+    component_type: string;
   }>`
- SELECT field_key,default_value,default_locked,kind,instance_id,component_type,property_name,max_length
+ SELECT field_key,default_value,default_locked,kind,instance_id,property_name,component_type
  FROM site_fields JOIN site_components USING(site_id,instance_id)
- WHERE site_id=${site} AND source='static'`;
+ WHERE site_id=${site} AND source='static' AND field_key IN
+ (SELECT jsonb_array_elements_text(${JSON.stringify(keys)}::jsonb))`;
   const state: State = {
     revision: 0,
     defaults: {},
@@ -63,37 +65,33 @@ async function loadCatalog(): Promise<State> {
     edits: {},
   };
   for (const row of rows) {
-    const key = row.field_key;
-    if (!validKey(key)) continue; // Retired declarations remain archived.
-    const f = fields[key];
+    const k = row.field_key;
+    if (!validKey(k)) continue;
+    const f = fields[k];
     if (
       row.kind !== f.kind ||
       row.instance_id !== f.instance ||
       row.component_type !== f.type ||
-      row.property_name !== f.property ||
-      row.max_length !== f.max
+      row.property_name !== f.property
     )
-      throw Error("Component schema mismatch: " + key);
-    state.defaults[key] = row.default_value;
-    if (row.default_locked) state.locks[key] = true;
+      throw Error("Component schema mismatch: " + k);
+    state.defaults[k] = row.default_value;
+    if (row.default_locked) state.locks[k] = true;
   }
-  if (Object.keys(state.defaults).length !== fieldKeys.length)
-    throw Error("Incomplete Field registration");
+  if (Object.keys(state.defaults).length !== keys.length)
+    throw Error("Incomplete registration");
   return state;
 }
-
-export async function create() {
-  const base = await catalogState();
+export async function create(keys: Key[]) {
+  const state = await catalogState(keys);
   const id = randomUUID(),
     token = randomUUID(),
     editor = invitation(token);
   const sql = sqlClient();
-  await sql`INSERT INTO field_workspaces
-    (site_id, workspace_id, owner_hash, editor_hash)
-    VALUES (${site}, ${id}, ${digest(token)}, ${digest(editor)})`;
-  return { id, token, editor, admin: true, state: base };
+  await sql`INSERT INTO field_workspaces (site_id,workspace_id,owner_hash,editor_hash)
+ VALUES (${site},${id},${digest(token)},${digest(editor)})`;
+  return { id, token, editor, admin: true, state };
 }
-
 type RecordRow = {
   revision: number;
   admin: boolean;
@@ -105,8 +103,18 @@ type RecordRow = {
 };
 
 // A matching idle poll only needs the authorized workspace row, never its pictures.
-export async function read(id: string, token: string, knownRevision = -1) {
+export async function read(
+  id: string,
+  token: string,
+  keys: Key[],
+  knownRevision = -1,
+) {
   const hash = digest(token);
+  const scopes = [
+    ...new Set(
+      keys.flatMap((k) => [scopeId(k, "type"), scopeId(k, "instance")]),
+    ),
+  ];
   const sql = sqlClient();
   const rows = await sql<RecordRow>`
     SELECT revision, owner_hash = ${hash} AS admin,
@@ -114,16 +122,19 @@ export async function read(id: string, token: string, knownRevision = -1) {
       field_key, value, locked, group_id
     FROM field_workspaces w LEFT JOIN (
       SELECT site_id,workspace_id,field_key,value,locked,NULL::text AS group_id FROM content_fields
+      WHERE site_id=${site} AND workspace_id=${id} AND field_key IN (SELECT jsonb_array_elements_text(${JSON.stringify(keys)}::jsonb))
       UNION ALL
       SELECT site_id,workspace_id,NULL,NULL,NULL,scope_id FROM component_locks
+      WHERE site_id=${site} AND workspace_id=${id} AND scope_id IN (SELECT jsonb_array_elements_text(${JSON.stringify(scopes)}::jsonb))
     ) f ON (w.site_id, w.workspace_id) = (f.site_id, f.workspace_id)
       AND w.revision <> ${knownRevision}::bigint
       AND ${hash} IN (owner_hash, editor_hash)
     WHERE w.site_id = ${site} AND w.workspace_id = ${id}`;
   if (!rows.length) return null;
   const { revision, admin, authorized } = rows[0];
-  if (revision === knownRevision) return { admin, authorized, state: null };
-  const base = await catalogState();
+  if (!authorized || revision === knownRevision)
+    return { admin, authorized, state: null };
+  const base = await catalogState(keys);
   const state: State = {
     ...base,
     revision,
@@ -186,4 +197,29 @@ export async function write(
     SELECT site_id,workspace_id,revision,${action},${group ?? key ?? "workspace"},${actor},
       ${action === "save" ? value : null}::text,${locked}::boolean FROM accepted RETURNING revision`;
   return result.length === 1;
+}
+
+// Authenticated, bounded and restartable. A concurrent edit can never be
+// overwritten. Repacking the exact same asset leaves user revisions intact.
+export async function migrateImages(id: string) {
+  const sql = sqlClient();
+  const pending = await sql<{ value: string }>`
+ SELECT value FROM (
+ SELECT value FROM content_fields WHERE site_id=${site} AND workspace_id=${id}
+ AND value LIKE '{"src":"data:image/%' AND field_key IN (SELECT field_key FROM site_fields WHERE site_id=${site} AND kind='picture')
+ UNION ALL
+ SELECT value FROM content_history WHERE site_id=${site} AND workspace_id=${id}
+ AND value LIKE '{"src":"data:image/%' AND subject IN (SELECT field_key FROM site_fields WHERE site_id=${site} AND kind='picture')
+ ) images LIMIT 4`;
+  for (const value of new Set(pending.map((r) => r.value))) {
+    const ref = await externalize(id, JSON.parse(value));
+    if (!ref) throw Error("Invalid legacy upload");
+    await sql`WITH replaced AS (
+   UPDATE content_fields SET value=${ref} WHERE site_id=${site} AND workspace_id=${id} AND value=${value}
+   AND field_key IN (SELECT field_key FROM site_fields WHERE site_id=${site} AND kind='picture')
+  )
+  UPDATE content_history SET value=${ref} WHERE site_id=${site} AND workspace_id=${id} AND value=${value}
+   AND subject IN (SELECT field_key FROM site_fields WHERE site_id=${site} AND kind='picture')`;
+  }
+  return { more: pending.length === 4, changed: pending.length > 0 };
 }
