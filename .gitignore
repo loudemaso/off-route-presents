@@ -3,3 +3,8 @@ dist/
 generated/
 .env*
 .netlify/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+public/
+netlify/runtime/

@@ -1,16 +1,54 @@
 {
-  "name": "off-route-presents",
+  "name": "off-route-react-refactor",
+  "version": "1.0.0",
   "private": true,
-  "type": "module",
   "scripts": {
-    "build": "node build.mjs",
-    "test": "node build.mjs && node --test tests/*.test.mjs"
+    "register": "node scripts/register-components.mjs",
+    "test:migration": "node scripts/test-component-migration.mjs",
+    "test:content": "node scripts/test-content.mjs",
+    "prebuild": "npm run register",
+    "predev": "npm run register",
+    "dev": "node scripts/local-fields.mjs dev --webpack",
+    "build": "next build --webpack",
+    "start": "node scripts/local-fields.mjs start",
+    "check": "tsc --noEmit",
+    "test": "node --test lab-tests.mjs scripts/test-architecture.mjs",
+    "test:publisher": "node scripts/platform.mjs && node --test tests/website-session.test.mjs tests/media-upload-active.test.mjs tests/media-chunks.test.mjs tests/gallery-publishing.test.mjs tests/published-content.test.mjs tests/shared-catalog.test.mjs tests/share-image.test.mjs",
+    "test:preview": "bash scripts/preview-checks.sh",
+    "verify:release": "npm run test:publisher && RELEASE_TEST=1 npm run build && bash scripts/release-checks.sh",
+    "verify:preview": "node scripts/register-components.mjs --check && npm run check && npm run test:migration && npm run test:content && npm run build && npm run test:preview"
   },
   "dependencies": {
-    "@netlify/blobs": "^10.7.13",
-    "@netlify/identity": "^2.0.1",
-    "esbuild": "^0.28.2",
-    "image-size": "^2.1.0",
-    "sharp": "^0.35.6"
+    "@netlify/blobs": "10.7.13",
+    "@netlify/database": "2.0.5",
+    "@netlify/identity": "2.0.1",
+    "@tiptap/core": "3.35.2",
+    "@tiptap/extension-bold": "3.35.2",
+    "@tiptap/extension-document": "3.35.2",
+    "@tiptap/extension-hard-break": "3.35.2",
+    "@tiptap/extension-italic": "3.35.2",
+    "@tiptap/extension-link": "3.35.2",
+    "@tiptap/extension-paragraph": "3.35.2",
+    "@tiptap/extension-strike": "3.35.2",
+    "@tiptap/extension-text": "3.35.2",
+    "@tiptap/extension-underline": "3.35.2",
+    "@tiptap/extensions": "3.35.2",
+    "@tiptap/pm": "3.35.2",
+    "@tiptap/react": "3.35.2",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/sanitize-html": "2.16.2",
+    "image-size": "2.1.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sanitize-html": "2.19.0",
+    "sharp": "0.35.6",
+    "typescript": "5.9.3"
+  },
+  "devDependencies": {
+    "@netlify/database-dev": "1.0.2",
+    "@netlify/plugin-nextjs": "5.16.12"
   }
 }

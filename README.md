@@ -2,14 +2,22 @@
 
 Notion edits content. GitHub owns code and brand assets. One Netlify project serves the website and receives authenticated publishing webhooks.
 
-## Current architecture
+## React site and editing
 
-- `published-content` in the production Netlify Blobs store is the only published dataset. It contains current records and revision-bearing unpublish markers. There is no build seed or per-record override layer.
+The Next.js App Router serves the public site, newsletter receipt, sitemap, account pages and Media Upload. Production runs on main. The [preview guide](REACT-REFACTOR.md) describes the separate protected lab. The [migration notes](MIGRATION.md) record the cutover and follow-up work.
+
+- Sign in directly at /sign-in/ on www.offroutepresents.com. Use Edit, Media Upload or the account menu. Done exits editing. Log out stays on the same URL and drops editing permissions.
+- The server verifies the website account against this site's Identity service. Admin and editor roles come from server-managed app metadata. A confirmed account matching the server setting OFF_ROUTE_FIELD_ADMIN_EMAIL has admin access and the confirmed Off Route founder address has editor access. OFF_ROUTE_DISABLE_EDITS=1 disables edits on the next production deployment and keeps public reads working.
+- Shared site copy and locks use Netlify PostgreSQL. The legacy site identifier is retained to preserve registered field keys. Public values are loaded per request. Production uses one dedicated workspace and the off-route-public-fields-v1 image store. Browser workspaces stay separate. Only current public images can be retrieved. Changes to individual fields require no code deploy.
+
+## Production architecture
+
+- `published-content` in the production Netlify Blobs store is the published CMS dataset. It contains current records and revision-bearing unpublish markers. There is no build seed or per-record override layer.
 - `/publish` validates one changed Notion record, copies its images to persistent storage, and atomically updates the dataset. Conditional writes retry concurrent changes; older revisions cannot replace newer ones.
-- The page function reads the dataset once and renders only the requested page. Contact and invalid route shapes require no content reads.
-- HTML uses `private, no-store`. After a webhook completes, the next page request sees the update. An already open page needs a refresh.
+- The React server reads the published catalog through the existing versioned endpoint and selects records by page.
+- Each warm server refreshes the CMS snapshot on demand after 30 seconds. A brief upstream outage allows up to two minutes of additional fallback.
 - CMS images use content-addressed `/content-images/` originals. Netlify Image CDN supplies responsive WebP derivatives, with lazy loading below the fold. Brand originals stay in `Resources/Brand/` unchanged.
-- Functions deploy directly from `netlify/functions`. Each bundle contains only its imported code and dependencies. Build output contains only the design assets the site uses.
+- The build copies seven selected handlers from `netlify/functions` into `netlify/runtime`. Legacy HTML handlers are excluded. Each bundle contains only its imported code and dependencies. Build output contains only the design assets the site uses.
 
 Artists, Events and Posts keep their direct `Cover Image` fields and existing uploads permanently. The publisher uses the direct upload, then the Notion page cover. [Banner and migration notes](COVER-MEDIA-STAGING.md).
 
@@ -32,9 +40,7 @@ Invalid content preserves the last valid publication, returns `published: false`
 
 ## Code changes and development
 
-`npm ci && npm test` builds the static assets and runs the tests without credentials or network access. `npm run build` only prepares code assets; it never reads Notion or writes published content. Push code to `main` to deploy through the connected Netlify project.
-
-Production uses `off-route-content-production`. Direct storage access and writes remain production-only. Hosted Branch Deploys and Deploy Previews read the shared published catalog from `https://off-route-presents.netlify.app/api/published-content` on every page request, with no content cache or per-deploy copies. Use injected in-memory stores for local publishing tests.
+Use Node 24, npm ci, Python Playwright and Chromium. Run npm run verify:preview and npm run verify:release. The latter uses an isolated local database, a test Identity authority and fixture content. No tests send newsletter submissions or write to Notion. Review on dev, then use a merge commit into main and keep dev. Confirm the production deploy, seven migrations on initial rollout, the registered form, the published catalog and sign-in.
 
 `NOTION_TOKEN` is used server-side by the publisher and, as authorized, the signed-in production/branch Draft uploader. `PUBLISH_SECRET` authenticates `/publish`. Keep both in Netlify, never in source or browser code. The production website must remain public for Notion webhook delivery; the publisher itself requires its secret.
 
@@ -55,7 +61,7 @@ Image bounds: post cards 340px desktop / 300px mobile; artist cards 420px; event
 
 The production site includes a `/gallery/` page, explicit Events/Artists/Posts associations, an uncropped collage of all related eligible media after existing related sections, click-to-open media, numeric Display Order, and YouTube/Vimeo embed handling. A supported YouTube/Vimeo Content Source URL selects video mode, with Upload as its optional poster. Otherwise Upload is the primary photo, followed by a validated direct-image URL.
 
-Deploy Previews and Branch Deploys use the live shared published catalog, including production media URLs. Public content rendering does not read Notion, copy content at build time, or fall back to sample data. The separately protected uploader creates Drafts in Media; it does not supply public rendering data. Published Notion edits flow through the existing production webhook and appear on the next page refresh without a code deploy. Drafts stay hidden. Runtime publishing and webhook entry points reject nonproduction requests before any Notion or storage access, even with a matching secret. Keep the existing Netlify project's **Deploy all branches** setting, as Lou prefers; preserve `main` as production and team sign-in for nonproduction. Production code releases deploy from `main`; existing preview branches and settings are retained. Branch deploys use the existing bundled function sources.
+Deploy Previews and Branch Deploys use the live shared published catalog, including production media URLs. Public content rendering does not read Notion, copy content at build time, or fall back to sample data. The separately protected uploader creates Drafts in Media; it does not supply public rendering data. Published Notion edits flow through the existing production webhook and appear on catalog refresh without a code deploy. Drafts stay hidden. Runtime publishing and webhook entry points reject nonproduction requests before any Notion or storage access, even with a matching secret. Keep the existing Netlify project's **Deploy all branches** setting, as Lou prefers; preserve `main` as production and team sign-in for nonproduction. Production code releases deploy from `main`; existing preview branches and settings are retained. Branch deploys exclude the live functions.
 
 `/api/published-content` is a versioned GET/HEAD endpoint served only in production. It exports allowlisted rendered content fields, never the raw publication snapshot, reservations, fingerprints, webhook tokens or error reports. Previews fetch it server-side without forwarding cookies or credentials. Shared image derivatives and inline body images use the production image CDN, while page links stay within the preview. An unavailable or incompatible catalog returns a content error rather than showing stale examples. Gallery shows Published records from the connected Gallery table.
 

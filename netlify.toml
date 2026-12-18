@@ -1,14 +1,16 @@
 [build]
   command = "npm run build"
-  publish = "dist"
-
+  publish = ".next"
 [build.environment]
   NODE_VERSION = "24"
-
+  NEXT_TELEMETRY_DISABLED = "1"
 [functions]
-  directory = "netlify/functions"
+  directory = "netlify/runtime"
   node_bundler = "esbuild"
 
 [functions."share-image"]
   external_node_modules = ["sharp"]
   included_files = ["Resources/Brand/off-route-white-wordmark.png", "Resources/Placeholders/forest-dance-floor.webp"]
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

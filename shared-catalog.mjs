@@ -5,7 +5,7 @@ export const CATALOG_URL = CONTENT_ORIGIN + "/api/published-content";
 const common = ["id", "slug", "name", "summary", "alt", "body", "image", "imageWidth", "imageHeight"];
 const fields = {
   artists: [...common, "order", "genre", "home", "links"],
-  events: [...common, "start", "doors", "venue", "area", "city", "state", "age", "price", "ticket", "ticketStatus", "featured", "lineup"],
+  events: [...common, "start", "timeZone", "doors", "venue", "area", "city", "state", "age", "price", "ticket", "ticketStatus", "featured", "lineup"],
   posts: [...common, "date", "category", "byline", "events", "artists"],
   gallery: [...common, "video", "caption", "credit", "order", "created", "hideFromGallery", "homepageBanner", "events", "artists", "posts"],
 };
