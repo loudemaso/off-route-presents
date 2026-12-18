@@ -1,12 +1,14 @@
+import { instances, people } from "./fields";
+const portrait = instances["homepage.founder"].keys;
 import { Editable } from "./editor";
 export function Portrait() {
   return (
     <figure className="instant-print">
       <span className="print-window">
-        <Editable field="homepage.founder.photo" />
+        <Editable field={portrait.photo} />
       </span>
       <figcaption>
-        <Editable field="homepage.founder.caption">
+        <Editable field={portrait.caption}>
           <svg
             viewBox="0 0 125 48"
             fill="none"
@@ -30,41 +32,28 @@ export function Portrait() {
     </figure>
   );
 }
+function PersonCard({ card }: { card: (typeof people)[number] }) {
+  const { keys, linkKeys } = card;
+  return (
+    <article data-component={card.id}>
+      <Editable field={keys.photo} />
+      <Editable as="h3" field={keys.name} />
+      <Editable as="strong" field={keys.role} />
+      <Editable as="p" field={keys.bio} />
+      <div>
+        {linkKeys.map((key) => (
+          <Editable key={key} field={key} />
+        ))}
+      </div>
+    </article>
+  );
+}
 export function Collaborators() {
   return (
     <div className="collaborators">
-      <article>
-        <Editable field="collective.megan.photo" />
-        <Editable as="h3" field="collective.megan.name" />
-        <Editable as="strong" field="collective.megan.role" />
-        <Editable as="p" field="collective.megan.bio" />
-        <div>
-          <Editable field="collective.megan.email" />
-          <Editable field="collective.megan.instagram" />
-        </div>
-      </article>
-      <article>
-        <Editable field="collective.lou.photo" />
-        <Editable as="h3" field="collective.lou.name" />
-        <Editable as="strong" field="collective.lou.role" />
-        <Editable as="p" field="collective.lou.bio" />
-        <div>
-          <Editable field="collective.lou.email" />
-          <Editable field="collective.lou.website" />
-        </div>
-      </article>
-      <article>
-        <Editable field="collective.jacob.photo" />
-        <Editable as="h3" field="collective.jacob.name" />
-        <Editable as="strong" field="collective.jacob.role" />
-        <Editable as="p" field="collective.jacob.bio" />
-        <div>
-          <Editable field="collective.jacob.email" />
-          <Editable field="collective.jacob.management" />
-          <Editable field="collective.jacob.website" />
-          <Editable field="collective.jacob.instagram" />
-        </div>
-      </article>
+      {people.map((card) => (
+        <PersonCard key={card.id} card={card} />
+      ))}
     </div>
   );
 }

@@ -2,7 +2,16 @@
 
 import { useEffect, useRef, useState, useId } from "react";
 import { usePathname } from "next/navigation";
-import { fields, type Key } from "./fields";
+import {
+  fields,
+  components,
+  scopeId,
+  isLocked,
+  parentLocked,
+  type LockScope,
+  type State,
+  type Key,
+} from "./fields";
 import "./account-toolbar.css";
 
 export type WebsiteAccount = {
@@ -27,7 +36,8 @@ type Preview = {
   copyLink: () => void;
   reset: () => void;
   more: (key: Key) => void;
-  lockedKeys: Partial<Record<Key, boolean>>;
+  policy: State;
+  toggleGroup: (scope: LockScope) => void;
   draft?: {
     panel: React.ReactNode;
     length: number;
@@ -84,24 +94,135 @@ export function Lock({ locked }: { locked: boolean }) {
   );
 }
 
+// The key opens the complete permission hierarchy. Direct Field locks
+// remain a single click, and inherited denials are never silently removed.
+function Permissions({
+  p,
+  field,
+  close,
+}: {
+  p: Preview;
+  field: Key;
+  close: () => void;
+}) {
+  const spec = fields[field];
+  const count = components.filter((c) => c.type === spec.type).length;
+  return (
+    <div
+      className="account-panel permission-panel"
+      role="group"
+      aria-label="Editor permissions"
+    >
+      <strong>Editor permissions</strong>
+      <small>Any lock makes this Field read-only for editors.</small>
+      {(["field", "instance", "type"] as const).map((scope) => {
+        const locked =
+          scope === "field"
+            ? !!p.policy.locks[field]
+            : !!p.policy.groups[scopeId(field, scope)];
+        const label =
+          scope === "field"
+            ? "Field"
+            : scope === "instance"
+              ? "Component"
+              : "Type";
+        const name = scope === "field" ? spec.property : spec[scope];
+        return (
+          <button
+            key={scope}
+            type="button"
+            disabled={p.busy}
+            aria-label={(locked ? "Unlock " : "Lock ") + scope + " " + name}
+            aria-pressed={locked}
+            onClick={() => {
+              if (scope === "field") p.toggleLock();
+              else p.toggleGroup(scope);
+            }}
+          >
+            <Lock locked={locked} />
+            <span>
+              {label}
+              <b>
+                {name}
+                {scope === "type" ? " (" + count + ")" : ""}
+              </b>
+            </span>
+            <span>{locked ? "Locked" : "Open"}</span>
+          </button>
+        );
+      })}
+      <button type="button" onClick={close}>
+        Close permissions
+      </button>
+    </div>
+  );
+}
 function FieldViewer({ preview: p }: { preview: Preview }) {
   const admin = p.owner && p.view === "admin";
+  const [panel, setPanel] = useState<Key | null>(null);
+  const slot = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const canManage = !!p.field && admin && !p.draft;
+  const open = canManage && panel === p.field;
+  const readout = p.field ? (
+    <code>
+      {p.field.split(".").map((part, index) => (
+        <span key={index}>
+          {index > 0 && (
+            <>
+              .<wbr />
+            </>
+          )}
+          {part}
+        </span>
+      ))}
+    </code>
+  ) : null;
+  const inherited = !!p.field && parentLocked(p.policy, p.field);
+  function close() {
+    setPanel(null);
+    trigger.current?.focus({ preventScroll: true });
+  }
+  useEffect(() => {
+    if (!open) {
+      setPanel(null);
+      return;
+    }
+    function outside(e: Event) {
+      if (!slot.current?.contains(e.target as Node)) setPanel(null);
+    }
+    function esc(e: KeyboardEvent) {
+      if (e.key === "Escape") close();
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
   return (
-    <div className="field-slot">
+    <div className="field-slot" ref={slot}>
       <div className="field-readout" aria-live="polite" aria-atomic="true">
         {p.field ? (
-          <code>
-            {p.field.split(".").map((part, index) => (
-              <span key={index}>
-                {index > 0 && (
-                  <>
-                    .<wbr />
-                  </>
-                )}
-                {part}
-              </span>
-            ))}
-          </code>
+          canManage ? (
+            <button
+              ref={trigger}
+              className="policy-trigger"
+              type="button"
+              title="Editor permissions"
+              aria-label={"Permissions for " + p.field}
+              aria-expanded={open}
+              onClick={() => setPanel(open ? null : p.field)}
+            >
+              {readout}
+              <Icon name="down" />
+            </button>
+          ) : (
+            readout
+          )
         ) : (
           <span>Select a field</span>
         )}
@@ -113,17 +234,28 @@ function FieldViewer({ preview: p }: { preview: Preview }) {
             </small>
           )}
       </div>
+      {open && p.field && <Permissions p={p} field={p.field} close={close} />}
       {p.field && (
         <span className="field-tools">
           {admin ? (
             <button
               type="button"
               className="lock"
-              aria-label={(p.locked ? "Unlock " : "Lock ") + p.field}
-              title={p.locked ? "Unlock for editor" : "Lock for editor"}
+              aria-label={
+                inherited
+                  ? "Locked by component policy"
+                  : (p.locked ? "Unlock " : "Lock ") + p.field
+              }
+              title={
+                inherited
+                  ? "Manage component permissions"
+                  : p.locked
+                    ? "Unlock for editor"
+                    : "Lock for editor"
+              }
               aria-pressed={p.locked}
-              disabled={p.busy}
-              onClick={p.toggleLock}
+              disabled={p.busy || (inherited && !!p.draft)}
+              onClick={inherited ? () => setPanel(p.field) : p.toggleLock}
             >
               <Lock locked={p.locked} />
             </button>
@@ -259,7 +391,7 @@ function Profile({
                         <option
                           key={k}
                           value={k}
-                          disabled={p.view !== "admin" && p.lockedKeys[k]}
+                          disabled={p.view !== "admin" && isLocked(p.policy, k)}
                         >
                           {k}
                         </option>

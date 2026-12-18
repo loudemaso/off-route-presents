@@ -1,4 +1,5 @@
 import "./lab.css";
+import { instances } from "./fields";
 import Editor, { Editable } from "./editor";
 import { AccountProvider } from "./identity";
 import Header from "./header";
@@ -15,6 +16,7 @@ export const metadata = {
   },
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
+  const footer = instances["global.footer"];
   return (
     <html lang="en">
       <head>
@@ -42,19 +44,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <Header />
           <Editor>
             {children}
-            <footer>
+            <footer data-component={footer.id}>
               <div className="wrap foot">
-                <Editable field="footer.brand.logo" />
-                <Editable field="footer.brand.tagline" as="p" />
+                <Editable field={footer.keys.brandLogo} />
+                <Editable field={footer.keys.brandTagline} as="p" />
                 <div className="foot-contact">
                   <div>
-                    <Editable field="footer.contact.title" as="strong" />
-                    <Editable field="footer.contact.email" />
+                    <Editable field={footer.keys.contactTitle} as="strong" />
+                    <Editable field={footer.keys.contactEmail} />
                   </div>
                   <div>
-                    <Editable field="footer.social.title" as="strong" />
+                    <Editable field={footer.keys.socialTitle} as="strong" />
                     <Editable
-                      field="footer.social.instagram"
+                      field={footer.keys.socialInstagram}
                       className="instagram"
                     />
                   </div>

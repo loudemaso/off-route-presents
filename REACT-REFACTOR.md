@@ -8,7 +8,17 @@ Open the [protected branch](https://react-refactor--off-route-presents.netlify.a
 
 While Edit is on, only outlined Fields, their editing tools and the floating toolbar accept input. Scroll normally. **Done** or **View as → Visitor** restores page interactions in place. This applies to both preview roles. Keep new page controls outside `.lab-field` and `.lab-bar` so they inherit this behavior automatically.
 
-Tap the profile on the right of the floating toolbar and use **View as** → **Editor · Brie** to try the restrictions. For an independent session, choose **Copy editor link** in the admin view and open that link in a different browser profile with authorized preview access. The link grants editing of unlocked fields in that one workspace. Keep it private. Start an edit there, lock the field in the admin window and try to save. The server should reject the write and leave the draft available to copy. For unlocked copy, the last successful save wins, even if another person edited the same field. Only the selected value changes. There is no undo history after saving. Reset is a separate owner action and refuses to discard unseen changes. Reload to see fresh published data.
+Tap the profile on the right of the floating toolbar and use **View as** → **Editor · Brie** to try the restrictions. For an independent session, choose **Copy editor link** in the admin view and open that link in a different browser profile with authorized preview access. The link grants editing of unlocked fields in that one workspace. Keep it private. Start an edit there, lock the field in the admin window and try to save. The server should reject the write and leave the draft available to copy. For unlocked copy, the last successful save wins, even if another person edited the same field. Only the selected value changes. The database records changes. The editor has no undo button for saved changes. Reset is a separate owner action and refuses to discard unseen changes. Reload to see fresh published data.
+
+## Component permissions
+
+In the admin preview, enter **Edit** and hover over a Field or tap once. Click its key in the floating toolbar to open **Editor permissions**. The lock beside the key still toggles a single Field. If the lock is inherited, it opens the permission panel so you can see where it came from.
+
+- **Field** affects just that property. A link or picture is always one unit.
+- **Component** affects one stable instance, such as `collective.lou` or the shared `global.footer`.
+- **Type** affects every instance of the indicated type in this workspace, including future instances. The number beside the type is the count of registered instances.
+
+All applicable locks must be open for an editor to save. Removing a parent lock preserves individual locks. Admins retain editing privileges. Changing roles never changes stored permissions. **Reset preview** restores all defaults and starting locks in this workspace. The API checks current permissions again on every save. The history table records accepted actions including resets. There is no history browser or undo UI.
 
 ## Cards, links and pictures
 
@@ -27,17 +37,33 @@ Tap the profile on the right of the floating toolbar and use **View as** → **E
 - The first touch selects a key and can preload formatting code. It does not mount an input, focus a text editor or save anything. A second tap on that key starts editing, provided it is unlocked for that role. On an actual phone verify that the keyboard stays closed after selection and opens after the second tap, including a first-time formatted edit. Check that the floating controls stay above the keyboard.
 - Test the profile menu with Escape, outside taps and a narrow display. Verified account actions require an authorized website session. Keep preview login restrictions in place.
 
-## Opting in a component
+## Registering content
 
-The shared layout wraps the public pages and footer in `Editor`. Use `Editable` only for content owned by the site. A single entry in [app/fields.ts](app/fields.ts) supplies the default value and validation rule. Choose `title`, `description` or `formatted` for inline text. Use `label`, `link` or `picture` for the floating editor panel. The same list controls which keys the server will save and lock. There is no separate label. The full `page.section.field` key appears only in the edit toolbar and identifies both the stored override and the lock. Keep it stable when changing the wording.
+[The component registry](app/fields.ts) is shared by React, validation, the server and the migration generator. Each declaration has a type, a stable content ID and named properties. Keys come from the instance ID and property name. JSX position, display copy, function names and useId never identify stored data. An explicit alias preserves each existing footer key under the shared footer instance.
 
-```tsx
-<Editable field="homepage.artists.title" as="h2" />
+Add one declaration to the components list. For example, a new person card uses the existing card schema and automatically renders in declaration order.
+
+```ts
+personCard(
+  "collective.example",
+  picture("example.jpg", "Portrait of the new collaborator"),
+  label("Example"),
+  label("Photographer"),
+  label("A short bio.", 1200),
+  { portfolio: link("Portfolio", "https://example.org/") }
+)
 ```
 
-The Artists heading on the homepage can change independently of `artists.hero.title` on the Artists page. Each has its own lock. Keep every roster card and its links bound directly to the published catalog. Artist, event and post detail routes share the footer and editable template labels. Leave CMS records, their links, destinations and generated calls to action out of the Field registry. The Notion Homepage Banner flag selects the hero image. Removing a field means removing its declaration and component use together.
+Bundle an actual image for the card or reuse an existing asset. Use a stable lowercase identifier, independent of display names. The card maps all supplied link slots automatically. For a new layout, declare its properties with `defineComponent` and bind its generated keys to `Editable`. For example, `instances["homepage.hero"].keys.title` is the typed key for that title. A repeated render can intentionally share one Field. Use a different instance ID for independent content.
+
+Run `npm run register`, or use a local build or dev start, to generate the incremental SQL migration. Include it in the commit. Netlify checks the manifest and applies committed migrations during deployment. Registration only inserts missing definitions. It never changes a workspace. The generator rejects accidental changes to published definitions. Renames and schema changes need an explicit migration and compatible registry update. Preserve old migrations. Removing a declaration leaves its data archived and excludes the key from the write API.
+
+Only site-owned properties enter this registry. Use the CMS components directly for Notion data, links and their labels. Leave the header, app controls and computed values outside the registry. The Notion Homepage Banner flag still selects the hero image.
 
 ## What to check
+
+- Run `npm run test:migration` to upgrade an isolated database from the first schema. It checks existing content, photos, links, locks, revision numbers and credentials, then replays the registration SQL and compares every registered Field.
+- In an admin preview, lock a person card, then lock the entire PersonCard type. Releasing the type must leave that person locked. Check the result in an invited session and make sure the footer lock follows you between pages.
 
 - Replace a card image, then cancel. Check that the saved image and credit return. Save a different image, reload and check its alt text and credit. Verify the founder Polaroid and card crop at phone and desktop widths.
 - Update a footer link and open an artist detail page. Check the shared result, the unchanged header and the untouched CMS links. Verify the browser refuses unsafe schemes, and that locking a picture or link blocks both parts of the Field for editors.
@@ -62,13 +88,15 @@ The Artists heading on the homepage can change independently of `artists.hero.ti
 
 ## How Fields persist
 
-[Netlify Database](https://docs.netlify.com/build/data-and-storage/netlify-database/) hosts PostgreSQL. GitHub holds the [schema migration](netlify/database/migrations/0001_content_fields.sql), page components and typed defaults. Netlify applies the migration on deployment. The server obtains the connection from the runtime. Keep the connection string out of the repository, browser and logs.
+[Netlify Database](https://docs.netlify.com/build/data-and-storage/netlify-database/) hosts PostgreSQL. GitHub holds the [schema migration](netlify/database/migrations/0001_content_fields.sql), page components and typed defaults. Netlify applies pending migrations on deployment. The server obtains the connection from the runtime. Keep the connection string out of the repository, browser and logs.
 
 - The editor calls the uncached `/api/preview` route to read and write data. An existing Field's value or lock can change without a commit, build, deploy or Notion webhook. New component placements, keys, types and validation rules still ship as code.
-- Each changed Field occupies one `content_fields` row per site and workspace. The dot key supplies the page. Null values inherit defaults. The timestamp and role describe the latest change only. The separate `field_workspaces` table holds token hashes and a revision counter.
+- PostgreSQL stores a shared catalog in `site_components` and `site_fields`. Each deployment reads that catalog into server memory on demand. The first paint can use the matching code defaults. A catalog read needs no workspace. A saved workspace value takes precedence over its registered default.
+- `component_locks` records workspace-level denials by stable instance ID or type. The server derives these IDs from the requested Field and never accepts an arbitrary group ID.
+- Each changed Field occupies one `content_fields` row per site and workspace. The dot key supplies the page. Null values inherit defaults. The timestamp and role on that row describe the latest change. The append-only application log in `content_history` records the original overrides and later saves, locks and resets. It contains previous content, including resized photos, and never stores credentials. The separate `field_workspaces` table holds token hashes and a revision counter.
 - A single SQL statement checks the revision and applies exactly one change or resets that workspace. A competing save causes the route to read the current permissions again. Stale resets are refused. Storage failures return an error and leave the draft available.
 - The saving browser receives the new state immediately. Invited editors see changes on refresh, focus or the next idle poll. Other workspaces keep their own copy. The browser stores access under a stable key independent of the deployment.
-- This starts a new preview workspace. Earlier deploy-scoped Blob edits are not imported. Treat preview data as temporary. If Netlify replaces or removes the database branch, its workspace data may disappear. A future production release needs a separate review, shared reads and real account authorization. Production catalog and media storage remain unchanged.
+- The component catalog upgrade keeps existing PostgreSQL workspaces and credentials. It does not import older deploy-scoped Blob edits. Treat preview data as temporary. If Netlify replaces or removes the database branch, its workspace data may disappear. A future production release needs a separate review, shared reads and real account authorization. Production catalog and media storage remain unchanged.
 
 ## Local checks
 

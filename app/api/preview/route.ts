@@ -3,12 +3,13 @@ import { imageSize } from "image-size";
 import {
   compoundValue,
   pictureLimit,
-  base,
+  isLocked,
+  scopeId,
   validKey,
   fields,
   type Key,
 } from "../../fields";
-import { create, invitation, read, write } from "./store";
+import { catalogState, create, invitation, read, write } from "./store";
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const reply = (data: object, status = 200) =>
@@ -93,6 +94,7 @@ export async function POST(req: Request) {
 }
 
 async function handle(b: Record<string, unknown>) {
+  if (b.action === "catalog") return reply({ state: await catalogState() });
   if (b.action === "create") return reply(await create());
   if (
     typeof b.id !== "string" ||
@@ -124,7 +126,17 @@ async function handle(b: Record<string, unknown>) {
     if (b.action !== "reset" && !validKey(b.key))
       return reply({ error: "Unknown field" }, 400);
     const key = b.key as Key;
-    if (!admin && (b.action !== "save" || row.locks[key]))
+    if (
+      b.scope !== undefined &&
+      (b.action !== "lock" || (b.scope !== "type" && b.scope !== "instance"))
+    )
+      return reply({ error: "Invalid lock scope" }, 400);
+    // Only derive identifiers from our server registry, never client-supplied IDs.
+    const group =
+      b.scope === "type" || b.scope === "instance"
+        ? scopeId(key, b.scope)
+        : null;
+    if (!admin && (b.action !== "save" || isLocked(row, key)))
       return reply(
         {
           error: "This field is locked. Your draft is still here.",
@@ -142,20 +154,32 @@ async function handle(b: Record<string, unknown>) {
       );
     if (b.action === "reset") {
       row.edits = {};
-      row.locks = { ...base.locks };
-    } else if (b.action === "lock" && typeof b.locked === "boolean")
-      row.locks[key] = b.locked;
-    else if (b.action === "save") {
+      row.locks = { ...(await catalogState()).locks };
+      row.groups = {};
+    } else if (b.action === "lock" && typeof b.locked === "boolean") {
+      if (!group) row.locks[key] = b.locked;
+      else if (b.locked) row.groups[group] = true;
+      else delete row.groups[group];
+    } else if (b.action === "save") {
       const value = validated(key, b.value);
       if (!value)
         return reply(
           { error: "Enter valid content within the length limit." },
           400,
         );
-      if (value === fields[key].value) delete row.edits[key];
+      if (value === row.defaults[key]) delete row.edits[key];
       else row.edits[key] = value;
     } else return reply({ error: "Unknown operation" }, 400);
-    if (await write(b.id, row, b.action === "reset" ? null : key, admin)) {
+    if (
+      await write(
+        b.id,
+        row,
+        b.action === "reset" ? null : key,
+        admin,
+        b.action,
+        group,
+      )
+    ) {
       row.revision++;
       return reply({ state: row });
     }

@@ -548,3 +548,91 @@ test("unchanged preview polls skip picture data and still check authorization", 
     { unchanged: true },
   );
 });
+
+test("catalog and React properties agree without a workspace or any CMS writes", async () => {
+  const { fields, fieldKeys, components, instances, people, content } =
+    await import("./app/fields.ts");
+  const { state } = await call({ action: "catalog" });
+  assert.equal(new Set(components.map((c) => c.id)).size, components.length);
+  assert.ok(fieldKeys.length >= 101);
+  assert.equal(
+    people.find((c) => c.id === "collective.lou").keys.bio,
+    "collective.lou.bio",
+  );
+  assert.equal(
+    instances["global.footer"].keys.contactEmail,
+    "footer.contact.email",
+  );
+  for (const key of fieldKeys) {
+    const def = fields[key];
+    assert.equal(instances[def.instance].keys[def.property], key);
+    assert.equal(content(state, key), def.value);
+    assert.equal(def.source, "static");
+  }
+  assert.equal(state.defaults["events.card.tickets"], undefined);
+  assert.equal(state.defaults["header.navigation.home"], undefined);
+});
+
+test("group locks compose, are server enforced, and never erase saved Fields or child locks", async () => {
+  const { id, token, editor } = await call({ action: "create" });
+  const key = "collective.lou.bio",
+    peer = "collective.megan.name";
+  const lock = (scope, locked) =>
+    call({ action: "lock", id, token, key, scope, locked });
+  const save = (key, status = 200) =>
+    call(
+      { id, token: editor, action: "save", key, value: "Editor copy" },
+      status,
+    );
+  await save(key);
+  await lock("instance", true);
+  await save("collective.lou.name", 403);
+  await save(peer);
+  await lock("type", true);
+  await save(peer, 403);
+  await save("homepage.founder.title");
+  await call(
+    { id, token: editor, action: "lock", key, scope: "type", locked: false },
+    403,
+  );
+  await call(
+    { id, token, action: "lock", key, scope: "unsupported", locked: true },
+    400,
+  );
+  await call(
+    {
+      id,
+      token,
+      action: "lock",
+      key: "header.navigation.home",
+      scope: "instance",
+      locked: true,
+    },
+    400,
+  );
+  await lock(undefined, true);
+  await lock("instance", false);
+  await save("collective.lou.name", 403);
+  await lock("type", false);
+  await save(key, 403);
+  await save("collective.lou.name");
+  const read = await call({ id, token, action: "read" });
+  assert.equal(read.state.edits[key], "Editor copy");
+  assert.deepEqual(read.state.groups, {});
+  assert.equal(read.state.locks[key], true);
+  const locked = await lock("type", true);
+  const old = await call(
+    { id, token, action: "reset", revision: read.state.revision },
+    409,
+  );
+  assert.equal(old.state.groups["type:PersonCard"], true);
+  const reset = await call({
+    id,
+    token,
+    action: "reset",
+    revision: locked.state.revision,
+  });
+  assert.deepEqual(reset.state.groups, {});
+  assert.equal(reset.state.locks["homepage.hero.title"], true);
+  await save(key);
+});

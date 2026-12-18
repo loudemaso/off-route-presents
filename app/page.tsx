@@ -1,3 +1,4 @@
+import { instances } from "./fields";
 import {
   catalog,
   banner,
@@ -17,10 +18,11 @@ export async function generateMetadata() {
   return meta("/", "", undefined, banner(await catalog()).image);
 }
 function SectionHead({ name: key }: { name: "events" | "artists" | "posts" }) {
+  const group = instances[`homepage.${key}`];
   return (
-    <div className="section-head">
-      <Editable field={`homepage.${key}.title`} as="h2" />
-      <Editable field={`homepage.${key}.more`} className="rule-link" />
+    <div className="section-head" data-component={group.id}>
+      <Editable field={group.keys.title} as="h2" />
+      <Editable field={group.keys.more} className="rule-link" />
     </div>
   );
 }
@@ -44,19 +46,29 @@ export default async function Page() {
         <div className="wash" />
         <div className="wrap hero-inner">
           <div className="hero-copy">
-            <Editable field="homepage.hero.logo" />
+            <Editable field={instances["homepage.hero"].keys.logo} />
             <h1>
-              <Editable field="homepage.hero.title" />{" "}
-              <Editable as="em" field="homepage.hero.accent" />
+              <Editable field={instances["homepage.hero"].keys.title} />{" "}
+              <Editable
+                as="em"
+                field={instances["homepage.hero"].keys.accent}
+              />
             </h1>
-            <Editable as="p" field="homepage.hero.description" />
+            <Editable
+              as="p"
+              field={instances["homepage.hero"].keys.description}
+            />
           </div>
         </div>
       </section>
       <section className="paper" aria-labelledby="about-title">
         <div className="wrap brand-story">
-          <Editable field="homepage.about.title" as="h2" id="about-title" />
-          <Editable field="homepage.about.body" as="div" />
+          <Editable
+            field={instances["homepage.about"].keys.title}
+            as="h2"
+            id="about-title"
+          />
+          <Editable field={instances["homepage.about"].keys.body} as="div" />
         </div>
       </section>
       <section className="paper shows">
@@ -77,11 +89,14 @@ export default async function Page() {
         <div className="wrap newsletter-inner">
           <div>
             <Editable
-              field="homepage.newsletter.title"
+              field={instances["homepage.newsletter"].keys.title}
               as="h2"
               id="newsletter-title"
             />
-            <Editable field="homepage.newsletter.description" as="p" />
+            <Editable
+              field={instances["homepage.newsletter"].keys.description}
+              as="p"
+            />
           </div>
           <Newsletter />
         </div>
@@ -109,9 +124,13 @@ export default async function Page() {
         </section>
       )}
       <section className="founder wrap" aria-labelledby="founder-title">
-        <Editable field="homepage.founder.title" as="h2" id="founder-title" />
+        <Editable
+          field={instances["homepage.founder"].keys.title}
+          as="h2"
+          id="founder-title"
+        />
         <Portrait />
-        <Editable field="homepage.founder.body" as="div" />
+        <Editable field={instances["homepage.founder"].keys.body} as="div" />
       </section>
       <section
         className="paper block collective"
@@ -119,11 +138,14 @@ export default async function Page() {
       >
         <div className="wrap">
           <Editable
-            field="homepage.collective.title"
+            field={instances["homepage.collective"].keys.title}
             as="h2"
             id="collective-title"
           />
-          <Editable field="homepage.collective.body" as="div" />
+          <Editable
+            field={instances["homepage.collective"].keys.body}
+            as="div"
+          />
           <Collaborators />
         </div>
       </section>

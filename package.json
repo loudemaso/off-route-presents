@@ -3,6 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "register": "node scripts/register-components.mjs",
+    "test:migration": "node scripts/test-component-migration.mjs",
+    "prebuild": "npm run register",
+    "predev": "npm run register",
     "dev": "node scripts/local-fields.mjs dev --webpack",
     "build": "next build --webpack",
     "start": "node scripts/local-fields.mjs start",

@@ -18,7 +18,17 @@ import {
   useId,
   type ReactNode,
 } from "react";
-import { base, fields, type Key, type State, type Access } from "./fields";
+import {
+  base,
+  fields,
+  isLocked,
+  scopeId,
+  content,
+  type LockScope,
+  type Key,
+  type State,
+  type Access,
+} from "./fields";
 const RichText = dynamic(() => import("./rich-text"), {
   ssr: false,
   loading: () => <span>Opening editor…</span>,
@@ -128,7 +138,7 @@ export function useField(key: Key) {
   const ctx = useContext(Context);
   return {
     editing: !!ctx?.editing,
-    value: ctx?.state.edits[key] ?? fields[key].value,
+    value: content(ctx?.state ?? base, key),
   };
 }
 
@@ -191,7 +201,7 @@ export function Editable({
   const spec = fields[field];
   const panel =
     spec.kind === "picture" || spec.kind === "link" || spec.kind === "label";
-  const saved = editor?.state.edits[field] ?? spec.value;
+  const saved = content(editor?.state ?? base, field);
   const value = panel && editor?.active === field ? editor.previewValue : saved;
   const link: LinkValue | null =
     spec.kind === "link" ? JSON.parse(value) : null;
@@ -222,7 +232,7 @@ export function Editable({
   if (!editor?.editing) return body;
   const { admin, state, active, busy, begin, change, selected, point, tap } =
     editor;
-  const locked = !!state.locks[field];
+  const locked = isLocked(state, field);
   const protectedField = locked && !admin;
   const open = active === field && editor.occurrence === instance;
   const plain = {
@@ -250,6 +260,8 @@ export function Editable({
             : "")
       }
       data-field={field}
+      data-instance={spec.instance}
+      data-component-type={spec.type}
       data-tag={Tag}
       data-kind={spec.kind}
       data-panel={panel || undefined}
@@ -372,7 +384,7 @@ export default function Editor({ children }: { children: ReactNode }) {
   // Keep warnings visible until acknowledged, dismiss confirmations quietly.
   useEffect(() => {
     if (
-      !/^(Draft discarded|Preview restored|Saved to preview|Editor link copied|[a-z.]+ (un)?locked)$/.test(
+      !/^(Draft discarded|Preview restored|Saved to preview|Editor link copied|[A-Za-z.:]+ (un)?locked)$/.test(
         status,
       )
     )
@@ -388,7 +400,7 @@ export default function Editor({ children }: { children: ReactNode }) {
   const selected = active ?? selection?.key ?? null;
   const token =
     view === "editor" && session?.admin ? session.editor : session?.token;
-  const locked = (key: Key) => !!state.locks[key] && !admin;
+  const locked = (key: Key) => isLocked(state, key) && !admin;
   useEffect(() => {
     if (started.current) return;
     started.current = true;
@@ -406,6 +418,10 @@ export default function Editor({ children }: { children: ReactNode }) {
       const guest = sessionStorage.getItem(storageKey);
       const saved = guest || localStorage.getItem(storageKey);
       if (!saved) {
+        // Seed fallback paints immediately. A read never allocates a workspace.
+        const r = await post({ action: "catalog" });
+        if (r.error) throw Error(r.error);
+        setState(r.state);
         setSession(null);
         return;
       }
@@ -424,7 +440,7 @@ export default function Editor({ children }: { children: ReactNode }) {
     init().catch((e) => say(e.message));
   }, []);
   useEffect(() => {
-    if (!session || busy || (active && !state.locks[active])) return;
+    if (!session || busy || (active && admin)) return;
     const refresh = async () => {
       if (document.hidden) return;
       try {
@@ -446,7 +462,7 @@ export default function Editor({ children }: { children: ReactNode }) {
       clearInterval(timer);
       window.removeEventListener("focus", refresh);
     };
-  }, [session, busy, active, token, state.locks, state.revision]);
+  }, [session, busy, active, token, admin, state.revision]);
   useEffect(() => {
     if (!active) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -468,13 +484,20 @@ export default function Editor({ children }: { children: ReactNode }) {
     setSession(created);
     return created;
   }
-  async function update(action: "lock" | "save" | "reset", key?: Key) {
+  async function update(
+    action: "lock" | "save" | "reset",
+    key?: Key,
+    scope?: LockScope,
+  ) {
     if (session === undefined || busy) return;
     if (
       action === "reset" &&
-      !confirm("Discard all preview edits and restore the original locks?")
+      !confirm(
+        "Discard all preview edits and reset Field, component and type locks?",
+      )
     )
       return;
+    const group = scope && key ? scopeId(key, scope) : null;
     setBusy(true);
     say("");
     try {
@@ -490,7 +513,7 @@ export default function Editor({ children }: { children: ReactNode }) {
         revision: state.revision,
         key,
         ...(action === "lock" && key
-          ? { locked: !state.locks[key] }
+          ? { scope, locked: group ? !state.groups[group] : !state.locks[key] }
           : action === "save"
             ? { value: draft }
             : {}),
@@ -504,7 +527,12 @@ export default function Editor({ children }: { children: ReactNode }) {
         return;
       }
       if (action === "lock" && key)
-        say(key + (r.state.locks[key] ? " locked" : " unlocked"));
+        say(
+          (group ?? key) +
+            ((group ? r.state.groups[group] : r.state.locks[key])
+              ? " locked"
+              : " unlocked"),
+        );
       else {
         setActive(null);
         say(action === "reset" ? "Preview restored" : "Saved to preview");
@@ -537,7 +565,7 @@ export default function Editor({ children }: { children: ReactNode }) {
     setSelection(null);
     setInstance(occurrence);
     setActive(k);
-    setDraft(state.edits[k] ?? fields[k].value);
+    setDraft(content(state, k));
   }
   async function copyLink() {
     if (!owner || view === "editor" || busy) return;
@@ -595,10 +623,14 @@ export default function Editor({ children }: { children: ReactNode }) {
                 owner,
                 view,
                 field: selected,
-                locked: !!selected && !!state.locks[selected],
+                locked: !!selected && isLocked(state, selected),
+                policy: state,
+                toggleGroup: (scope) => {
+                  if (admin && selected) void update("lock", selected, scope);
+                },
                 busy: busy || processing,
                 status,
-                lockedKeys: state.locks,
+
                 more: (key) => begin(key, "extra"),
                 dismiss: () => say(""),
                 setView: (next) => {

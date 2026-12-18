@@ -444,3 +444,45 @@
 body:has(.field-panel) {
   padding-bottom: calc(min(54dvh, 20rem) + 7rem + env(safe-area-inset-bottom));
 }
+.lab-bar .policy-trigger {
+  min-width: 0;
+  max-width: 100%;
+  gap: 4px;
+  padding: 0 4px;
+}
+.lab-bar .policy-trigger svg {
+  width: 14px;
+}
+.lab-bar .policy-trigger code {
+  min-width: 0;
+}
+.lab-bar .permission-panel {
+  width: min(20rem, 100%);
+  inset-inline: 0;
+  margin: auto;
+  gap: 4px;
+}
+.permission-panel button[aria-pressed] {
+  text-align: left;
+  justify-content: flex-start;
+}
+.permission-panel button[aria-pressed] span:first-of-type {
+  flex: 1;
+  color: #505657;
+  font-size: 12px;
+}
+.permission-panel button[aria-pressed] b {
+  display: block;
+  font-size: 14px;
+  color: var(--text);
+}
+.permission-panel button[aria-pressed] span:last-child {
+  font-size: 13px;
+}
+.permission-panel button[aria-pressed="true"] {
+  background: #f8e8dc;
+  color: #883200;
+}
+.permission-panel button:last-child {
+  justify-content: center;
+}
