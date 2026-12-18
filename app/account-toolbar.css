@@ -1,0 +1,274 @@
+body:has(.lab-bar) {
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+}
+.lab-bar {
+  --surface: #faf9f7;
+  --text: #161919;
+  --selected: #151a1a17;
+  --line-color: #171b1b26;
+  position: fixed;
+  z-index: 50;
+  bottom: calc(1rem + max(env(safe-area-inset-bottom), var(--keyboard, 0px)));
+  inset-inline: 0;
+  margin: auto;
+  width: min(23rem, calc(100% - 2rem));
+  color: var(--text);
+  font: 600 15px/1.25 var(--body);
+}
+.lab-bar[data-editing] {
+  width: min(34rem, calc(100% - 1.25rem));
+}
+.lab-inner,
+.account-panel,
+.lab-status {
+  background: var(--surface);
+  border: 1px solid #fffc;
+  box-shadow:
+    0 3px 18px #06151430,
+    0 0 0 1px #1414140a;
+}
+.lab-inner {
+  padding: 4px;
+  border-radius: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 60px;
+  gap: 2px;
+}
+@supports (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .lab-inner {
+    background: rgb(250 249 247 / 88%);
+    -webkit-backdrop-filter: blur(22px) saturate(1.3);
+    backdrop-filter: blur(22px) saturate(1.3);
+  }
+}
+.lab-bar :is(a, button) {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  text-decoration: none;
+  background: none;
+  border-radius: 100px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 11px;
+}
+.lab-inner > :is(button, a),
+.toolbar-profile > button {
+  min-height: 50px;
+}
+.lab-inner .toolbar-home[aria-current],
+.lab-inner .active-tool,
+.toolbar-profile > button[aria-expanded="true"] {
+  background: var(--selected);
+  padding-inline: 19px;
+}
+.lab-inner .toolbar-home[aria-current] svg {
+  fill: currentColor;
+}
+.lab-inner .save-tool {
+  background: var(--ink);
+  color: var(--paper);
+  padding-inline: 16px;
+}
+.lab-bar :disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.lab-bar :focus-visible {
+  outline: 2px solid var(--orange-on-light);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .lab-bar :is(a, button:enabled):hover {
+    background: #171a1a1c;
+  }
+  .lab-inner .save-tool:enabled:hover {
+    background: var(--forest);
+  }
+}
+.lab-bar svg {
+  flex: none;
+}
+.lab-inner .connecting {
+  margin: auto;
+}
+.toolbar-profile {
+  display: flex;
+  min-width: 0;
+}
+.toolbar-profile > button {
+  min-width: 0;
+  padding-inline: 8px;
+}
+.toolbar-profile > button[aria-expanded="true"] {
+  padding-inline: 8px;
+}
+.toolbar-profile > button > svg {
+  width: 14px;
+}
+.toolbar-profile img,
+.toolbar-initial {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 35%;
+}
+.toolbar-initial {
+  display: grid;
+  place-items: center;
+  color: var(--paper);
+  background: var(--ink);
+}
+.profile-name {
+  max-width: 6rem;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.account-panel,
+.lab-status {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  max-width: 100%;
+  border-radius: 22px;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+.account-panel {
+  width: 16rem;
+  max-height: 65dvh;
+  overflow: auto;
+  display: grid;
+  padding: 14px;
+}
+.account-panel strong,
+.account-panel small {
+  padding: 2px 8px;
+}
+.account-panel small {
+  color: #505657;
+  margin-bottom: 8px;
+}
+.account-panel label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  border-top: 1px solid var(--line-color);
+}
+.account-panel select {
+  background: none;
+  border: 0;
+  color: inherit;
+  min-height: 44px;
+  font: 500 16px var(--body);
+}
+.account-panel :is(button, a) {
+  border-radius: 12px;
+  justify-content: flex-start;
+  padding-inline: 8px;
+  gap: 12px;
+}
+.account-panel svg {
+  width: 19px;
+}
+.lab-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 2px 16px;
+  font-size: 14px;
+  pointer-events: none;
+}
+.lab-status button {
+  pointer-events: auto;
+}
+.lab-bar:has(.account-panel) .lab-status {
+  display: none;
+}
+.field-slot {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+  padding-inline: 4px;
+}
+.field-readout {
+  min-width: 0;
+  text-align: center;
+  color: #474c4c;
+}
+.field-readout code {
+  font: 600 13px/1.15 var(--body);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.field-readout small {
+  display: block;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.field-tools {
+  display: flex;
+  align-items: center;
+}
+.field-tools [role="img"] {
+  display: grid;
+  place-items: center;
+  width: 32px;
+}
+.lab-inner .lock {
+  padding: 0;
+}
+.lab-inner .lock[aria-pressed="true"] {
+  color: var(--orange-on-light);
+}
+@media (max-width: 540px) {
+  .lab-bar[data-editing] .toolbar-profile > button :is(.profile-name, svg),
+  .lab-inner :is(.active-tool, .save-tool) span {
+    display: none;
+  }
+  .lab-inner :is(.active-tool, .save-tool) {
+    padding: 0;
+    width: 50px;
+  }
+  .field-readout code {
+    font-size: 12px;
+  }
+  .field-slot {
+    padding-inline: 0;
+  }
+}
+@media (max-width: 360px) {
+  .lab-bar {
+    width: calc(100% - 1rem);
+  }
+  .lab-bar .toolbar-home {
+    padding-inline: 14px;
+  }
+  .lab-inner :is(.active-tool, .save-tool) {
+    width: 44px;
+    min-height: 44px;
+  }
+  .toolbar-profile > button {
+    padding-inline: 6px;
+  }
+  .field-readout {
+    line-height: 1;
+  }
+  .field-readout code {
+    font-size: 11px;
+  }
+}

@@ -1,6 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { flushSync } from "react-dom";
+import AccountToolbar, { Lock, type View } from "./account-toolbar";
+import { useEditorAccount } from "./identity";
 import {
   createContext,
   useContext,
@@ -16,56 +19,6 @@ const RichText = dynamic(() => import("./rich-text"), {
 });
 const storageKey = "off-route-react-refactor-pg-v1";
 type Session = Access & { editor?: string; admin: boolean };
-function Lock({ locked }: { locked: boolean }) {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth="2"
-      fill="none"
-      aria-hidden="true"
-    >
-      <rect x="5" y="10" width="14" height="11" rx="2" />
-      <path d={locked ? "M8 10V7a4 4 0 0 1 8 0v3" : "M8 10V7a4 4 0 0 1 8 0"} />
-      <path d="M12 14v3" />
-    </svg>
-  );
-}
-function FieldLock({
-  field,
-  locked,
-  admin,
-  busy,
-  toggle,
-}: {
-  field: Key;
-  locked: boolean;
-  admin: boolean;
-  busy: boolean;
-  toggle: (field: Key) => void;
-}) {
-  if (!admin)
-    return locked ? (
-      <span role="img" aria-label="Locked" title="Read only">
-        <Lock locked />
-      </span>
-    ) : null;
-  return (
-    <button
-      type="button"
-      className="lock"
-      aria-label={(locked ? "Unlock " : "Lock ") + field}
-      title={locked ? "Unlock for editor" : "Lock for editor"}
-      aria-pressed={locked}
-      disabled={busy}
-      onClick={() => toggle(field)}
-    >
-      <Lock locked={locked} />
-    </button>
-  );
-}
 async function post(data: object) {
   const r = await fetch("/api/preview", {
     method: "POST",
@@ -114,7 +67,10 @@ export function Editable({
   id?: string;
 }) {
   const editor = useContext(Context);
-  const pointer = useRef("");
+  const touch = useRef(false);
+  const warmed = useRef<typeof RichText | null>(null);
+  const [readyRich, setReadyRich] = useState<typeof RichText | null>(null);
+  const Formatted = readyRich ?? RichText;
   const spec = fields[field];
   const value = editor?.state.edits[field] ?? spec.value;
   const body = spec.rich ? (
@@ -158,14 +114,21 @@ export function Editable({
           aria-disabled={busy || protectedField || !!active}
           tabIndex={active || busy ? undefined : 0}
           onPointerEnter={(event) => {
-            if (event.pointerType === "mouse") point(field);
+            if (event.pointerType === "mouse" && !touch.current) point(field);
           }}
           onPointerDown={(event) => {
-            // Some touch browsers deliver a MouseEvent for the subsequent click.
-            pointer.current = event.pointerType;
+            touch.current =
+              event.pointerType === "touch" || event.pointerType === "pen";
+          }}
+          onTouchStart={() => {
+            touch.current = true;
+          }}
+          onPointerCancel={() => {
+            touch.current = false;
           }}
           onFocus={(event) => {
-            if (event.currentTarget.matches(":focus-visible")) point(field);
+            if (!touch.current && event.currentTarget.matches(":focus-visible"))
+              point(field);
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {
@@ -175,13 +138,30 @@ export function Editable({
           }}
           onClick={(event) => {
             event.preventDefault();
-            const kind =
-              (event.nativeEvent as PointerEvent).pointerType ||
-              pointer.current;
-            pointer.current = "";
-            if (event.detail && (kind === "touch" || kind === "pen"))
-              tap(field);
-            else begin(field);
+            // A tap can end in a compatibility MouseEvent, even with detail=0.
+            // Classify the gesture once. Only click can transition into editing.
+            const kind = (event.nativeEvent as PointerEvent).pointerType;
+            const direct =
+              touch.current ||
+              kind === "touch" ||
+              kind === "pen" ||
+              (!kind && window.matchMedia("(pointer: coarse)").matches);
+            touch.current = false;
+            if (!direct) return begin(field);
+            if (spec.rich && !protectedField && !busy && !active) {
+              if (warmed.current) {
+                const component = warmed.current;
+                flushSync(() => setReadyRich(() => component));
+              } else {
+                // Warm the client-only editor on selection without mounting or focusing it.
+                void import("./rich-text")
+                  .then((m) => {
+                    warmed.current = m.default;
+                  })
+                  .catch(() => {});
+              }
+            }
+            tap(field);
           }}
         >
           {body}
@@ -192,7 +172,12 @@ export function Editable({
           )}
         </Box>
       ) : spec.rich ? (
-        <RichText field={field} value={value} change={change} />
+        <Formatted
+          field={field}
+          value={value}
+          change={change}
+          immediate={!!readyRich}
+        />
       ) : (
         <Tag id={id}>
           {Tag === "p" ? (
@@ -220,7 +205,8 @@ export default function Editor({ children }: { children: ReactNode }) {
   // undefined = connecting, null = fresh profile. Don't create a workspace
   // on a page view. Allocate one on the first write or explicit invitation.
   const [session, setSession] = useState<Session | null>();
-  const [view, setView] = useState<"visitor" | "admin" | "editor">("visitor");
+  const account = useEditorAccount();
+  const [view, setView] = useState<View>("visitor");
   const [state, setState] = useState<State>(base);
   const [selection, setSelection] = useState<{
     key: Key;
@@ -375,7 +361,8 @@ export default function Editor({ children }: { children: ReactNode }) {
   }
   function tap(key: Key) {
     if (active || busy) return;
-    if (selection?.key === key && selection.tapped) begin(key);
+    // Mount and focus inside the second user gesture, including on mobile Safari.
+    if (selection?.key === key && selection.tapped) flushSync(() => begin(key));
     else setSelection({ key, tapped: true });
   }
   function begin(k: Key) {
@@ -386,7 +373,7 @@ export default function Editor({ children }: { children: ReactNode }) {
     setDraft(state.edits[k] ?? fields[k].value);
   }
   async function copyLink() {
-    if (!admin || busy) return;
+    if (!owner || view === "editor" || busy) return;
     setBusy(true);
     try {
       const access = await workspace();
@@ -430,108 +417,44 @@ export default function Editor({ children }: { children: ReactNode }) {
       >
         {children}
       </main>
-      <aside className="lab-bar" aria-label="Preview controls">
-        <div className="lab-inner">
-          {editing ? (
-            <div className="field-slot">
-              {selected ? (
-                <span className="field-tools">
-                  <code aria-live="polite">{selected}</code>
-                  <FieldLock
-                    field={selected}
-                    locked={!!state.locks[selected]}
-                    admin={admin}
-                    busy={busy}
-                    toggle={(field) => update("lock", field)}
-                  />
-                </span>
-              ) : (
-                <span className="field-hint">Select a field</span>
-              )}
-            </div>
-          ) : (
-            <b>
-              Off Route <i>/</i> Preview
-            </b>
-          )}
-          {active ? (
-            <>
-              <span>{draft.length + " / " + fields[active].max}</span>
-              <button
-                disabled={busy}
-                onClick={() => {
+      <AccountToolbar
+        account={account}
+        preview={{
+          ready: session !== undefined,
+          owner,
+          view,
+          field: selected,
+          locked: !!selected && !!state.locks[selected],
+          busy,
+          status,
+          dismiss: () => say(""),
+          setView: (next) => {
+            setSelection(null);
+            setView(next);
+            say("");
+          },
+          toggleLock: () => {
+            if (selected && admin) void update("lock", selected);
+          },
+          copyLink,
+          reset: () => update("reset"),
+          draft: active
+            ? {
+                length: draft.length,
+                max: fields[active].max,
+                valid:
+                  !locked(active) &&
+                  !!draft.trim() &&
+                  draft.length <= fields[active].max,
+                cancel: () => {
                   setActive(null);
                   say("Draft discarded");
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                className="commit"
-                disabled={
-                  busy ||
-                  locked(active) ||
-                  !draft.trim() ||
-                  draft.length > fields[active].max
-                }
-                onClick={() => update("save", active)}
-              >
-                {busy ? "Saving…" : "Save preview"}
-              </button>
-            </>
-          ) : session !== undefined ? (
-            <>
-              {editing && (
-                <select
-                  aria-label="View as"
-                  value={view}
-                  disabled={busy}
-                  onChange={(e) => {
-                    setSelection(null);
-                    setView(e.target.value as typeof view);
-                    say("");
-                  }}
-                >
-                  <option value="visitor">Visitor</option>
-                  {owner && <option value="admin">Admin · Lou</option>}
-                  <option value="editor">Editor · Brie</option>
-                </select>
-              )}
-              {admin && (
-                <>
-                  <button disabled={busy} onClick={copyLink}>
-                    Copy editor link
-                  </button>
-                  <button disabled={busy} onClick={() => update("reset")}>
-                    Reset
-                  </button>
-                </>
-              )}
-              <button
-                className="commit"
-                disabled={busy}
-                onClick={() => {
-                  say("");
-                  setSelection(null);
-                  setView(editing ? "visitor" : owner ? "admin" : "editor");
-                }}
-              >
-                {editing ? "Done" : "Edit"}
-              </button>
-            </>
-          ) : (
-            !status && <span>Connecting…</span>
-          )}
-        </div>
-        {status && (
-          <div role="status" className="lab-status">
-            {status}
-            <button onClick={() => say("")} aria-label="Dismiss">
-              ×
-            </button>
-          </div>
-        )}
-      </aside>
+                },
+                save: () => update("save", active),
+              }
+            : undefined,
+        }}
+      />
     </Context.Provider>
   );
 }

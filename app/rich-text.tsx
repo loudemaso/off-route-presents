@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import Document from "@tiptap/extension-document";
 import Paragraph from "@tiptap/extension-paragraph";
@@ -41,7 +41,9 @@ export default function RichText({
   field,
   value,
   change,
+  immediate = false,
 }: {
+  immediate?: boolean;
   field: string;
   value: string;
   change: (value: string) => void;
@@ -49,7 +51,8 @@ export default function RichText({
   const [link, setLink] = useState<string | null>(null);
   const editor = useEditor({
     extensions,
-    immediatelyRender: false,
+    // Only a warmed, synchronous touch gesture needs focus during mount.
+    immediatelyRender: immediate,
     shouldRerenderOnTransaction: true,
     content: value,
     editorProps: {
@@ -61,9 +64,9 @@ export default function RichText({
     },
     onUpdate: ({ editor }) => change(editor.isEmpty ? "" : editor.getHTML()),
   });
-  useEffect(() => {
-    if (!editor) return;
-    editor.commands.focus("start", { scrollIntoView: false });
+  useLayoutEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.view.dom.focus({ preventScroll: true });
     editor.view.dom.scrollIntoView({ block: "center", behavior: "instant" });
   }, [editor]);
 

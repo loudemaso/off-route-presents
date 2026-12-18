@@ -1,5 +1,14 @@
 "use client";
-import { useState, useEffect, useRef, type FormEvent } from "react";
+import AccountToolbar, { type WebsiteAccount } from "./account-toolbar";
+import {
+  createContext,
+  useContext,
+  type ReactNode,
+  useState,
+  useEffect,
+  useRef,
+  type FormEvent,
+} from "react";
 import {
   accountLandingTarget,
   allowedAccountPage,
@@ -9,7 +18,24 @@ import {
   accountFailureMessage,
 } from "../media-upload-account.mjs";
 const sdk = () => import("@netlify/identity");
-export function AccountBanner() {
+const AccountContext = createContext<{
+  account: WebsiteAccount | null;
+  setEditorPresent: (present: boolean) => void;
+} | null>(null);
+
+// Editable pages combine verified account actions with the preview tools.
+// Elsewhere, signed-in visitors still have a standalone account toolbar.
+export function useEditorAccount() {
+  const { account, setEditorPresent } = useContext(AccountContext)!;
+  useEffect(() => {
+    setEditorPresent(true);
+    return () => setEditorPresent(false);
+  }, [setEditorPresent]);
+  return account;
+}
+
+export function AccountProvider({ children }: { children: ReactNode }) {
+  const [editorPresent, setEditorPresent] = useState(false);
   const [name, setName] = useState(""),
     [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false);
@@ -85,23 +111,14 @@ export function AccountBanner() {
       setBusy(false);
     }
   }
+  const account = name
+    ? { name, status, busy, logout, dismiss: () => setStatus("") }
+    : null;
   return (
-    <div id="account-banner" className="account-banner" hidden={!name}>
-      <div className="wrap account-bar">
-        <span id="account-identity">{name && "Signed in as " + name}</span>
-        <button
-          id="account-logout"
-          disabled={busy}
-          type="button"
-          onClick={logout}
-        >
-          Log out
-        </button>
-        <span id="account-status" role="status">
-          {status}
-        </span>
-      </div>
-    </div>
+    <AccountContext.Provider value={{ account, setEditorPresent }}>
+      {children}
+      {account && !editorPresent && <AccountToolbar account={account} />}
+    </AccountContext.Provider>
   );
 }
 export function Account({ reset = false }: { reset?: boolean }) {

@@ -2,7 +2,6 @@
 import { useLayoutEffect, useRef, useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { Instagram } from "./ui";
-import { AccountBanner } from "./identity";
 const links = ["Events", "Artists", "Posts", "Gallery", "Merch", "Contact"];
 export default function Header() {
   const path = usePathname();
@@ -158,7 +157,6 @@ export default function Header() {
           setOpen(false);
       }}
     >
-      <AccountBanner />
       <nav className="wrap bar" aria-label="Main" ref={bar}>
         <Instagram />
         <a href="/" aria-current={path === "/" ? "page" : undefined}>

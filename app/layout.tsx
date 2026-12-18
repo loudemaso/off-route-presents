@@ -1,5 +1,6 @@
 import "./lab.css";
 import { Footer } from "./ui";
+import { AccountProvider } from "./identity";
 import Header from "./header";
 export const viewport = { themeColor: "#10241c" };
 export const metadata = {
@@ -37,9 +38,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <a className="skip" href="#main">
           Skip to content
         </a>
-        <Header />
-        {children}
-        <Footer />
+        <AccountProvider>
+          <Header />
+          {children}
+          <Footer />
+        </AccountProvider>
       </body>
     </html>
   );
