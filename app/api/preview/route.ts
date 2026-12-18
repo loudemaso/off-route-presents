@@ -1,5 +1,13 @@
 import clean from "sanitize-html";
-import { base, validKey, fields, type Key } from "../../fields";
+import { imageSize } from "image-size";
+import {
+  compoundValue,
+  pictureLimit,
+  base,
+  validKey,
+  fields,
+  type Key,
+} from "../../fields";
 import { create, invitation, read, write } from "./store";
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -11,6 +19,33 @@ const reply = (data: object, status = 200) =>
 function validated(k: Key, v: unknown) {
   if (typeof v !== "string" || !v.trim() || v.length > fields[k].max)
     return null;
+  const kind = fields[k].kind;
+  if (kind === "link" || kind === "picture") {
+    const value = compoundValue(k, v);
+    if (!value || kind === "link") return value;
+    const { src } = JSON.parse(value);
+    if (src.startsWith("data:")) {
+      try {
+        const data = Buffer.from(src.split(",")[1], "base64");
+        const { width, height, type } = imageSize(data);
+        if (
+          !type ||
+          !["webp", "jpg", "png"].includes(type) ||
+          !src.startsWith(
+            "data:image/" + (type === "jpg" ? "jpeg" : type) + ";",
+          ) ||
+          !width ||
+          !height ||
+          Math.max(width, height) > 1440
+        )
+          return null;
+      } catch {
+        return null;
+      }
+    }
+    return value;
+  }
+  if (k === "footer.brand.tagline") return v.trim().replace(/\r\n?/g, "\n");
   if (!fields[k].rich) return v.trim().replace(/[\r\n]+/g, " ");
   const html = clean(v, {
     allowedTags: ["p", "strong", "em", "b", "i", "u", "s", "br", "a"],
@@ -31,7 +66,8 @@ export async function POST(req: Request) {
   )
     return reply({ error: "Invalid request" }, 403);
   const body = await req.text();
-  if (body.length > 16000) return reply({ error: "Too long" }, 413);
+  if (body.length > pictureLimit + 2000)
+    return reply({ error: "Too long" }, 413);
   let b;
   try {
     b = JSON.parse(body);
@@ -41,6 +77,15 @@ export async function POST(req: Request) {
   if (!b || typeof b !== "object")
     return reply({ error: "Invalid request" }, 400);
   try {
+    if (
+      body.length > 16000 &&
+      !(
+        b.action === "save" &&
+        validKey(b.key) &&
+        fields[b.key as Key].kind === "picture"
+      )
+    )
+      return reply({ error: "Too long" }, 413);
     return await handle(b);
   } catch {
     return reply({ error: "Preview storage unavailable. Try again." }, 503);
@@ -59,10 +104,17 @@ async function handle(b: Record<string, unknown>) {
   // Replay only the requested field operation against the latest row. A
   // concurrent lock or a write to another key must survive every retry.
   for (let attempt = 0; attempt < 8; attempt++) {
-    const entry = await read(b.id, b.token);
+    const knownRevision =
+      b.action === "read" &&
+      typeof b.knownRevision === "number" &&
+      Number.isSafeInteger(b.knownRevision)
+        ? b.knownRevision
+        : -1;
+    const entry = await read(b.id, b.token, knownRevision);
     if (!entry) return reply({ error: "Preview expired" }, 404);
     const { state: row, admin } = entry;
     if (!entry.authorized) return reply({ error: "No access" }, 403);
+    if (!row) return reply({ unchanged: true });
     if (b.action === "read")
       return reply({
         admin,

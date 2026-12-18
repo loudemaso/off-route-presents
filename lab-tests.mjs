@@ -141,13 +141,9 @@ test("public sitemap, detail routes and canonical metadata stay on the React sit
     );
     assert.match(html, /property="og:image"/);
     assert.match(html, /id="main"/);
-    if (path.split("/").filter(Boolean).length === 2) {
-      assert.doesNotMatch(
-        html,
-        /class="lab-bar"|Preview controls|data-field=/,
-        path,
-      );
-    } else assert.match(html, /class="lab-bar"/, path);
+    assert.equal(html.match(/class="lab-bar"/g)?.length, 1, path);
+    assert.doesNotMatch(html, /data-field=/, path);
+    assert.match(html, /Contact Off Route/, path);
     assert.doesNotMatch(
       html,
       /src="\/(menu|gallery|newsletter|account-banner)\.js"/,
@@ -169,7 +165,9 @@ test("account, upload, receipt, branded 404 and production boundaries", async ()
     assert.equal(res.status, 200);
     const html = await res.text();
     assert.ok(html.includes(expected), path);
-    assert.doesNotMatch(html, /class="lab-bar"/);
+    if (path.includes("newsletter-received"))
+      assert.match(html, /class="lab-bar"/);
+    else assert.doesNotMatch(html, /class="lab-bar"/);
   }
   for (const path of [
     "/events/_invalid/",
@@ -199,6 +197,14 @@ test("only explicitly declared page keys can be saved or locked", async () => {
     "name:one",
     "summary:two",
     "artists.one.name",
+    "events.card.tickets",
+    "events.card.details",
+    "events.card.information",
+    "posts.card.read",
+    "events.detail.ticket",
+    "artists.detail.instagram",
+    "header.navigation.home",
+    "gallery.tile.link",
     "homepage.hero.image",
     "homepage.artists.title.extra",
     "__proto__",
@@ -439,7 +445,14 @@ test("Postgres keeps all declared fields, overrides and locks across separate re
   const { id, token, editor } = await call({ action: "create" });
   const edits = {};
   for (const [key, field] of Object.entries(fields)) {
-    const value = field.rich ? `<p>New ${key}</p>` : `New ${key}`;
+    const value =
+      field.kind === "link"
+        ? JSON.stringify({ text: "Learn more", url: "/events/" })
+        : field.kind === "picture"
+          ? JSON.stringify({ ...JSON.parse(field.value), alt: "New alt text" })
+          : field.rich
+            ? `<p>New ${key}</p>`
+            : "New " + key;
     await call({ id, token, action: "save", key, value });
     edits[key] = value;
   }
@@ -465,4 +478,73 @@ test("Postgres keeps all declared fields, overrides and locks across separate re
   const reset = await call({ id, token, action: "read" });
   assert.deepEqual(reset.state.edits, {});
   assert.equal(reset.state.locks[key], true);
+});
+
+test("links and pictures validate both parts and enforce editor locks", async () => {
+  const { id, token, editor } = await call({ action: "create" });
+  const key = "collective.jacob.management";
+  const save = { id, token: editor, action: "save", key };
+  for (const url of [
+    "javascript:alert(1)",
+    "//example.org",
+    "data:text/html,test",
+    "https://",
+    "/\\example.org",
+    "mailto:a@example.com%0D%0Ax",
+    "",
+  ]) {
+    await call({ ...save, value: JSON.stringify({ text: "Click", url }) }, 400);
+  }
+  const value = JSON.stringify({
+    text: "Email the team",
+    url: "mailto:hello@example.org",
+  });
+  const changed = await call({ ...save, value });
+  assert.equal(changed.state.edits[key], value);
+  assert.equal(changed.state.edits["collective.jacob.email"], undefined);
+  await call({ ...save, action: "lock", token, locked: true });
+  await call({ ...save, value }, 403);
+  const photo = "homepage.founder.photo";
+  for (const src of [
+    "https://elsewhere.test/a.jpg",
+    "data:image/svg+xml;base64,AA==",
+    "data:image/png;base64,AAAA",
+    "/Resources/other.png",
+  ]) {
+    await call(
+      {
+        ...save,
+        key: photo,
+        value: JSON.stringify({ src, alt: "Portrait", credit: "" }),
+      },
+      400,
+    );
+  }
+  await call({ ...save, key: photo, action: "lock", token, locked: true });
+  await call({ ...save, key: photo, value: "bad" }, 403);
+});
+
+test("unchanged preview polls skip picture data and still check authorization", async () => {
+  const { id, token, editor } = await call({ action: "create" });
+  const poll = { id, token: editor, action: "read", knownRevision: 0 };
+  assert.deepEqual(await call(poll), { unchanged: true });
+  await call({ ...poll, token: crypto.randomUUID() }, 403);
+  const value = JSON.stringify({
+    src: "/Resources/Brand/brie-founder-portrait.jpg",
+    alt: "Founder",
+    credit: "Test credit",
+  });
+  await call({
+    id,
+    token,
+    action: "save",
+    key: "homepage.founder.photo",
+    value,
+  });
+  const fresh = await call(poll);
+  assert.equal(fresh.state.edits["homepage.founder.photo"], value);
+  assert.deepEqual(
+    await call({ ...poll, knownRevision: fresh.state.revision }),
+    { unchanged: true },
+  );
 });

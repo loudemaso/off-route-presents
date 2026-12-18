@@ -10,6 +10,14 @@ While Edit is on, only outlined Fields, their editing tools and the floating too
 
 Tap the profile on the right of the floating toolbar and use **View as** → **Editor · Brie** to try the restrictions. For an independent session, choose **Copy editor link** in the admin view and open that link in a different browser profile with authorized preview access. The link grants editing of unlocked fields in that one workspace. Keep it private. Start an edit there, lock the field in the admin window and try to save. The server should reject the write and leave the draft available to copy. For unlocked copy, the last successful save wins, even if another person edited the same field. Only the selected value changes. There is no undo history after saving. Reset is a separate owner action and refuses to discard unseen changes. Reload to see fresh published data.
 
+## Cards, links and pictures
+
+- Select an outlined Collective name, role, bio, photo or link. Each card retains a stable key even if its name changes. The two email links under Jacob have independent keys. A link saves display text and URL as one change. Supported destinations include HTTP(S), mailto, tel, site paths beginning with one slash and page anchors. Test links after leaving Edit.
+- Select a Collective picture or Brie’s founder portrait, choose a photo from the device, review alt text and add any credit. A new upload clears the prior credit. **Original** loads the bundled default into the draft. **Cancel** discards it and **Save** commits it. Changing the founder caption back to Brie restores the handwritten mark. The two logos can also be changed separately.
+- The browser decodes supported raster files up to 25 MB, resizes to at most 1440 pixels per side and re-encodes them to fit each 300,000-character Field. Only the resized copy, alt text and credit go to the preview workspace. Use the CMS for full media libraries. The server validates the Field key, permissions, destination format or raster type and dimensions before storing an override.
+- Footer changes appear throughout the workspace, including detail pages. Template labels like event facts are shared across their respective pages. Use the profile’s **More fields** list for content that may be hidden, including gallery viewer labels, newsletter success, error pages and empty states.
+- Keep the header, account UI, authentication and media management controls outside the public editor. A CMS-owned link, including a ticket or artist link, has no Field for its label or destination. Even the owner cannot save unknown keys.
+
 ## Account toolbar
 
 [AccountToolbar](app/account-toolbar.tsx) is a client component with two independent inputs. Its styles are in [account-toolbar.css](app/account-toolbar.css).
@@ -21,17 +29,20 @@ Tap the profile on the right of the floating toolbar and use **View as** → **E
 
 ## Opting in a component
 
-In a page wrapped by `Editor`, use `Editable` only for copy owned by the page. A single entry in [app/fields.ts](app/fields.ts) supplies the default value and validation rule. Choose `title`, `description` or `formatted` for plain headings, short text or rich paragraphs. The same list controls which keys the server will save and lock. There is no separate label. The full `page.section.field` key appears only in the edit toolbar and identifies both the stored override and the lock. Keep it stable when changing the wording.
+The shared layout wraps the public pages and footer in `Editor`. Use `Editable` only for content owned by the site. A single entry in [app/fields.ts](app/fields.ts) supplies the default value and validation rule. Choose `title`, `description` or `formatted` for inline text. Use `label`, `link` or `picture` for the floating editor panel. The same list controls which keys the server will save and lock. There is no separate label. The full `page.section.field` key appears only in the edit toolbar and identifies both the stored override and the lock. Keep it stable when changing the wording.
 
 ```tsx
 <Editable field="homepage.artists.title" as="h2" />
 ```
 
-The Artists heading on the homepage can change independently of `artists.hero.title` on the Artists page. Each has its own lock. Keep every roster card and its links bound directly to the published catalog. Artist, event and post detail routes have no editor. The Notion Homepage Banner flag selects the hero image. Removing a field means removing its declaration and component use together.
+The Artists heading on the homepage can change independently of `artists.hero.title` on the Artists page. Each has its own lock. Keep every roster card and its links bound directly to the published catalog. Artist, event and post detail routes share the footer and editable template labels. Leave CMS records, their links, destinations and generated calls to action out of the Field registry. The Notion Homepage Banner flag selects the hero image. Removing a field means removing its declaration and component use together.
 
 ## What to check
 
-- Before Edit, enter a sample address in the newsletter box. In Edit, check that Tab stays within Fields and the toolbar, that the navigation, newsletter, galleries and links do not respond to clicks, taps or hover, and that the page still scrolls. Leave Edit and verify the address remains, the menu opens and ordinary links work. On Gallery, verify a tile opens only after leaving Edit.
+- Replace a card image, then cancel. Check that the saved image and credit return. Save a different image, reload and check its alt text and credit. Verify the founder Polaroid and card crop at phone and desktop widths.
+- Update a footer link and open an artist detail page. Check the shared result, the unchanged header and the untouched CMS links. Verify the browser refuses unsafe schemes, and that locking a picture or link blocks both parts of the Field for editors.
+
+- Before Edit, enter a sample address in the newsletter box. In Edit, check that Tab stays within Fields and the toolbar. Newsletter text should be editable but the form should not submit. Navigation, galleries and CMS links should stay inert while scrolling works. Leave Edit and verify the address remains, the menu opens and ordinary links work. On Gallery, verify a tile opens only after leaving Edit.
 - With Edit on, hover from the hero title to the accent with a mouse. Check that the toolbar follows the pointer. Click once and move across another field. The toolbar should keep the key of the open draft.
 - On a touchscreen, tap the title, then the accent. Only the toolbar key and the highlighted outline should change. Tap the accent again to open it. Cancel, switch to the editor role and verify that two taps on a locked field show its key without opening it.
 

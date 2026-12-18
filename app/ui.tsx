@@ -1,7 +1,7 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps } from "react";
 import { imageURL } from "../images.mjs";
 import { SITE_ORIGIN, CONTENT_ORIGIN } from "../shared-catalog.mjs";
-export const email = "brie@offroutepresents.com";
+
 const host = new URL(CONTENT_ORIGIN).hostname;
 const internal = [
   host,
@@ -31,37 +31,31 @@ export function Anchor({ href = "", ...rest }: ComponentProps<"a">) {
     />
   );
 }
-export function Instagram({
-  variant = "icon",
-}: {
-  variant?: "icon" | "contact" | "footer";
-}) {
-  const contact = variant === "contact";
+export function InstagramIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <rect x="2" y="2" width="20" height="20" rx="6" />
+      <circle cx="12" cy="12" r="4.5" />
+      <circle cx="18" cy="6" r="1.3" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+export function Instagram() {
   return (
     <Anchor
       className="instagram"
       href="https://www.instagram.com/offroutepresents/"
-      aria-label={
-        contact
-          ? "Or send us a DM on Instagram @offroutepresents"
-          : "Off Route Presents on Instagram"
-      }
+      aria-label="Off Route Presents on Instagram"
     >
-      {contact && <span>Or send us a DM</span>}
-      <svg
-        aria-hidden="true"
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-      >
-        <rect x="2" y="2" width="20" height="20" rx="6" />
-        <circle cx="12" cy="12" r="4.5" />
-        <circle cx="18" cy="6" r="1.3" fill="currentColor" stroke="none" />
-      </svg>
-      {variant !== "icon" && "@offroutepresents"}
+      <InstagramIcon />
     </Anchor>
   );
 }
@@ -107,72 +101,5 @@ export function Photo({
       decoding="async"
       fetchPriority={priority ? "high" : undefined}
     />
-  );
-}
-export function Logo({ hero = false }: { hero?: boolean }) {
-  return (
-    <Photo
-      className={hero ? "hero-logo" : "logo"}
-      item={{
-        image: "/Resources/Brand/off-route-white-wordmark.png",
-        alt: "Off Route Presents",
-        imageWidth: 2048,
-        imageHeight: 1713,
-      }}
-      widths={hero ? [320, 640, 960] : [100, 200, 300]}
-      sizes={
-        hero
-          ? "(max-width: 700px) 65vw, 380px"
-          : "(max-width: 760px) 80px, 100px"
-      }
-      eager={hero}
-    />
-  );
-}
-export function Footer() {
-  return (
-    <footer>
-      <div className="wrap foot">
-        <Logo />
-        <p>
-          Follow the music.
-          <br />
-          Find your people.
-        </p>
-        <div className="foot-contact">
-          <div>
-            <strong>Contact Off Route</strong>
-            <a href={"mailto:" + email}>{email}</a>
-          </div>
-          <div>
-            <strong>Follow Off Route</strong>
-            <Instagram variant="footer" />
-          </div>
-        </div>
-      </div>
-    </footer>
-  );
-}
-export function Intro({
-  title,
-  children,
-  back,
-}: {
-  title: ReactNode;
-  children?: ReactNode;
-  back?: string;
-}) {
-  return (
-    <section className="intro">
-      <div className="wrap">
-        {back && (
-          <a className="back" href={"/" + back + "/"}>
-            All {back}
-          </a>
-        )}
-        {typeof title === "string" ? <h1>{title}</h1> : title}
-        {children && <p>{children}</p>}
-      </div>
-    </section>
   );
 }

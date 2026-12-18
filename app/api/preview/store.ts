@@ -44,7 +44,8 @@ type RecordRow = {
   locked: boolean | null;
 };
 
-export async function read(id: string, token: string) {
+// A matching idle poll only needs the authorized workspace row, never its pictures.
+export async function read(id: string, token: string, knownRevision = -1) {
   const hash = digest(token);
   const sql = sqlClient();
   const rows = await sql<RecordRow>`
@@ -53,10 +54,12 @@ export async function read(id: string, token: string) {
       field_key, value, locked
     FROM field_workspaces w LEFT JOIN content_fields f
       ON (w.site_id, w.workspace_id) = (f.site_id, f.workspace_id)
+      AND w.revision <> ${knownRevision}::bigint
       AND ${hash} IN (owner_hash, editor_hash)
     WHERE w.site_id = ${site} AND w.workspace_id = ${id}`;
   if (!rows.length) return null;
   const { revision, admin, authorized } = rows[0];
+  if (revision === knownRevision) return { admin, authorized, state: null };
   const state: State = { revision, locks: { ...base.locks }, edits: {} };
   for (const { field_key: key, value, locked } of rows) {
     if (!validKey(key)) continue;

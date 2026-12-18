@@ -7,8 +7,8 @@ import {
   postOrder,
   past,
 } from "./catalog";
-import { Logo, Photo } from "./ui";
-import Editor, { Editable } from "./editor";
+import { Photo } from "./ui";
+import { Editable } from "./editor";
 import { Collaborators, Portrait } from "./home-content";
 import { ArtistCard, EventCard, PostCard } from "./cards";
 import Newsletter from "./newsletter";
@@ -16,14 +16,11 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata() {
   return meta("/", "", undefined, banner(await catalog()).image);
 }
-function SectionHead({ name }: { name: "Events" | "Artists" | "Posts" }) {
-  const key = name.toLowerCase() as "events" | "artists" | "posts";
+function SectionHead({ name: key }: { name: "events" | "artists" | "posts" }) {
   return (
     <div className="section-head">
       <Editable field={`homepage.${key}.title`} as="h2" />
-      <a className="rule-link" href={"/" + key + "/"}>
-        All {key}
-      </a>
+      <Editable field={`homepage.${key}.more`} className="rule-link" />
     </div>
   );
 }
@@ -35,7 +32,7 @@ export default async function Page() {
     .slice(0, 3);
   const latest = c.posts.toSorted(postOrder)[0];
   return (
-    <Editor>
+    <main id="main">
       <section className="hero">
         <Photo
           className="crowd"
@@ -47,7 +44,7 @@ export default async function Page() {
         <div className="wash" />
         <div className="wrap hero-inner">
           <div className="hero-copy">
-            <Logo hero />
+            <Editable field="homepage.hero.logo" />
             <h1>
               <Editable field="homepage.hero.title" />{" "}
               <Editable as="em" field="homepage.hero.accent" />
@@ -64,7 +61,7 @@ export default async function Page() {
       </section>
       <section className="paper shows">
         <div className="wrap">
-          <SectionHead name="Events" />
+          <SectionHead name="events" />
           <div className="show-grid">
             {upcoming.length ? (
               upcoming.map((show) => (
@@ -92,7 +89,7 @@ export default async function Page() {
       {!!c.artists.length && (
         <section className="artists">
           <div className="wrap">
-            <SectionHead name="Artists" />
+            <SectionHead name="artists" />
             <div className="people-grid">
               {roster(c)
                 .slice(0, 3)
@@ -106,7 +103,7 @@ export default async function Page() {
       {latest && (
         <section className="paper block home-posts">
           <div className="wrap">
-            <SectionHead name="Posts" />
+            <SectionHead name="posts" />
             <PostCard post={latest} />
           </div>
         </section>
@@ -130,6 +127,6 @@ export default async function Page() {
           <Collaborators />
         </div>
       </section>
-    </Editor>
+    </main>
   );
 }

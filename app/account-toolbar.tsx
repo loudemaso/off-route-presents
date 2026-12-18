@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useId } from "react";
 import { usePathname } from "next/navigation";
-import type { Key } from "./fields";
+import { fields, type Key } from "./fields";
 import "./account-toolbar.css";
 
 export type WebsiteAccount = {
@@ -26,7 +26,10 @@ type Preview = {
   toggleLock: () => void;
   copyLink: () => void;
   reset: () => void;
+  more: (key: Key) => void;
+  lockedKeys: Partial<Record<Key, boolean>>;
   draft?: {
+    panel: React.ReactNode;
     length: number;
     max: number;
     valid: boolean;
@@ -102,11 +105,13 @@ function FieldViewer({ preview: p }: { preview: Preview }) {
         ) : (
           <span>Select a field</span>
         )}
-        {p.draft && (
-          <small>
-            {p.draft.length} / {p.draft.max}
-          </small>
-        )}
+        {p.draft &&
+          p.field &&
+          !["picture", "link"].includes(fields[p.field].kind) && (
+            <small>
+              {p.draft.length} / {p.draft.max}
+            </small>
+          )}
       </div>
       {p.field && (
         <span className="field-tools">
@@ -224,6 +229,44 @@ function Profile({
                   <option value="editor">Editor · Brie</option>
                 </select>
               </label>
+              {p.view !== "visitor" && (
+                <label>
+                  More fields
+                  <select
+                    aria-label="More fields"
+                    value=""
+                    disabled={p.busy}
+                    onChange={(e) => {
+                      const k = e.target.value as Key;
+                      if (!k) return;
+                      close();
+                      p.more(k);
+                    }}
+                  >
+                    <option value="">Choose…</option>
+                    {(Object.keys(fields) as Key[])
+                      .filter(
+                        (k) =>
+                          k.startsWith("gallery.viewer.") ||
+                          k.endsWith(".empty") ||
+                          k.endsWith(".success") ||
+                          k === "artists.roster.contact" ||
+                          k.startsWith("error.") ||
+                          k.startsWith("missing.") ||
+                          k.startsWith("receipt."),
+                      )
+                      .map((k) => (
+                        <option
+                          key={k}
+                          value={k}
+                          disabled={p.view !== "admin" && p.lockedKeys[k]}
+                        >
+                          {k}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
               {p.owner && p.view === "admin" && (
                 <>
                   <button
@@ -319,6 +362,7 @@ export default function AccountToolbar({
       aria-label="Account toolbar"
       data-editing={editing || undefined}
     >
+      {draft?.panel}
       <div className="lab-inner">
         {p && !p.ready ? (
           <span className="connecting">

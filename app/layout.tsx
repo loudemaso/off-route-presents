@@ -1,5 +1,5 @@
 import "./lab.css";
-import { Footer } from "./ui";
+import Editor, { Editable } from "./editor";
 import { AccountProvider } from "./identity";
 import Header from "./header";
 export const viewport = { themeColor: "#10241c" };
@@ -40,8 +40,28 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </a>
         <AccountProvider>
           <Header />
-          {children}
-          <Footer />
+          <Editor>
+            {children}
+            <footer>
+              <div className="wrap foot">
+                <Editable field="footer.brand.logo" />
+                <Editable field="footer.brand.tagline" as="p" />
+                <div className="foot-contact">
+                  <div>
+                    <Editable field="footer.contact.title" as="strong" />
+                    <Editable field="footer.contact.email" />
+                  </div>
+                  <div>
+                    <Editable field="footer.social.title" as="strong" />
+                    <Editable
+                      field="footer.social.instagram"
+                      className="instagram"
+                    />
+                  </div>
+                </div>
+              </div>
+            </footer>
+          </Editor>
         </AccountProvider>
       </body>
     </html>

@@ -1,3 +1,4 @@
+import { Editable } from "./editor";
 import { galleryItems } from "../gallery.mjs";
 import { type Catalog, type Media, type Kind, detail, slugOK } from "./catalog";
 import Viewer from "./viewer";
@@ -21,9 +22,7 @@ export default function Gallery({
               media[k]?.includes(x.id) && x.name.trim() && slugOK.test(x.slug),
           )
           .map((x) => ({ name: x.name, href: detail(k, x) }));
-        return links.length
-          ? [{ label: k[0].toUpperCase() + k.slice(1), links }]
-          : [];
+        return links.length ? [{ label: k, links }] : [];
       });
       return {
         id: media.id,
@@ -42,13 +41,13 @@ export default function Gallery({
       <div className="wrap">
         {kind && (
           <div className="section-head">
-            <h2>Gallery</h2>
+            <Editable as="h2" field="gallery.section.title" />
           </div>
         )}
         {tiles.length ? (
           <Viewer tiles={tiles} archive={!kind} />
         ) : (
-          <p>Photos coming soon.</p>
+          <Editable as="p" field="gallery.list.empty" />
         )}
       </div>
     </section>

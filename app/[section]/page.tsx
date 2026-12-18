@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { catalog, meta } from "../catalog";
-import Editor, { Editable } from "../editor";
+import { Editable } from "../editor";
 import { Events, Artists, Posts } from "../collections";
-import { email, Instagram } from "../ui";
+
 import Gallery from "../gallery";
 export const dynamic = "force-dynamic";
 const titles = {
@@ -27,21 +27,25 @@ export default async function Page(props: Props) {
   const k = await sectionOf(props);
   if (k === "contact")
     return (
-      <Editor>
+      <main id="main">
         <section className="intro">
           <div className="wrap">
             <Editable as="h1" field="contact.hero.title" />
             <p>
-              Questions or ideas? Email Brie at{" "}
-              <a className="contact-email" href={"mailto:" + email}>
-                {email}
-              </a>
+              <Editable field="contact.hero.prompt" />{" "}
+              <Editable className="contact-email" field="contact.hero.email" />
               <br />
-              <Instagram variant="contact" />
+              <span className="contact-social">
+                <Editable field="contact.hero.message" />{" "}
+                <Editable
+                  field="contact.hero.instagram"
+                  className="instagram"
+                />
+              </span>
             </p>
           </div>
         </section>
-      </Editor>
+      </main>
     );
   const heading = (
     <section className="intro">
@@ -52,14 +56,14 @@ export default async function Page(props: Props) {
   );
   if (k === "merch")
     return (
-      <Editor>
+      <main id="main">
         {heading}
         <section className="paper block">
           <div className="wrap">
             <Editable as="p" field="merch.hero.description" />
           </div>
         </section>
-      </Editor>
+      </main>
     );
   const Collection = {
     events: Events,
@@ -68,9 +72,9 @@ export default async function Page(props: Props) {
     gallery: Gallery,
   }[k];
   return (
-    <Editor>
+    <main id="main">
       {heading}
       <Collection c={await catalog()} />
-    </Editor>
+    </main>
   );
 }

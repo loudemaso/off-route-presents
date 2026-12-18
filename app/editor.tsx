@@ -1,5 +1,9 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+import { FieldPanel } from "./field-panel";
+import { Anchor, InstagramIcon, Photo } from "./ui";
+import { compoundValue, type LinkValue, type PictureValue } from "./fields";
 import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
 import AccountToolbar, { Lock, type View } from "./account-toolbar";
@@ -11,6 +15,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useId,
   type ReactNode,
 } from "react";
 import { base, fields, type Key, type State, type Access } from "./fields";
@@ -33,13 +38,15 @@ async function post(data: object) {
 type Controls = {
   editing: boolean;
   selected: Key | null;
-  point: (field: Key) => void;
-  tap: (field: Key) => void;
+  occurrence: string;
+  previewValue: string;
+  point: (field: Key, instance: string) => void;
+  tap: (field: Key, instance: string) => void;
   admin: boolean;
   state: State;
   active: Key | null;
   busy: boolean;
-  begin: (field: Key) => void;
+  begin: (field: Key, instance: string) => void;
   change: (value: string) => void;
 };
 const Context = createContext<Controls | null>(null);
@@ -117,40 +124,107 @@ function fitDescription(control: HTMLTextAreaElement) {
   control.style.height = control.scrollHeight + "px";
 }
 
+export function useField(key: Key) {
+  const ctx = useContext(Context);
+  return {
+    editing: !!ctx?.editing,
+    value: ctx?.state.edits[key] ?? fields[key].value,
+  };
+}
+
+function PictureBody({ field, value }: { field: Key; value: string }) {
+  const { src, alt, credit }: PictureValue = JSON.parse(value);
+  const hero = field === "homepage.hero.logo";
+  if (field.endsWith(".logo")) {
+    const className = hero ? "hero-logo" : "logo";
+    return src.startsWith("data:") ? (
+      <img className={className} src={src} alt={alt} />
+    ) : (
+      <Photo
+        className={className}
+        item={{ image: src, alt, imageWidth: 2048, imageHeight: 1713 }}
+        widths={hero ? [320, 640, 960] : [100, 200, 300]}
+        sizes={
+          hero
+            ? "(max-width: 700px) 65vw, 380px"
+            : "(max-width: 760px) 80px, 100px"
+        }
+        eager={hero}
+      />
+    );
+  }
+  const image = <img src={src} alt={alt} loading="lazy" decoding="async" />;
+  return field === "homepage.founder.photo" ? (
+    <>
+      {image}
+      {credit && <span className="print-credit">{credit}</span>}
+    </>
+  ) : (
+    <figure>
+      {image}
+      {credit && <figcaption>{credit}</figcaption>}
+    </figure>
+  );
+}
+
 // Each component opts in only the static copy it owns. The same key is the
 // accessible button text, storage key and API permission boundary.
 export function Editable({
   field,
   as: Tag = "span",
+  className,
+  children,
   id,
 }: {
   field: Key;
-  as?: "span" | "em" | "p" | "h1" | "h2" | "div";
+  className?: string;
+  children?: ReactNode;
+  as?: "h3" | "strong" | "span" | "em" | "p" | "h1" | "h2" | "div";
   id?: string;
 }) {
   const editor = useContext(Context);
+  const instance = useId();
   const touch = useRef(false);
   const warmed = useRef<typeof RichText | null>(null);
   const [readyRich, setReadyRich] = useState<typeof RichText | null>(null);
   const Formatted = readyRich ?? RichText;
   const spec = fields[field];
-  const value = editor?.state.edits[field] ?? spec.value;
-  const body = spec.rich ? (
-    <div
-      className="formatted"
-      inert={editor?.editing}
-      id={id}
-      dangerouslySetInnerHTML={{ __html: value }}
-    />
-  ) : (
-    <Tag id={id}>{value}</Tag>
-  );
+  const panel =
+    spec.kind === "picture" || spec.kind === "link" || spec.kind === "label";
+  const saved = editor?.state.edits[field] ?? spec.value;
+  const value = panel && editor?.active === field ? editor.previewValue : saved;
+  const link: LinkValue | null =
+    spec.kind === "link" ? JSON.parse(value) : null;
+  const body =
+    spec.kind === "picture" ? (
+      <PictureBody field={field} value={value} />
+    ) : link ? (
+      <Anchor
+        href={editor?.editing ? undefined : link.url}
+        className={className}
+        inert={editor?.editing}
+      >
+        {className === "instagram" && <InstagramIcon />}
+        {link.text}
+      </Anchor>
+    ) : spec.rich ? (
+      <div
+        className="formatted"
+        inert={editor?.editing}
+        id={id}
+        dangerouslySetInnerHTML={{ __html: value }}
+      />
+    ) : (
+      <Tag id={id} className={className}>
+        {children && value === spec.value ? children : value}
+      </Tag>
+    );
   if (!editor?.editing) return body;
   const { admin, state, active, busy, begin, change, selected, point, tap } =
     editor;
   const locked = !!state.locks[field];
   const protectedField = locked && !admin;
-  const open = active === field;
+  const open = active === field && editor.occurrence === instance;
   const plain = {
     "aria-label": field,
     className: "native-copy",
@@ -158,18 +232,29 @@ export function Editable({
     maxLength: spec.max,
     ref: centerControl,
   };
-  const Box = Tag === "span" || Tag === "em" ? "span" : "div";
+  const Box =
+    field.startsWith("collective.") && spec.kind === "picture"
+      ? "div"
+      : Tag === "span" || Tag === "em" || Tag === "strong"
+        ? "span"
+        : "div";
   return (
     <Box
       className={
         "lab-field" +
         (protectedField ? " protected" : "") +
-        (open ? " editing" : selected === field ? " pointed" : "")
+        (open
+          ? " editing"
+          : selected === field && editor.occurrence === instance
+            ? " pointed"
+            : "")
       }
       data-field={field}
       data-tag={Tag}
+      data-kind={spec.kind}
+      data-panel={panel || undefined}
     >
-      {!open ? (
+      {!open || panel ? (
         <Box
           className="target"
           role="button"
@@ -177,7 +262,8 @@ export function Editable({
           aria-disabled={busy || protectedField || !!active}
           tabIndex={active || busy ? undefined : 0}
           onPointerEnter={(event) => {
-            if (event.pointerType === "mouse" && !touch.current) point(field);
+            if (event.pointerType === "mouse" && !touch.current)
+              point(field, instance);
           }}
           onPointerDown={(event) => {
             touch.current =
@@ -191,12 +277,12 @@ export function Editable({
           }}
           onFocus={(event) => {
             if (!touch.current && event.currentTarget.matches(":focus-visible"))
-              point(field);
+              point(field, instance);
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
-              begin(field);
+              begin(field, instance);
             }
           }}
           onClick={(event) => {
@@ -210,7 +296,7 @@ export function Editable({
               kind === "pen" ||
               (!kind && window.matchMedia("(pointer: coarse)").matches);
             touch.current = false;
-            if (!direct) return begin(field);
+            if (!direct) return begin(field, instance);
             if (spec.rich && !protectedField && !busy && !active) {
               if (warmed.current) {
                 const component = warmed.current;
@@ -224,7 +310,7 @@ export function Editable({
                   .catch(() => {});
               }
             }
-            tap(field);
+            tap(field, instance);
           }}
         >
           {body}
@@ -269,6 +355,10 @@ export default function Editor({ children }: { children: ReactNode }) {
   // on a page view. Allocate one on the first write or explicit invitation.
   const [session, setSession] = useState<Session | null>();
   const account = useEditorAccount();
+  const path = usePathname();
+  const utility = /^\/(sign-in|reset-password|media-upload)\/?$/.test(path);
+  const [instance, setInstance] = useState("");
+  const [processing, setProcessing] = useState(false);
   const [view, setView] = useState<View>("visitor");
   const [state, setState] = useState<State>(base);
   const [selection, setSelection] = useState<{
@@ -291,7 +381,7 @@ export default function Editor({ children }: { children: ReactNode }) {
     return () => clearTimeout(id);
   }, [status]);
   const started = useRef(false);
-  const editing = view !== "visitor",
+  const editing = !utility && view !== "visitor",
     owner = session === null || !!session?.admin,
     admin = view === "admin" && owner;
   useEditIsolation(editing);
@@ -329,7 +419,7 @@ export default function Editor({ children }: { children: ReactNode }) {
       if (r.error) throw Error(r.error);
       setSession({ ...access, admin: r.admin, editor: r.editor });
       setState(r.state);
-      if (guest) setView("editor");
+      if (guest && !utility) setView("editor");
     }
     init().catch((e) => say(e.message));
   }, []);
@@ -338,7 +428,12 @@ export default function Editor({ children }: { children: ReactNode }) {
     const refresh = async () => {
       if (document.hidden) return;
       try {
-        const r = await post({ action: "read", id: session.id, token });
+        const r = await post({
+          action: "read",
+          id: session.id,
+          token,
+          knownRevision: state.revision,
+        });
         if (r.state)
           setState((old) => (old.revision < r.state.revision ? r.state : old));
       } catch {
@@ -351,7 +446,7 @@ export default function Editor({ children }: { children: ReactNode }) {
       clearInterval(timer);
       window.removeEventListener("focus", refresh);
     };
-  }, [session, busy, active, token, state.locks]);
+  }, [session, busy, active, token, state.locks, state.revision]);
   useEffect(() => {
     if (!active) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -420,19 +515,27 @@ export default function Editor({ children }: { children: ReactNode }) {
       setBusy(false);
     }
   }
-  function point(key: Key) {
-    if (!active && !busy) setSelection({ key, tapped: false });
+  function point(key: Key, occurrence: string) {
+    if (!active && !busy) {
+      setInstance(occurrence);
+      setSelection({ key, tapped: false });
+    }
   }
-  function tap(key: Key) {
+  function tap(key: Key, occurrence: string) {
     if (active || busy) return;
     // Mount and focus inside the second user gesture, including on mobile Safari.
-    if (selection?.key === key && selection.tapped) flushSync(() => begin(key));
-    else setSelection({ key, tapped: true });
+    if (selection?.key === key && selection.tapped && instance === occurrence)
+      flushSync(() => begin(key, occurrence));
+    else {
+      setInstance(occurrence);
+      setSelection({ key, tapped: true });
+    }
   }
-  function begin(k: Key) {
+  function begin(k: Key, occurrence: string) {
     if (!editing || active || busy || locked(k)) return;
     say("");
     setSelection(null);
+    setInstance(occurrence);
     setActive(k);
     setDraft(state.edits[k] ?? fields[k].value);
   }
@@ -461,6 +564,8 @@ export default function Editor({ children }: { children: ReactNode }) {
       value={{
         editing,
         selected,
+        occurrence: instance,
+        previewValue: draft,
         point,
         tap,
         admin,
@@ -471,53 +576,74 @@ export default function Editor({ children }: { children: ReactNode }) {
         change: setDraft,
       }}
     >
-      <main
-        id="main"
-        className={editing ? "lab-edit" : undefined}
+      <div
+        className={editing ? "site-page lab-edit" : "site-page"}
         onPointerDown={(event) => {
           if (selection && !(event.target as Element).closest("[data-field]"))
             setSelection(null);
         }}
       >
         {children}
-      </main>
+      </div>
       <AccountToolbar
         account={account}
-        preview={{
-          ready: session !== undefined,
-          owner,
-          view,
-          field: selected,
-          locked: !!selected && !!state.locks[selected],
-          busy,
-          status,
-          dismiss: () => say(""),
-          setView: (next) => {
-            setSelection(null);
-            setView(next);
-            say("");
-          },
-          toggleLock: () => {
-            if (selected && admin) void update("lock", selected);
-          },
-          copyLink,
-          reset: () => update("reset"),
-          draft: active
-            ? {
-                length: draft.length,
-                max: fields[active].max,
-                valid:
-                  !locked(active) &&
-                  !!draft.trim() &&
-                  draft.length <= fields[active].max,
-                cancel: () => {
-                  setActive(null);
-                  say("Draft discarded");
+        preview={
+          utility
+            ? undefined
+            : {
+                ready: session !== undefined,
+                owner,
+                view,
+                field: selected,
+                locked: !!selected && !!state.locks[selected],
+                busy: busy || processing,
+                status,
+                lockedKeys: state.locks,
+                more: (key) => begin(key, "extra"),
+                dismiss: () => say(""),
+                setView: (next) => {
+                  setSelection(null);
+                  setView(next);
+                  say("");
                 },
-                save: () => update("save", active),
+                toggleLock: () => {
+                  if (selected && admin) void update("lock", selected);
+                },
+                copyLink,
+                reset: () => update("reset"),
+                draft: active
+                  ? {
+                      panel: (
+                        <FieldPanel
+                          key={active}
+                          field={active}
+                          draft={draft}
+                          change={setDraft}
+                          working={setProcessing}
+                          busy={busy || processing}
+                        />
+                      ),
+                      length: draft.length,
+                      max: fields[active].max,
+                      valid:
+                        !locked(active) &&
+                        !processing &&
+                        (!(
+                          fields[active].kind === "link" ||
+                          fields[active].kind === "picture"
+                        ) ||
+                          !!compoundValue(active, draft)) &&
+                        !!draft.trim() &&
+                        draft.length <= fields[active].max,
+                      cancel: () => {
+                        setActive(null);
+                        say("Draft discarded");
+                      },
+                      save: () => update("save", active),
+                    }
+                  : undefined,
               }
-            : undefined,
-        }}
+        }
       />
     </Context.Provider>
   );

@@ -1,17 +1,20 @@
 export const metadata = { title: "Page not found | Off Route Presents" };
+import { Editable } from "./editor";
+import { fields } from "./fields";
 export default function Missing() {
   return (
     <main id="main">
       <section className="intro">
         <div className="wrap">
-          <h1>Lost the trail?</h1>
+          <Editable as="h1" field="missing.hero.title">
+            {fields["missing.hero.title"].value}
+          </Editable>
           <p>
-            We couldn’t find that page. Check the address or head back to the
-            shows.
+            <Editable field="missing.hero.body">
+              {fields["missing.hero.body"].value}
+            </Editable>
           </p>
-          <a className="button" href="/events/">
-            Explore events
-          </a>
+          <Editable className="button" field="missing.hero.link" />
         </div>
       </section>
     </main>

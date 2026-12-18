@@ -1,13 +1,14 @@
 "use client";
 import { type CSSProperties, useRef, useState } from "react";
 import type { Media } from "./catalog";
+import { Editable, useField } from "./editor";
 import { Photo } from "./ui";
 type Tile = Pick<
   Media,
   "id" | "name" | "image" | "imageHeight" | "imageWidth" | "credit" | "video"
 > & {
   related: {
-    label: string;
+    label: "events" | "posts" | "artists";
     links: { name: string; href: string }[];
   }[];
 };
@@ -22,6 +23,7 @@ export default function Viewer({
     [failed, setFailed] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null),
     next = useRef<HTMLButtonElement>(null);
+  const play = useField("gallery.viewer.play").value;
   const current = index === null ? null : tiles[index];
   function show(i: number) {
     const d = dialog.current!;
@@ -68,10 +70,10 @@ export default function Viewer({
                     widths={[400, 800, 1280]}
                   />
                 ) : (
-                  <span className="video-poster">Play video</span>
+                  <span className="video-poster">{play}</span>
                 )}
                 {t.video && t.image && (
-                  <span className="play-label">Play video</span>
+                  <span className="play-label">{play}</span>
                 )}
               </button>
             </figure>
@@ -154,7 +156,7 @@ export default function Viewer({
                     src={current.video}
                   />
                 ) : failed ? (
-                  "This photo couldn’t load. Please try again."
+                  <Editable field="gallery.viewer.failed" />
                 ) : (
                   <img
                     key={current.id}
@@ -176,11 +178,11 @@ export default function Viewer({
               aria-label="Related media"
               hidden={!current.related.length}
             >
-              <h2>Related</h2>
+              <Editable as="h2" field="gallery.viewer.related" />
               <div className="gallery-related-links">
                 {current.related.map((group) => (
                   <section key={group.label}>
-                    <h3>{group.label}</h3>
+                    <Editable as="h3" field={`gallery.viewer.${group.label}`} />
                     <ul>
                       {group.links.map((link) => (
                         <li key={link.href}>

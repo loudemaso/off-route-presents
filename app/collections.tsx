@@ -25,7 +25,7 @@ export function Events({ c }: { c: Catalog }) {
                 <EventCard key={show.id} show={show} c={c} compact />
               ))
             ) : (
-              <p>New dates coming soon.</p>
+              <Editable as="p" field="events.upcoming.empty" />
             )}
           </div>
         </div>
@@ -58,10 +58,8 @@ export function Artists({ c }: { c: Catalog }) {
           roster(c).map((a) => <ArtistCard key={a.id} a={a} heading="h2" />)
         ) : (
           <p>
-            Roster coming soon.{" "}
-            <a className="rule-link" href="/contact/">
-              Contact Brie
-            </a>
+            <Editable field="artists.roster.empty" />{" "}
+            <Editable field="artists.roster.contact" className="rule-link" />
           </p>
         )}
       </div>

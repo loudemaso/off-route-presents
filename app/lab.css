@@ -155,7 +155,8 @@
 }
 /* Empty space between Fields still scrolls and lets main clear selection.
    Ancestors shared with a Field must not become hover or click targets. */
-.lab-edit > * {
+.lab-edit > main > *,
+.lab-edit > footer > * {
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
@@ -195,4 +196,251 @@
 }
 .lab-edit .section-head > .target {
   min-width: 0;
+}
+.site-page {
+  display: contents;
+}
+.site-page
+  :is(
+    .foot p,
+    .foot-contact,
+    .collaborators article,
+    .contact-social,
+    .newsletter-controls,
+    .lab-field,
+    .target,
+    .foot-contact > div
+  ) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.site-page .foot p {
+  white-space: pre-line;
+}
+.site-page .foot {
+  flex-wrap: wrap;
+}
+.site-page .foot-contact a {
+  max-width: 100%;
+}
+.site-page .contact-social {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 1rem;
+}
+.site-page .contact-social .instagram {
+  margin-top: 0;
+}
+.print-window:after {
+  pointer-events: none;
+}
+.print-credit {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(transparent, #101010ba);
+  padding: 1.3rem 0.6rem 0.5rem;
+  font-size: 13px;
+  color: white;
+  overflow-wrap: anywhere;
+}
+.instant-print figcaption > span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  font:
+    400 1.3rem/1.1 Shrikhand,
+    serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.newsletter-label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-weight: 700;
+}
+.newsletter-controls .preview-placeholder {
+  display: flex;
+  align-items: center;
+  min-height: 3.25rem;
+  background: white;
+  border: 1px solid var(--ink);
+  color: #555;
+  padding: 0.7rem 1rem;
+}
+.lab-edit .newsletter-controls .target:has(.preview-placeholder) {
+  flex: 1 1 10rem;
+}
+.lab-edit .lab-field[data-panel] {
+  display: contents;
+}
+.lab-edit .lab-field[data-panel].editing > .target {
+  outline: 2px solid var(--accent);
+}
+.lab-edit .lab-field[data-panel] > .target {
+  cursor: default;
+  max-width: 100%;
+}
+.lab-edit .lab-field[data-panel]:not(.protected) > .target {
+  cursor: pointer;
+}
+.lab-edit .lab-field[data-panel] > .target > * {
+  pointer-events: none;
+}
+.lab-edit span[data-panel] > .target {
+  display: inline-block;
+  vertical-align: middle;
+}
+.lab-edit .collaborators :is(h3, strong, p) {
+  display: block;
+  margin: 0;
+}
+.lab-edit .collaborators article {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+.lab-edit .collaborators article figure {
+  margin: 0;
+}
+.lab-edit .collaborators article > div:last-child {
+  gap: 0.65rem 1.1rem;
+}
+.lab-edit .collaborators a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.lab-edit .collaborators .target:has(figure) {
+  display: block;
+}
+.lab-edit .foot-contact > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-direction: column;
+}
+.lab-edit .foot p {
+  margin: 0;
+}
+.lab-edit .foot .target:has(.logo) {
+  flex: none;
+}
+.lab-edit .foot .target:has(p) {
+  flex: 1 1 8rem;
+}
+.lab-edit .hero-logo {
+  margin-bottom: 0;
+}
+.lab-edit .target:has(.hero-logo) {
+  margin-bottom: 1.4rem;
+}
+.lab-edit .print-window {
+  overflow: visible;
+}
+.lab-edit .print-window .target {
+  display: block;
+}
+.lab-edit .instant-print figcaption .target {
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+.lab-edit .instant-print figcaption .target > span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+.lab-edit .newsletter-controls [hidden] {
+  display: none;
+}
+.lab-edit .newsletter-fields {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.lab-edit .newsletter-label {
+  margin: 0;
+}
+.lab-edit .facts dt {
+  padding-block: 0.4rem;
+}
+.lab-bar .field-panel {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0 auto 0.65rem;
+  width: min(100%, 27rem);
+  padding: 1rem;
+  border-radius: 22px;
+  border: 1px solid #fff;
+  background: var(--surface);
+  box-shadow: 0 5px 26px #04100e38;
+  min-width: 0;
+  max-height: min(54dvh, calc(100dvh - var(--keyboard, 0px) - 8rem));
+  overflow: auto;
+  overscroll-behavior: contain;
+  text-align: left;
+}
+.field-panel label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  min-width: 0;
+}
+.field-panel :is(input:not([type="file"]), textarea) {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  background: white;
+  border: 1px solid #c8cfca;
+  border-radius: 10px;
+  color: var(--text);
+  font: 500 16px/1.35 var(--body);
+  resize: vertical;
+}
+.field-panel [role="alert"] {
+  color: #933000;
+}
+.photo-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+.photo-row img {
+  width: 54px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--ink);
+}
+.lab-bar .photo-row button {
+  font-size: 14px;
+  background: #e9e9e6;
+  padding-inline: 12px;
+}
+.lab-bar .photo-row button:first-of-type {
+  background: var(--ink);
+  color: white;
+}
+.lab-bar .account-panel select {
+  max-width: 8rem;
+  min-width: 0;
+}
+.lab-bar:has(.field-panel) {
+  pointer-events: none;
+}
+.lab-bar:has(.field-panel) :is(.field-panel, .lab-inner) {
+  pointer-events: auto;
+}
+.lab-bar:has(.field-panel) .lab-status {
+  max-height: 6rem;
+  overflow: auto;
+}
+
+body:has(.field-panel) {
+  padding-bottom: calc(min(54dvh, 20rem) + 7rem + env(safe-area-inset-bottom));
 }

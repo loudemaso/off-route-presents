@@ -1,3 +1,5 @@
+import { Editable } from "./editor";
+import type { Key } from "./fields";
 import { eventTime } from "../catalog-rules.mjs";
 import { Fragment, type ReactNode } from "react";
 import {
@@ -21,7 +23,7 @@ import {
   Ticket,
   PostMeta,
 } from "./cards";
-import { Anchor, Photo, email, external } from "./ui";
+import { Anchor, Photo, external } from "./ui";
 import Gallery from "./gallery";
 function Prose({ item }: { item: Item }) {
   // The published Notion body is already validated and serialized by the publisher.
@@ -39,7 +41,7 @@ function Related({
   grid,
   children,
 }: {
-  label: string;
+  label: "artists" | "events" | "posts";
   grid: string;
   children: ReactNode[];
 }) {
@@ -47,7 +49,7 @@ function Related({
   return (
     <section className="paper block related-content">
       <div className="wrap">
-        <h2>Related {label}</h2>
+        <Editable as="h2" field={`related.section.${label}`} />
         <div className={grid}>{children}</div>
       </div>
     </section>
@@ -73,14 +75,14 @@ function RelatedEvents({ events, c }: { events: Show[]; c: Catalog }) {
 }
 function EventDetail({ show, c }: { show: Show; c: Catalog }) {
   const artists = lineup(c, show);
-  const facts: [string, ReactNode][] = [
-    ["Venue", locationOf(show)],
-    ["Doors", show.doors && eventTime(show, show.doors)],
-    ["Music", eventTime(show)],
-    ["Age", show.age],
-    ["Price", show.price],
-    ["Lineup", !!artists.length && artists],
-    ["Tickets", !past(show) && show.ticketStatus],
+  const facts: [Key, ReactNode][] = [
+    ["events.facts.venue", locationOf(show)],
+    ["events.facts.doors", show.doors && eventTime(show, show.doors)],
+    ["events.facts.music", eventTime(show)],
+    ["events.facts.age", show.age],
+    ["events.facts.price", show.price],
+    ["events.facts.lineup", !!artists.length && artists],
+    ["events.facts.tickets", !past(show) && show.ticketStatus],
   ];
   return (
     <>
@@ -102,7 +104,9 @@ function EventDetail({ show, c }: { show: Show; c: Catalog }) {
                 .filter(([, v]) => v)
                 .map(([k, v]) => (
                   <Fragment key={k}>
-                    <dt>{k}</dt>
+                    <dt>
+                      <Editable field={k} />
+                    </dt>
                     <dd>{v}</dd>
                   </Fragment>
                 ))}
@@ -110,9 +114,10 @@ function EventDetail({ show, c }: { show: Show; c: Catalog }) {
             {(past(show) || ticket(show)) && (
               <p className="ticket-action">
                 {past(show) ? (
-                  <a className="rule-link" href="/events/">
-                    Upcoming shows
-                  </a>
+                  <Editable
+                    className="rule-link"
+                    field="events.detail.upcoming"
+                  />
                 ) : (
                   <Ticket show={show} />
                 )}
@@ -146,9 +151,7 @@ function ArtistDetail({ a, c }: { a: Artist; c: Catalog }) {
                   </Anchor>{" "}
                 </Fragment>
               ))}
-              <a className="rule-link" href={"mailto:" + email}>
-                Booking
-              </a>
+              <Editable className="rule-link" field="artists.detail.booking" />
             </p>
           </div>
         </div>
@@ -172,9 +175,7 @@ function PostDetail({ p, c }: { p: Post; c: Catalog }) {
           </p>
           <Photo item={p} eager sizes="(max-width:740px) 89vw, 740px" />
           <Prose item={p} />
-          <a className="rule-link" href="/posts/">
-            Back to posts
-          </a>
+          <Editable className="rule-link" field="posts.detail.return" />
         </div>
       </article>
       <RelatedEvents
@@ -207,9 +208,7 @@ export default function Detail({
     <>
       <section className="intro">
         <div className="wrap">
-          <a className="back" href={"/" + kind + "/"}>
-            All {kind}
-          </a>
+          <Editable className="back" field={`${kind}.detail.back`} />
           <h1>{item.name}</h1>
           {kind === "artists" && (item.genre || item.home) ? (
             <p>{[item.genre, item.home].filter(Boolean).join(" · ")}</p>
