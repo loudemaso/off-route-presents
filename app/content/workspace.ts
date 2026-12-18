@@ -25,7 +25,7 @@ export function useWorkspace(
   view: View,
   utility: boolean,
   active: Key | null,
-  setView: (v: View) => void,
+  preview: boolean,
   say: (s: string) => void,
 ) {
   const [session, setSession] = useState<Session | null>();
@@ -34,7 +34,7 @@ export function useWorkspace(
   const [refresh, setRefresh] = useState(0);
 
   const resync = useRef(false);
-  const editing = !utility && view !== "visitor";
+  const editing = preview && !utility && view !== "browse";
   const owner = session === null || !!session?.admin;
   const admin = view === "admin" && owner;
   const keys = useMemo(
@@ -49,12 +49,12 @@ export function useWorkspace(
     if (!keys.length) return;
     let cancelled = false;
     async function load() {
-      const { access, guest } = credentials();
+      const access = preview ? credentials() : null;
       const r = access
         ? await post({ ...access, action: "read", keys })
         : await post({ action: "catalog", keys });
       if (cancelled) return;
-      if (access && !guest && r.status === 404) {
+      if (access && r.status === 404) {
         forgetExpired();
         setSession(null);
         setState(base);
@@ -71,7 +71,6 @@ export function useWorkspace(
             ? { ...access, admin: r.admin, editor: r.editor }
             : null,
       );
-      if (guest && !utility && session === undefined) setView("editor");
     }
     load().catch((e) => {
       if (!cancelled) say(e.message);
@@ -79,7 +78,7 @@ export function useWorkspace(
     return () => {
       cancelled = true;
     };
-  }, [keys, refresh, utility]);
+  }, [keys, refresh, preview]);
 
   // Repack old uploads in bounded batches. A storage outage leaves every
   // unconverted original intact and a later visit resumes the work.
@@ -148,32 +147,13 @@ export function useWorkspace(
   }, [session, keys, busy, active, token, admin, state.revision]);
 
   async function workspace() {
+    if (!preview) throw Error("Sign in to the preview to edit.");
     if (session) return session;
     if (session === undefined)
       throw Error("Preview unavailable. Reload to reconnect.");
     const created = await createWorkspace();
     setSession(created);
     return created;
-  }
-  async function copyLink() {
-    if (!owner || view === "editor" || busy) return;
-    setBusy(true);
-    try {
-      const access = await workspace();
-      await navigator.clipboard.writeText(
-        location.origin +
-          location.pathname +
-          "#editor=" +
-          access.id +
-          "." +
-          access.editor,
-      );
-      say("Editor link copied");
-    } catch {
-      say("Could not copy the link. Use the Editor view here.");
-    } finally {
-      setBusy(false);
-    }
   }
   return {
     state,
@@ -182,7 +162,6 @@ export function useWorkspace(
     owner,
     admin,
     editing,
-    copyLink,
     workspace,
     setState,
     setBusy,

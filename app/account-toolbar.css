@@ -64,14 +64,13 @@ body:has(.lab-bar) {
 .toolbar-profile > button {
   min-height: 50px;
 }
-.lab-inner .toolbar-home[aria-current],
 .lab-inner .active-tool,
 .toolbar-profile > button[aria-expanded="true"] {
   background: var(--selected);
   padding-inline: 19px;
 }
-.lab-inner .toolbar-home[aria-current] svg {
-  fill: currentColor;
+.lab-inner .toolbar-upload {
+  white-space: nowrap;
 }
 .lab-inner .save-tool {
   background: var(--ink);
@@ -251,12 +250,17 @@ body:has(.lab-bar) {
     padding-inline: 0;
   }
 }
+@media (max-width: 380px) {
+  .lab-bar .profile-name {
+    display: none;
+  }
+}
 @media (max-width: 360px) {
   .lab-bar {
     width: calc(100% - 1rem);
   }
-  .lab-bar .toolbar-home {
-    padding-inline: 14px;
+  .lab-bar .toolbar-upload span {
+    display: none;
   }
   .lab-inner :is(.active-tool, .save-tool) {
     width: 44px;

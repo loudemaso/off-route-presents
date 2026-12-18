@@ -28,15 +28,30 @@ export type EditorOptions = {
 };
 export default function SiteFrame({ children }: { children: ReactNode }) {
   const account = useEditorAccount();
+  // Drop private subscriptions, the workspace snapshot and editing state together on logout.
+  return (
+    <Page key={account?.simulated ? "preview" : "public"} account={account}>
+      {children}
+    </Page>
+  );
+}
+function Page({
+  children,
+  account,
+}: {
+  children: ReactNode;
+  account: WebsiteAccount | null;
+}) {
+  const preview = !!account?.simulated;
   const { store, mounted } = usePageFields();
   const utility = isUtility(usePathname());
-  const [view, setView] = useState<View>("visitor");
+  const [view, setView] = useState<View>("browse");
   const [tools, load] = useState<Tools>();
   const [loading, pending] = useState(false);
   const [active, onActive] = useState<Key | null>(null);
   const [status, say] = useState("");
   async function enter(next: View) {
-    if (next === "visitor" || tools) {
+    if (next === "browse" || tools) {
       setView(next);
       return;
     }
@@ -57,10 +72,10 @@ export default function SiteFrame({ children }: { children: ReactNode }) {
     view,
     utility,
     active,
-    enter,
+    preview,
     say,
   );
-  const { session, state, owner, editing, busy, copyLink } = reader;
+  const { session, state, owner, editing, busy } = reader;
   useLayoutEffect(() => {
     if (!editing)
       store.update({
@@ -80,7 +95,7 @@ export default function SiteFrame({ children }: { children: ReactNode }) {
   }, [state, store, editing]);
   useEffect(() => {
     if (
-      !/^(Draft discarded|Preview restored|Saved to preview|Editor link copied|[A-Za-z.:]+ (un)?locked)$/.test(
+      !/^(Draft discarded|Preview restored|Saved to preview|[A-Za-z.:]+ (un)?locked)$/.test(
         status,
       )
     )
@@ -108,17 +123,16 @@ export default function SiteFrame({ children }: { children: ReactNode }) {
           <AccountToolbar
             account={account}
             preview={
-              utility
+              utility || !preview
                 ? undefined
                 : {
                     ready: session !== undefined,
                     owner,
-                    view: "visitor",
+                    view: "browse",
                     busy: busy || loading,
                     status: loading ? "Opening editor…" : status,
                     setView: enter,
                     dismiss: () => say(""),
-                    copyLink,
                   }
             }
           />

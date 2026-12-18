@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useReducer, useRef, useState } from "react";
+import { useEditorAccount } from "../identity";
 import { uploader } from "./transfer.mjs";
 type Entry = {
   id: string;
@@ -82,6 +83,7 @@ function QueueItem({
   );
 }
 export default function Upload({ signedIn }: { signedIn: boolean }) {
+  const simulated = useEditorAccount()?.simulated;
   const picker = useRef<HTMLInputElement>(null),
     choose = useRef<HTMLButtonElement>(null);
   const [items, setItems] = useState<Entry[]>([]),
@@ -194,12 +196,14 @@ export default function Upload({ signedIn }: { signedIn: boolean }) {
           hidden={mode === "ready" && !notice}
         >
           {notice ||
-            (mode === "signin"
-              ? "Sign in to your website account to upload photos."
-              : mode === "setup"
-                ? "Uploads are not activated. No files can be sent from this preview."
-                : "")}
-          {mode === "signin" && (
+            (simulated
+              ? "Media Upload is view-only in this preview. No files will be sent."
+              : mode === "signin"
+                ? "Sign in to your website account to upload photos."
+                : mode === "setup"
+                  ? "Uploads are not activated. No files can be sent from this preview."
+                  : "")}
+          {!simulated && mode === "signin" && (
             <>
               {" "}
               <a href="/sign-in/">Sign in</a>

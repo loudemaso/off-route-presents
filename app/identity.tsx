@@ -1,5 +1,6 @@
 "use client";
-import AccountToolbar, { type WebsiteAccount } from "./account-toolbar";
+import { profiles, workspaceKey } from "./preview-config";
+import type { WebsiteAccount } from "./account-toolbar";
 import {
   createContext,
   useContext,
@@ -18,24 +19,32 @@ import {
   accountFailureMessage,
 } from "../media-upload-account.mjs";
 const sdk = () => import("@netlify/identity");
-const AccountContext = createContext<{
-  account: WebsiteAccount | null;
-  setEditorPresent: (present: boolean) => void;
-} | null>(null);
-
-// Editable pages combine verified account actions with the preview tools.
-// Elsewhere, signed-in visitors still have a standalone account toolbar.
+const AccountContext = createContext<WebsiteAccount | null>(null);
 export function useEditorAccount() {
-  const { account, setEditorPresent } = useContext(AccountContext)!;
-  useEffect(() => {
-    setEditorPresent(true);
-    return () => setEditorPresent(false);
-  }, [setEditorPresent]);
-  return account;
+  return useContext(AccountContext);
+}
+
+// This marker only toggles the protected demo UI. Never send it to Identity or an API.
+const previewKey = workspaceKey + "-signed-in";
+function previewHost() {
+  const deploy = process.env.LAB_DEPLOY;
+  return deploy === "local"
+    ? ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
+    : !!deploy &&
+        ["react-refactor", deploy].some(
+          (id) => location.hostname === id + "--off-route-presents.netlify.app",
+        );
+}
+function previewActive() {
+  try {
+    return previewHost() && sessionStorage.getItem(previewKey) === "yes";
+  } catch {
+    return false;
+  }
 }
 
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const [editorPresent, setEditorPresent] = useState(false);
+  const [simulated, setSimulated] = useState(false);
   const [name, setName] = useState(""),
     [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false);
@@ -45,6 +54,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     if (target) {
       location.replace(target);
       return;
+    }
+    if (previewHost()) {
+      const syncPreview = () => setSimulated(previewActive());
+      syncPreview();
+      window.addEventListener("pageshow", syncPreview);
+      return () => window.removeEventListener("pageshow", syncPreview);
     }
     if (busy) return;
     async function sync() {
@@ -102,26 +117,41 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     setStatus("");
     window.dispatchEvent(new Event("website-session-ended"));
     try {
-      await (await sdk()).logout();
+      if (simulated) {
+        sessionStorage.removeItem(previewKey);
+        setSimulated(false);
+      } else {
+        await (await sdk()).logout();
+      }
       setName("");
-      document.querySelector<HTMLElement>('nav a[href="/"]')?.focus();
+      document
+        .querySelector<HTMLElement>('nav a[href="/"]')
+        ?.focus({ preventScroll: true });
     } catch {
       setStatus("Sign out did not finish. Please try again.");
     } finally {
       setBusy(false);
     }
   }
-  const account = name
-    ? { name, status, busy, logout, dismiss: () => setStatus("") }
-    : null;
+  const account =
+    name || simulated
+      ? {
+          name: simulated ? profiles.admin.name : name,
+          simulated,
+          status,
+          busy,
+          logout,
+          dismiss: () => setStatus(""),
+        }
+      : null;
   return (
-    <AccountContext.Provider value={{ account, setEditorPresent }}>
+    <AccountContext.Provider value={account}>
       {children}
-      {account && !editorPresent && <AccountToolbar account={account} />}
     </AccountContext.Provider>
   );
 }
 export function Account({ reset = false }: { reset?: boolean }) {
+  const [demo, setDemo] = useState(false);
   const [allowed, setAllowed] = useState(false),
     [busy, setBusy] = useState(false),
     [notice, say] = useState(""),
@@ -135,6 +165,13 @@ export function Account({ reset = false }: { reset?: boolean }) {
     booted.current = true;
     if (location.hash === "#forgot-password")
       document.querySelector("details")?.setAttribute("open", "");
+    if (!reset && previewHost()) {
+      setDemo(true);
+      say(
+        "Try the account toolbar and editing tools in this tab. This preview uses a simulated account. No password is needed and live uploads are disabled.",
+      );
+      return;
+    }
     if (!allowedAccountPage(location.href)) {
       say(
         "Preview only. Website account changes and sign-in are disabled here.",
@@ -217,7 +254,24 @@ export function Account({ reset = false }: { reset?: boolean }) {
           >
             {notice}
           </p>
-          {!mode && !reset && (
+          {demo && (
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                if (!previewHost()) return;
+                try {
+                  sessionStorage.setItem(previewKey, "yes");
+                  location.replace("/");
+                } catch {
+                  say("Allow session storage in this tab to try the preview.");
+                }
+              }}
+            >
+              Sign in to preview
+            </button>
+          )}
+          {!demo && !mode && !reset && (
             <>
               <form
                 method="post"

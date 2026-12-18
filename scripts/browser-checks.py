@@ -120,7 +120,9 @@ with sync_playwright() as pw:
         # The label stays on the page while the destination belongs to the toolbar.
         label = p.locator(".lab-field.editing").get_by_label("Display text", exact=True)
         assert label.evaluate("e=>e===document.activeElement")
-        assert not p.locator(".lab-bar").get_by_label("Display text", exact=True).count()
+        assert (
+            not p.locator(".lab-bar").get_by_label("Display text", exact=True).count()
+        )
         label.fill(txt)
         f = p.locator(".lab-bar").get_by_label("URL", exact=True)
         f.fill("javascript:void(0)")
@@ -142,7 +144,52 @@ with sync_playwright() as pw:
         p.get_by_label("Photo credit (optional)").fill("Sample credit")
         save()
 
-    go("/")
+    bar = p.locator(".lab-bar")
+
+    def signed_out():
+        bar.wait_for(state="detached")
+        assert not p.locator(
+            ".lab-edit, [data-field], header [inert], header[inert]"
+        ).count()
+
+    def sign_in():
+        go("/sign-in/")
+        signed_out()
+        hit(button("Sign in to preview"))
+        p.wait_for_url(origin + "/")
+        button("Edit").wait_for()
+        assert bar.count() == 1
+        assert bar.locator("button,a").evaluate_all(
+            "els => els.map(e => e.getAttribute('aria-label'))"
+        ) == ["Edit", "Media Upload", "Account: Lou"]
+        assert bar.locator("a").get_attribute("href") == "/media-upload/"
+        assert bar.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+
+    def logout():
+        before = p.url
+        hit(button("Account: Lou"))
+        assert not bar.get_by_text("Visitor", exact=True).count()
+        assert not button("Copy editor link").count()
+        hit(button("Log out"))
+        signed_out()
+        assert p.url == before
+
+    go("/#editor=" + "a" * 36 + "." + "b" * 36)
+    signed_out()
+    assert not p.locator(
+        'header a[href="/sign-in/"],footer a[href="/sign-in/"]'
+    ).count()
+    assert all(a == "catalog" for a, _ in calls)
+    sign_in()
+    if sys.argv[1] != "permissions":
+        hit(bar.get_by_role("link", name="Media Upload"))
+        p.wait_for_url(origin + "/media-upload/")
+        p.get_by_text("Media Upload is view-only", exact=False).wait_for()
+        assert p.locator("#upload-fields").evaluate("el => el.disabled")
+        assert p.locator(".upload-picker").is_disabled()
+        assert not button("Edit").count()
+        logout()
+        sign_in()
     sibling = p.locator(".collaborators a").nth(4).get_attribute("href")
     if sys.argv[1] == "permissions":
         button("Edit").tap()
@@ -338,6 +385,16 @@ with sync_playwright() as pw:
             p.locator(".collaborators article").nth(1).locator("h3").inner_text()
             == "A new name"
         )
+        go("/contact/?source=test#main")
+        enter()
+        logout()
+        calls.clear()
+        go("/contact/")
+        signed_out()
+        assert all(a == "catalog" for a, _ in calls)
+        assert not p.locator('footer a[href="https://example.org/profile"]').count()
+        sign_in()
+        p.locator('footer a[href="https://example.org/profile"]').wait_for()
         for path in [
             "/artists/sample-artist/",
             "/events/sample-show/",

@@ -1,19 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState, useId } from "react";
-import { usePathname } from "next/navigation";
 
 import { profiles } from "./preview-config";
 import "./account-toolbar.css";
 
 export type WebsiteAccount = {
   name: string;
+  simulated?: boolean;
   logout: () => void;
   busy: boolean;
   status: string;
   dismiss: () => void;
 };
-export type View = "visitor" | "admin" | "editor";
+export type View = "browse" | "admin" | "editor";
 export type ToolbarControls = {
   ready: boolean;
   owner: boolean;
@@ -22,7 +22,6 @@ export type ToolbarControls = {
   status: string;
   setView: (view: View) => void;
   dismiss: () => void;
-  copyLink: () => void;
   menu?: (close: () => void) => React.ReactNode;
   left?: React.ReactNode;
   tools?: React.ReactNode;
@@ -31,10 +30,7 @@ export type ToolbarControls = {
   drafting?: boolean;
 };
 const paths = {
-  home: "M3 10 12 2.8 21 10v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z",
   edit: "m15 5 4 4M4 16 17 3a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1Z",
-  share:
-    "M9 15 20 4M9 15l-6-4a1 1 0 0 1 .2-1.8l17-6a.65.65 0 0 1 .8.8l-6 17a1 1 0 0 1-1.8.2Z",
   check: "m4 12 5 5L20 6",
   close: "m6 6 12 12M6 18 18 6",
   down: "m6 9 6 6 6-6",
@@ -80,17 +76,17 @@ function Profile({
   account,
   preview: p,
 }: {
-  account: WebsiteAccount | null;
+  account: WebsiteAccount;
   preview?: ToolbarControls;
 }) {
   const [open, setOpen] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const editor = p && (!p.owner || p.view === "editor");
+  const editor = p?.view === "editor";
   const role = editor ? "Editor" : "Admin";
   const profile = profiles[editor ? "editor" : "admin"];
-  const name = account?.name || profile.name;
+  const name = account.simulated ? profile.name : account.name;
   const photo = profile.photo;
   function close() {
     setOpen(false);
@@ -124,7 +120,7 @@ function Profile({
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {account ? (
+        {!account.simulated ? (
           <span className="toolbar-initial">
             {name.trim().slice(0, 1).toUpperCase()}
           </span>
@@ -147,51 +143,36 @@ function Profile({
           aria-label="Account controls"
         >
           <strong>{name}</strong>
-          <small>{account ? "Signed in" : role + " preview"}</small>
-          {p && (
-            <>
-              <label>
-                View as
-                <select
-                  aria-label="View as"
-                  value={p.view}
-                  disabled={p.busy}
-                  onChange={(e) => {
-                    p.setView(e.target.value as View);
-                    close();
-                  }}
-                >
-                  <option value="visitor">Visitor</option>
-                  {p.owner && (
-                    <option value="admin">Admin · {profiles.admin.name}</option>
-                  )}
-                  <option value="editor">
-                    Editor · {profiles.editor.name}
-                  </option>
-                </select>
-              </label>
-              {p.menu?.(close)}
-            </>
-          )}
-          {account && (
-            <>
-              <a href="/media-upload/">
-                <Icon name="upload" />
-                Media upload
-              </a>
-              <button
-                type="button"
-                disabled={account.busy}
-                onClick={() => {
+          <small>{account.simulated ? role + " preview" : "Signed in"}</small>
+          {p?.owner && p.view !== "browse" && (
+            <label>
+              View as
+              <select
+                aria-label="View as"
+                value={p.view}
+                disabled={p.busy}
+                onChange={(e) => {
+                  p.setView(e.target.value as View);
                   close();
-                  account.logout();
                 }}
               >
-                <Icon name="logout" />
-                Log out
-              </button>
-            </>
+                <option value="admin">Admin · {profiles.admin.name}</option>
+                <option value="editor">Editor · {profiles.editor.name}</option>
+              </select>
+            </label>
           )}
+          {p?.menu?.(close)}
+          <button
+            type="button"
+            disabled={account.busy || p?.busy}
+            onClick={() => {
+              close();
+              account.logout();
+            }}
+          >
+            <Icon name="logout" />
+            Log out
+          </button>
         </div>
       )}
     </div>
@@ -208,8 +189,7 @@ export default function AccountToolbar({
   preview?: ToolbarControls;
 }) {
   const bar = useRef<HTMLElement>(null);
-  const home = usePathname() === "/";
-  const editing = p && p.view !== "visitor";
+  const editing = p && p.view !== "browse";
   const draft = p?.drafting;
   const status = account?.status || p?.status;
   useEffect(() => {
@@ -248,7 +228,7 @@ export default function AccountToolbar({
       el.style.removeProperty("--keyboard");
     };
   }, [!!draft]);
-  if (!p && !account) return null;
+  if (!account) return null;
   return (
     <aside
       className="lab-bar"
@@ -258,54 +238,34 @@ export default function AccountToolbar({
     >
       {p?.panel}
       <div className="lab-inner">
-        {p && !p.ready ? (
-          <span className="connecting">
-            {status ? "Preview unavailable" : "Connecting…"}
-          </span>
+        {editing ? (
+          p.left
         ) : (
           <>
-            {editing ? (
-              p.left
-            ) : (
-              <>
-                <a
-                  href="/"
-                  aria-label="Home"
-                  title="Home"
-                  className="toolbar-home"
-                  aria-current={home ? "page" : undefined}
-                >
-                  <Icon name="home" />
-                </a>
-                {p && (
-                  <button
-                    type="button"
-                    aria-label="Edit"
-                    title="Edit page"
-                    disabled={p.busy}
-                    onClick={() => p.setView(p.owner ? "admin" : "editor")}
-                  >
-                    <Icon name="edit" />
-                    Edit
-                  </button>
-                )}
-                {p?.owner && (
-                  <button
-                    aria-label="Copy editor link"
-                    title="Copy editor link"
-                    type="button"
-                    disabled={p.busy}
-                    onClick={p.copyLink}
-                  >
-                    <Icon name="share" />
-                  </button>
-                )}
-              </>
+            {p && (
+              <button
+                type="button"
+                aria-label="Edit"
+                title="Edit page"
+                disabled={!p.ready || p.busy}
+                onClick={() => p.setView(p.owner ? "admin" : "editor")}
+              >
+                <Icon name="edit" />
+                Edit
+              </button>
             )}
-            {editing && p.tools}
-            {draft ? p.save : <Profile preview={p} account={account} />}
+            <a
+              href="/media-upload/"
+              className="toolbar-upload"
+              aria-label="Media Upload"
+            >
+              <Icon name="upload" />
+              <span>Media Upload</span>
+            </a>
           </>
         )}
+        {editing && p.tools}
+        {draft ? p.save : <Profile preview={p} account={account} />}
       </div>
       {status && (
         <div role="status" className="lab-status">

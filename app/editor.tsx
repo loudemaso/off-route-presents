@@ -257,7 +257,7 @@ export default function Editor({
   account,
   onActive,
 }: EditorOptions) {
-  const { state, session, busy, owner, admin, editing, copyLink } = reader;
+  const { state, session, busy, owner, admin, editing } = reader;
   const linkHost = useRef<HTMLDivElement>(null);
   const update = useWriter(reader, view, say);
   const [processing, setProcessing] = useState(false);
@@ -337,7 +337,6 @@ export default function Editor({
     toggleLock: () => {
       if (selected && admin) void update("lock", selected);
     },
-    copyLink,
     reset: () => update("reset"),
     draft: active
       ? {

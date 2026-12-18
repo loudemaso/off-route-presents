@@ -4,6 +4,30 @@
 
 This branch is a protected preview. The React app reads published content from the public feed. Its editing roles are simulated. The only hosted mutation here is the isolated preview workspace. The branch excludes live publisher and upload functions, does not register forms and refuses a production build. Never point the production webhook at this preview.
 
+## Website account transition
+
+The production experience should use one live website. Everyone sees the same published content at the same URLs. Signing in adds account tools according to the verified account’s permissions.
+
+| State | Expected behavior |
+| --- | --- |
+| Visitor or session still being checked | Render the public page with normal navigation. Omit the entire toolbar, its spacing, edit outlines and account controls, including during first paint. Keep sign-in out of public navigation and the footer. |
+| Sign in | Staff go directly to `/sign-in/`. After successful website authentication, open the live homepage with the toolbar. Failed login leaves the user signed out. Recovery and invitation links must finish verification before any privileges appear. |
+| Signed in | On regular pages show a floating bottom pill with **Edit**, **Media Upload** linking to `/media-upload/`, and the **account menu** with the signed-in identity and **Log out**. Omit Home, Share, copied editor links and the Visitor selector. Only show authorized actions. |
+| Editing | Keep the page in place. Use contextual controls for the field key, permissions, Save, Cancel and Done. Keep unrelated navigation inert. Protect the header and CMS content. **Done** restores browsing with the account toolbar. |
+| Log out or session ends | Stay on the current page, including its query and fragment. Exit Edit, remove outlines and toolbar, restore normal interactions and preserve scroll where possible. End privileged activity, clear private state and show public content. On the uploader, stop transfers, clear the queue and require sign-in before further use. |
+
+### Before production cutover
+
+1. Remove the simulated sign-in, role switching, preview reset, private workspace keys and preview API from the live build. Retire historical editor tokens. Use the website session independently of Netlify team access. Keep the preview protected and separate.
+2. Check the session and role on the server for every privileged read, field update, permission change and upload, including chunk and completion endpoints. Deny anonymous, expired and unauthorized requests even with a direct URL or stale client. Keep private responses out of shared caches.
+3. Connect the existing uploader to the live service with verified permissions. Keep edits on the shared PostgreSQL content service and preserve saved content through logout. No field save should require a deployment.
+4. Invalidate the website session on logout. Notify other tabs and recheck sessions on restore or expiry. Stop polling and pending privileged work. Reject subsequent writes, including retries. If logout fails, report it and allow a retry without claiming success.
+5. Verify desktop and touch with a fresh visitor, an editor and an admin. Check direct links, sign-in errors, reloads, account recovery, deep pages, Edit versus Done, upload access, logout in Edit and during upload, browser Back, a second tab, session expiry and direct API denial. Confirm that a new visitor sees published changes with no toolbar.
+
+### Preview limits
+
+The [protected preview sign-in](https://react-refactor--off-route-presents.netlify.app/sign-in/) simulates a session in one tab. Its marker controls UI only. It does not authenticate a website user, revoke existing workspace tokens, or enable real uploads. Preview logout returns to catalog defaults. The saved workspace remains available on the same browser profile after preview sign-in. See [the preview guide](REACT-REFACTOR.md#account-toolbar).
+
 ## What the editor sees after a future authorized rollout
 
 Leave **Status** under editorial control. The website writes four separate Notion properties on Artists, Events, Posts and Media. Use the properties together. **Website check** remains a content check. Reporting starts when a notification reaches the publishing service, so an older confirmation can remain visible before delivery.

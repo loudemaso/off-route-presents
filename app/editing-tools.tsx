@@ -228,7 +228,7 @@ export function EditorMenu({ p, close }: { p: Preview; close: () => void }) {
   return (
     <>
       {" "}
-      {p.view !== "visitor" && (
+      {p.view !== "browse" && (
         <label>
           More fields
           <select
@@ -248,30 +248,17 @@ export function EditorMenu({ p, close }: { p: Preview; close: () => void }) {
         </label>
       )}
       {p.owner && p.view === "admin" && (
-        <>
-          <button
-            type="button"
-            disabled={p.busy}
-            onClick={() => {
-              close();
-              p.copyLink();
-            }}
-          >
-            <Icon name="share" />
-            Copy editor link
-          </button>
-          <button
-            type="button"
-            disabled={p.busy}
-            onClick={() => {
-              close();
-              p.reset();
-            }}
-          >
-            <Icon name="reset" />
-            Reset preview
-          </button>
-        </>
+        <button
+          type="button"
+          disabled={p.busy}
+          onClick={() => {
+            close();
+            p.reset();
+          }}
+        >
+          <Icon name="reset" />
+          Reset preview
+        </button>
       )}
     </>
   );
@@ -298,7 +285,7 @@ export function LeftControl({ p }: { p: Preview }) {
           title="Finish editing"
           className="active-tool"
           disabled={p.busy}
-          onClick={() => p.setView("visitor")}
+          onClick={() => p.setView("browse")}
         >
           <Icon name="check" />
           <span>Done</span>

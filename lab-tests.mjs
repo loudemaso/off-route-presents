@@ -165,7 +165,7 @@ test("public sitemap, detail routes and canonical metadata stay on the React sit
     );
     assert.match(html, /property="og:image"/);
     assert.match(html, /id="main"/);
-    assert.equal(html.match(/class="lab-bar"/g)?.length, 1, path);
+    assert.doesNotMatch(html, /class="lab-bar"/, path);
     assert.doesNotMatch(html, /data-field=/, path);
     assert.match(html, /Contact Off Route/, path);
     assert.doesNotMatch(
@@ -189,9 +189,7 @@ test("account, upload, receipt, branded 404 and production boundaries", async ()
     assert.equal(res.status, 200);
     const html = await res.text();
     assert.ok(html.includes(expected), path);
-    if (path.includes("newsletter-received"))
-      assert.match(html, /class="lab-bar"/);
-    else assert.doesNotMatch(html, /class="lab-bar"/);
+    assert.doesNotMatch(html, /class="lab-bar"/, path);
   }
   for (const path of [
     "/events/_invalid/",
