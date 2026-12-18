@@ -117,14 +117,16 @@ with sync_playwright() as pw:
 
     def edit_link(k, txt, url):
         select(k)
-        assert p.get_by_label("Display text", exact=True).evaluate(
-            "e=>e===document.activeElement"
-        )
-        p.get_by_label("Display text", exact=True).fill(txt)
-        f = p.get_by_label("URL", exact=True)
+        # The label stays on the page while the destination belongs to the toolbar.
+        label = p.locator(".lab-field.editing").get_by_label("Display text", exact=True)
+        assert label.evaluate("e=>e===document.activeElement")
+        assert not p.locator(".lab-bar").get_by_label("Display text", exact=True).count()
+        label.fill(txt)
+        f = p.locator(".lab-bar").get_by_label("URL", exact=True)
         f.fill("javascript:void(0)")
         assert button("Save preview").is_disabled()
         f.fill(url)
+        assert label.input_value() == txt
         assert button("Save preview").is_enabled()
         save()
 
