@@ -28,3 +28,18 @@ export async function websiteUser(_context, request, fetchImpl = fetch) {
       expiresAt: new Date(claims.exp * 1000) };
   } catch { return null; }
 }
+
+// Registration is separate from staff authorization. Read only verified
+// Identity properties and server-managed roles, never user_metadata.
+export function websitePermissions(user, env = process.env) {
+  const roles = user?.roles || [];
+  const email = user?.confirmed ? user.email : "";
+  const admin = roles.includes("admin") || Boolean(
+    email && email === env.OFF_ROUTE_FIELD_ADMIN_EMAIL?.trim().toLowerCase()
+  );
+  const editor = roles.includes("editor") || email === "brie@offroutepresents.com";
+  const upload = admin || editor || roles.includes("uploader");
+  const role = env.OFF_ROUTE_DISABLE_EDITS === "1" ? null :
+    admin ? "admin" : editor ? "editor" : null;
+  return {role, upload};
+}

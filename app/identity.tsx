@@ -46,6 +46,7 @@ function previewActive() {
 
 export function AccountProvider({ children }: { children: ReactNode }) {
   const [simulated, setSimulated] = useState(false);
+  const [upload, setUpload] = useState(false);
   const [role, setRole] = useState<WebsiteAccount["role"]>(null);
   const [name, setName] = useState(""),
     [status, setStatus] = useState(""),
@@ -70,6 +71,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       clearTimeout(expiry);
       setName("");
       setRole(null);
+      setUpload(false);
     }
     async function sync() {
       const rev = ++revision.current;
@@ -91,6 +93,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         if (rev !== revision.current) return;
         setName(user.name || user.email || "Account");
         setRole(verified.role);
+        setUpload(verified.upload === true);
         clearTimeout(expiry);
         expiry = setTimeout(
           sync,
@@ -153,6 +156,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       window.dispatchEvent(new Event("website-session-ended"));
       setName("");
       setRole(null);
+      setUpload(false);
       document
         .querySelector<HTMLElement>('nav a[href="/"]')
         ?.focus({ preventScroll: true });
@@ -168,6 +172,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
           name: simulated ? profiles.admin.name : name,
           simulated,
           role,
+          upload,
           status,
           busy,
           logout,
@@ -181,6 +186,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   );
 }
 export function Account({ reset = false }: { reset?: boolean }) {
+  const account = useEditorAccount();
   const [demo, setDemo] = useState(false);
   const [allowed, setAllowed] = useState(false),
     [busy, setBusy] = useState(false),
@@ -242,7 +248,9 @@ export function Account({ reset = false }: { reset?: boolean }) {
         if (action === "signin") {
           await client.login(email, password);
           form.reset();
-          location.replace("/");
+          const session = await fetch("/api/account", { cache: "no-store" });
+          if (!session.ok) throw Error("Account verification failed");
+          location.replace((await session.json()).upload ? "/" : "/sign-in/");
         } else if (action === "recovery") {
           await requestAccountRecovery(client, email, location.href);
           tell(
@@ -301,7 +309,25 @@ export function Account({ reset = false }: { reset?: boolean }) {
               Sign in to preview
             </button>
           )}
-          {!demo && !mode && !reset && (
+          {!reset &&
+            !mode &&
+            account &&
+            !account.simulated &&
+            !account.upload && (
+              <div>
+                <p>This account does not have website management access.</p>
+                <button
+                  className="button"
+                  type="button"
+                  disabled={account.busy}
+                  onClick={account.logout}
+                >
+                  Log out
+                </button>
+                <p role="status">{account.status}</p>
+              </div>
+            )}
+          {!demo && !mode && !reset && (!account || account.upload) && (
             <>
               <form
                 method="post"

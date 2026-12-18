@@ -66,6 +66,17 @@ for (const path of ["/media-upload/", "/reset-password/", "/sign-in/"])
   assert.match(await page(path), /noindex/);
 await send(read, null, 401);
 await send(read, "member", 403);
+for (const id of ["member", "owner", "staff"]) {
+  const headers = { Cookie: cookie(id) };
+  const profile = await (
+    await fetch(origin + "/api/account", { headers })
+  ).json();
+  assert.equal(profile.upload, id !== "member");
+  const upload = await (
+    await fetch(origin + "/media-upload/", { headers })
+  ).text();
+  assert.equal(upload.includes('id="upload-batch"'), id !== "member");
+}
 await send(read, "owner", 403, "https://other.invalid");
 await send({ action: "reset" }, "owner", 400);
 const row = await send(read, "owner");
