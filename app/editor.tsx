@@ -14,7 +14,7 @@ const RichText = dynamic(() => import("./rich-text"), {
   ssr: false,
   loading: () => <span>Opening editor…</span>,
 });
-const storageKey = "off-route-page-copy-v2-" + process.env.LAB_DEPLOY;
+const storageKey = "off-route-react-refactor-pg-v1";
 type Session = Access & { editor?: string; admin: boolean };
 function Lock({ locked }: { locked: boolean }) {
   return (

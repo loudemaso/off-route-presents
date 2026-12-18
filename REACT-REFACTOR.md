@@ -29,14 +29,24 @@ The Artists heading on the homepage can change independently of `artists.hero.ti
 
 ## Boundaries
 
-- A new profile creates its own workspace with randomly generated admin and editor credentials on the first save, lock change or explicit invitation. Browsing needs no new stored records. Saving the default value removes the override. Role names are simulations behind Netlify preview protection. No real website users are signed in or changed. Admin access is local to that browser profile. The restricted link contains only its editor credential in the fragment, which is removed on use.
+- A new profile creates its own workspace with a random admin credential and a derived editor credential on the first save, lock change or explicit invitation. Browsing needs no new stored records. Saving the default value removes the override. Role names are simulations behind Netlify preview protection. No real website users are signed in or changed. Admin access is local to that browser profile. The restricted link contains only its editor credential in the fragment, which is removed on use.
 - The Next.js server reads the existing versioned public catalog on request. Template copy and local brand assets come from this branch. Navigation, listings, details, gallery, account screens, receipt, metadata and the sitemap use React or Next.js routes. Newsletter validation and completion run locally without submitting an address.
-- Saves use a separate deploy-scoped Netlify Blobs store and conditional writes. A new deploy starts fresh. For local runs only, the store is in memory and resets when the process restarts. No live CMS mutations, form registration, or production functions are needed. The build refuses production and unrelated Netlify branches. The isolated functions directory excludes the original site handlers.
-- For production, replace the workspace credentials with verified Identity-based roles, choose durable storage, and review the production publishing, image, form, Identity and upload handlers separately. Keep server-side authorization and validation on every update.
+- Saves use the preview database described below. No live CMS mutations, form registration, or production functions are needed. The build refuses production and unrelated Netlify branches. The isolated functions directory excludes the original site handlers.
+- For production, replace the workspace credentials with verified Identity-based roles, use a shared production workspace with server-rendered reads, and review the production publishing, image, form, Identity and upload handlers separately. Keep server-side authorization and validation on every update.
+
+## How Fields persist
+
+[Netlify Database](https://docs.netlify.com/build/data-and-storage/netlify-database/) hosts PostgreSQL. GitHub holds the [schema migration](netlify/database/migrations/0001_content_fields.sql), page components and typed defaults. Netlify applies the migration on deployment. The server obtains the connection from the runtime. Keep the connection string out of the repository, browser and logs.
+
+- The editor calls the uncached `/api/preview` route to read and write data. An existing Field's value or lock can change without a commit, build, deploy or Notion webhook. New component placements, keys, types and validation rules still ship as code.
+- Each changed Field occupies one `content_fields` row per site and workspace. The dot key supplies the page. Null values inherit defaults. The timestamp and role describe the latest change only. The separate `field_workspaces` table holds token hashes and a revision counter.
+- A single SQL statement checks the revision and applies exactly one change or resets that workspace. A competing save causes the route to read the current permissions again. Stale resets are refused. Storage failures return an error and leave the draft available.
+- The saving browser receives the new state immediately. Invited editors see changes on refresh, focus or the next idle poll. Other workspaces keep their own copy. The browser stores access under a stable key independent of the deployment.
+- This starts a new preview workspace. Earlier deploy-scoped Blob edits are not imported. Treat preview data as temporary. If Netlify replaces or removes the database branch, its workspace data may disappear. A future production release needs a separate review, shared reads and real account authorization. Production catalog and media storage remain unchanged.
 
 ## Local checks
 
-Use Node 24 and npm ci. Run npm run build and npm start, then npm test in another shell on the same machine. Use LAB_PORT to point tests at a different local port. npm run dev starts a development server. Local runs need network access to the public catalog and image CDN.
+Use Node 24 and npm ci. Run npm run build and npm start, then npm test in another shell on the same machine. Use LAB_PORT to point tests at a different local port. npm run dev starts a development server. The start and dev scripts launch Netlify’s local PostgreSQL emulator in the ignored .netlify/local-fields directory and apply pending migrations. Run one local server at a time. Save text, change its lock, stop and restart the server, then reload the same browser profile to verify persistence. Local runs need network access to the public catalog and image CDN.
 
 ## Publication feedback on this branch
 

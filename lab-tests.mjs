@@ -433,3 +433,36 @@ test("show dates, doors, tickets and archive use the venue clock", async () => {
     "7:00 PM local",
   );
 });
+
+test("Postgres keeps all declared fields, overrides and locks across separate reads", async () => {
+  const { fields } = await import("./app/fields.ts");
+  const { id, token, editor } = await call({ action: "create" });
+  const edits = {};
+  for (const [key, field] of Object.entries(fields)) {
+    const value = field.rich ? `<p>New ${key}</p>` : `New ${key}`;
+    await call({ id, token, action: "save", key, value });
+    edits[key] = value;
+  }
+  const key = "homepage.hero.title";
+  await call({ id, token, action: "lock", key, locked: false });
+  const owner = await call({ id, token, action: "read" });
+  assert.equal(owner.editor, editor);
+  assert.deepEqual(owner.state.edits, edits);
+  assert.equal(owner.state.locks[key], false);
+  await call({
+    id,
+    token: editor,
+    action: "save",
+    key,
+    value: fields[key].value,
+  });
+  delete edits[key];
+  const seen = await call({ id, token: editor, action: "read" });
+  assert.deepEqual(seen.state.edits, edits);
+  assert.equal(seen.state.locks[key], false);
+  assert.equal(seen.state.revision, Object.keys(fields).length + 2);
+  await call({ id, token, action: "reset", revision: seen.state.revision });
+  const reset = await call({ id, token, action: "read" });
+  assert.deepEqual(reset.state.edits, {});
+  assert.equal(reset.state.locks[key], true);
+});
