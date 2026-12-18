@@ -79,45 +79,56 @@
 .lab-field .native-copy:focus {
   outline-width: 3px;
 }
-.copy-tools {
+/* Keep labels in the same flex/grid slots when their native control mounts. */
+.lab-edit span[data-kind="label"] > .target,
+.lab-edit span[data-kind="label"].editing {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.lab-edit .lab-field.editing:has(.preview-placeholder) {
+  flex: 1 1 10rem;
+}
+.lab-edit .foot .lab-field.editing:has(p) {
+  flex: 1 1 8rem;
+}
+.lab-edit .lab-field.editing > .button {
+  display: inline-flex;
+  max-width: 100%;
+}
+.lab-edit .lab-field.editing > .button input {
+  width: 8ch;
+  text-align: center;
+}
+.lab-edit .lab-field.editing > .preview-placeholder {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.125rem;
-  background: var(--ink);
-  color: var(--paper);
-  font:
-    650 0.9rem/1.2 Figtree,
-    sans-serif;
-  margin-bottom: 0.5rem;
 }
-.copy-tools button,
-.copy-tools input {
-  font: inherit;
-  padding: 0.5rem 0.65rem;
-  min-height: 44px;
-  border: 0;
+.lab-edit .lab-field.editing > .newsletter-label {
+  display: block;
 }
-.copy-tools input {
-  min-width: 9rem;
-  flex: 1;
-  font-size: 1rem;
-  color: var(--ink);
-  background: var(--paper);
+.lab-edit .lab-field.editing .native-copy {
+  max-width: 100%;
 }
-.copy-tools button {
-  color: inherit;
-  background: transparent;
+.lab-edit .lab-field.editing textarea.native-copy {
+  resize: none;
 }
-.copy-tools button:disabled {
-  opacity: 0.6;
-  cursor: default;
+@supports (field-sizing: content) {
+  .lab-edit span[data-kind="label"].editing input.native-copy {
+    field-sizing: content;
+    width: auto;
+    min-width: min(4ch, 100%);
+  }
+  .lab-edit
+    span[data-kind="label"].editing
+    .preview-placeholder
+    input.native-copy {
+    width: 100%;
+  }
 }
-.copy-tools button:enabled:hover,
-.copy-tools button[aria-pressed="true"],
-.copy-tools button[aria-expanded="true"] {
-  background: var(--orange);
-  color: var(--ink);
+@media (pointer: coarse) {
+  .lab-edit .lab-field.editing .native-copy {
+    font-size: max(1em, 16px);
+  }
 }
 .lab-edit .section-head {
   flex-wrap: wrap;
@@ -485,4 +496,60 @@ body:has(.field-panel) {
 }
 .permission-panel button:last-child {
   justify-content: center;
+}
+
+.lab-edit span[data-kind="link"] > .target,
+.lab-edit span[data-kind="link"].editing {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+}
+.lab-edit .lab-field.editing[data-kind="link"] > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.lab-edit .lab-field.editing[data-kind="link"] input.native-copy {
+  min-width: min(4ch, 100%);
+  field-sizing: content;
+}
+.lab-edit .lab-field.editing[data-kind="link"] svg {
+  flex-shrink: 0;
+}
+.lab-edit .rich-copy a {
+  cursor: text;
+}
+.lab-bar .existing-url:empty {
+  display: none;
+}
+.lab-bar .existing-url form {
+  display: flex;
+  align-items: center;
+  padding: 5px 10px;
+  gap: 4px;
+  background: var(--surface);
+  border-radius: 28px;
+  box-shadow: 0 3px 18px #06151430;
+  margin-bottom: 6px;
+}
+.lab-bar .existing-url input {
+  flex: 1;
+  min-width: 0;
+  font: 500 16px/1.4 var(--body);
+  padding: 8px;
+  min-height: 44px;
+  border: 1px solid var(--line-color);
+  border-radius: 18px;
+}
+.lab-edit .collaborators .editing[data-kind="link"] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.lab-edit .collaborators .editing[data-kind="link"] input {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.23em;
 }

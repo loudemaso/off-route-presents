@@ -97,6 +97,13 @@ with sync_playwright() as pw:
         assert p.locator(".field-readout code").text_content() == key, key
         hit(el)
         assert p.locator(".field-readout code").text_content() == key
+        if not p.locator(".lab-field.editing[data-kind=picture]").count():
+            control = p.locator(".lab-field.editing :is(.native-copy,.ProseMirror)")
+            control.wait_for()
+            assert control.evaluate("el=>el===document.activeElement"), key
+            assert not p.locator(".copy-tools,[aria-label='Text formatting']").count()
+            if not p.locator(".lab-field.editing[data-kind=link]").count():
+                assert not p.locator(".field-panel").count(), key
         print("open", key)
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"), key
 
@@ -195,18 +202,31 @@ with sync_playwright() as pw:
     assert p.locator(".collaborators [data-field]").count() == 20
     assert p.locator(".collaborators [data-kind=link]").count() == 8
     assert p.locator("main [data-field]").count() > 40
+    select("homepage.about.body")
+    paragraph = p.locator(".ProseMirror")
+    old = paragraph.inner_text()
+    p.keyboard.press("Control+a")
+    p.keyboard.press("Control+b")
+    p.keyboard.insert_text("Plain first")
+    paragraph.evaluate("""el=>{
+        const data=new DataTransfer()
+        data.setData('text/plain',' & second')
+        data.setData('text/html','<strong> &amp; second</strong>')
+        el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}))
+    }""")
+    assert paragraph.inner_text() == "Plain first & second", paragraph.inner_text()
+    assert not paragraph.locator("strong,b,a,em,u,s").count()
+    cancel()
+    assert button("homepage.about.body").inner_text() == old
     if mobile:
         for key in [
             "homepage.hero.title",
-            "homepage.about.body",
             "homepage.founder.caption",
             "homepage.newsletter.placeholder",
             "homepage.newsletter.submit",
             "homepage.newsletter.label",
         ]:
             select(key)
-            if key == "homepage.about.body":
-                p.locator(".ProseMirror").wait_for()
             cancel()
         select("homepage.founder.photo")
         p.locator("input[type=file]").set_input_files(
@@ -234,7 +254,9 @@ with sync_playwright() as pw:
             "collective.jacob.management", "Team booking", "mailto:booking@example.org"
         )
         select("footer.brand.tagline")
-        p.locator(".field-panel textarea").fill("Two lines\nOne footer")
+        p.locator(".lab-field.editing textarea.native-copy").fill(
+            "Two lines\nOne footer"
+        )
         save()
         hit(button("Done"))
         assert (
@@ -283,7 +305,7 @@ with sync_playwright() as pw:
         ):
             select(key)
             if key == "collective.lou.name":
-                p.locator(".field-panel input").fill("A new name")
+                p.locator(".lab-field.editing input.native-copy").fill("A new name")
                 save()
             else:
                 cancel()

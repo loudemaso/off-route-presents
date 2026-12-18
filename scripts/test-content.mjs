@@ -35,6 +35,37 @@ try {
     headline = "homepage.hero.title";
   const { id, token: owner } = await api({ action: "create", keys: [] });
   const auth = { id, token: owner };
+  const copy = await api({ action: "create", keys: [] });
+  const paragraph = "homepage.about.body";
+  const existing =
+    '<p>Meet <strong>Brie</strong> at <a href="/events/">the show</a></p>';
+  await db.query(
+    "INSERT INTO content_fields(site_id,workspace_id,field_key,value,locked,updated_by) VALUES ($1,$2,$3,$4,false,'editor')",
+    [site, copy.id, paragraph, existing],
+  );
+  const updated = existing
+    .replace("Brie", "the team")
+    .replace("/events/", "/artists/");
+  const edit = {
+    id: copy.id,
+    token: copy.token,
+    action: "save",
+    key: paragraph,
+    value: updated,
+  };
+  assert.equal((await api(edit)).patch.edit, updated);
+  assert.equal(
+    (
+      await contentService.preview({
+        ...edit,
+        value: updated + '<p><a href="/contact/">More</a></p>',
+      })
+    ).status,
+    400,
+  );
+  console.log(
+    "Existing emphasis, link destination edits and rejection of new links passed",
+  );
   const bytes = await readFile("Resources/Brand/lou-demaso.webp");
   const legacy = JSON.stringify({
     src: "data:image/webp;base64," + bytes.toString("base64"),

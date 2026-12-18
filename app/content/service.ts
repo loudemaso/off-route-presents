@@ -8,6 +8,7 @@ import {
   isLocked,
   scopeId,
   validKey,
+  validDestination,
   fields,
   type Key,
 } from "../fields.ts";
@@ -51,12 +52,38 @@ async function validated(
   }
   if (fields[k].multiline) return v.trim().replace(/\r\n?/g, "\n");
   if (!fields[k].rich) return v.trim().replace(/[\r\n]+/g, " ");
-  const html = clean(v, {
-    allowedTags: ["p", "strong", "em", "b", "i", "u", "s", "br", "a"],
-    allowedAttributes: { a: ["href"] },
-    allowedSchemes: ["https", "http", "mailto"],
-    allowProtocolRelative: false,
-  });
+  return paragraphCopy(v, current);
+}
+// Paragraphs can change and existing inline emphasis can survive a copy edit.
+// No write may introduce additional styled spans or links, even from old clients.
+function paragraphCopy(value: string, current: string) {
+  const safe = (html: string) =>
+    clean(html, {
+      allowedTags: ["p", "strong", "em", "b", "i", "u", "s", "br", "a"],
+      allowedAttributes: { a: ["href"] },
+      allowedSchemes: ["https", "http", "mailto", "tel"],
+      allowProtocolRelative: false,
+      transformTags: {
+        a: (tag, attrs) => ({
+          tagName: tag,
+          attribs:
+            attrs.href && validDestination(attrs.href)
+              ? { href: attrs.href }
+              : ({} as Record<string, string>),
+        }),
+      },
+    });
+  const html = safe(value);
+  const marks = (v: string) =>
+    Array.from(v.matchAll(/<(strong|em|b|i|u|s|a)(?=[ >])/g), (m) =>
+      m[1] === "b" ? "strong" : m[1] === "i" ? "em" : m[1],
+    );
+  const previous = marks(safe(current));
+  for (const mark of marks(html)) {
+    const index = previous.indexOf(mark);
+    if (index < 0) return null;
+    previous.splice(index, 1);
+  }
   return clean(html, { allowedTags: [], allowedAttributes: {} })
     .replaceAll("&nbsp;", " ")
     .trim()

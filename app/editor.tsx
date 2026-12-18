@@ -16,6 +16,7 @@ import { useControls, usePublishControls } from "./content/subscriptions";
 
 import { FieldPanel } from "./field-panel";
 
+import { InstagramIcon } from "./ui";
 import { compoundValue } from "./fields";
 import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
@@ -23,7 +24,7 @@ import AccountToolbar, { Lock } from "./account-toolbar";
 
 import { useState, useEffect, useRef, useId, type ReactNode } from "react";
 import { base, fields, isLocked, content, type Key } from "./fields";
-const RichText = dynamic(() => import("./rich-text"), {
+const ParagraphCopy = dynamic(() => import("./rich-text"), {
   ssr: false,
   loading: () => <span>Opening editor…</span>,
 });
@@ -57,14 +58,21 @@ export function Editable({
   const editor = useControls(field);
   const instance = useId();
   const touch = useRef(false);
-  const warmed = useRef<typeof RichText | null>(null);
-  const [readyRich, setReadyRich] = useState<typeof RichText | null>(null);
-  const Formatted = readyRich ?? RichText;
+  const warmed = useRef<typeof ParagraphCopy | null>(null);
+  const [readyRich, setReadyRich] = useState<typeof ParagraphCopy | null>(null);
+  const ParagraphEditor = readyRich ?? ParagraphCopy;
   const spec = fields[field];
-  const panel =
-    spec.kind === "picture" || spec.kind === "link" || spec.kind === "label";
+  const panel = spec.kind === "picture";
+  const paragraph = spec.rich;
+  const link = spec.kind === "link";
+
   const saved = content(editor?.state ?? base, field);
-  const value = panel && editor?.active === field ? editor.previewValue : saved;
+  // Native controls own their caret. Mirror drafts only into other occurrences
+  // or into the preview of an image.
+  const value =
+    editor?.active === field && (panel || editor.occurrence !== instance)
+      ? editor.previewValue
+      : saved;
   const body = (
     <FieldBody
       field={field}
@@ -86,10 +94,12 @@ export function Editable({
   const locked = isLocked(state, field);
   const protectedField = locked && !admin;
   const open = active === field && editor.occurrence === instance;
+  const destination = link && open ? JSON.parse(editor.previewValue) : null;
   const plain = {
     "aria-label": field,
     className: "native-copy",
     defaultValue: value,
+    readOnly: busy,
     maxLength: spec.max,
     ref: centerControl,
   };
@@ -110,6 +120,7 @@ export function Editable({
             : "")
       }
       data-field={field}
+      data-occurrence={instance}
       data-instance={spec.instance}
       data-component-type={spec.type}
       data-tag={Tag}
@@ -159,7 +170,7 @@ export function Editable({
               (!kind && window.matchMedia("(pointer: coarse)").matches);
             touch.current = false;
             if (!direct) return begin(field, instance);
-            if (spec.rich && !protectedField && !busy && !active) {
+            if (paragraph && !protectedField && !busy && !active) {
               if (warmed.current) {
                 const component = warmed.current;
                 flushSync(() => setReadyRich(() => component));
@@ -182,16 +193,39 @@ export function Editable({
             </span>
           )}
         </Box>
-      ) : spec.rich ? (
-        <Formatted
+      ) : paragraph ? (
+        <ParagraphEditor
+          linkHost={editor.linkHost}
+          working={editor.working}
           field={field}
           value={value}
           change={change}
           immediate={!!readyRich}
         />
+      ) : destination ? (
+        <span className={className}>
+          {className === "instagram" && <InstagramIcon />}
+          <input
+            {...plain}
+            aria-label="Display text"
+            defaultValue={destination.text}
+            type="text"
+            maxLength={160}
+            onChange={(event) =>
+              change(
+                JSON.stringify({
+                  ...destination,
+                  text: event.currentTarget.value,
+                }),
+              )
+            }
+          />
+        </span>
       ) : (
-        <Tag id={id}>
-          {Tag === "p" ? (
+        <Tag className={className} id={id}>
+          {Tag === "p" ||
+          spec.multiline ||
+          (spec.kind === "label" && spec.max > 120) ? (
             <textarea
               {...plain}
               rows={1}
@@ -224,6 +258,7 @@ export default function Editor({
   onActive,
 }: EditorOptions) {
   const { state, session, busy, owner, admin, editing, copyLink } = reader;
+  const linkHost = useRef<HTMLDivElement>(null);
   const update = useWriter(reader, view, say);
   const [processing, setProcessing] = useState(false);
   const draftState = useDraft();
@@ -245,6 +280,8 @@ export default function Editor({
   } = useSelection(draftState, { state, busy, editing, admin }, say);
   usePublishControls(store, {
     editing,
+    linkHost,
+    working: setProcessing,
     selected,
     locked: (k) => isLocked(state, k),
     occurrence: instance,
@@ -284,7 +321,13 @@ export default function Editor({
     busy: busy || processing,
     status,
 
-    more: (key) => begin(key, "extra"),
+    more: (key) => {
+      // A conditional label may already be visible on this page.
+      const field = document.querySelector<HTMLElement>(
+        `.lab-field[data-field="${key}"]`,
+      );
+      begin(key, field?.dataset.occurrence ?? "extra");
+    },
     dismiss: () => say(""),
     setView: (next) => {
       setSelection(null);
@@ -298,8 +341,13 @@ export default function Editor({
     reset: () => update("reset"),
     draft: active
       ? {
-          panel: (
+          panel: fields[active].rich ? (
+            <div className="existing-url" ref={linkHost} />
+          ) : instance === "extra" ||
+            fields[active].kind === "link" ||
+            fields[active].kind === "picture" ? (
             <FieldPanel
+              hiddenField={instance === "extra"}
               key={active}
               field={active}
               draft={draft}
@@ -308,7 +356,7 @@ export default function Editor({
               working={setProcessing}
               busy={busy || processing}
             />
-          ),
+          ) : null,
           length: draft.length,
           max: fields[active].max,
           valid:

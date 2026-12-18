@@ -222,6 +222,22 @@ export default function AccountToolbar({
         window.innerHeight - viewport.height - viewport.offsetTop,
       );
       el.style.setProperty("--keyboard", inset + "px");
+      const input = document.activeElement;
+      if (
+        input instanceof HTMLElement &&
+        input.matches(".lab-field .native-copy")
+      ) {
+        const box = input.getBoundingClientRect();
+        const bottom = el.getBoundingClientRect().top - 12;
+        if (box.bottom > bottom && box.top > viewport!.offsetTop + 12)
+          window.scrollBy({
+            top: Math.min(
+              box.bottom - bottom,
+              box.top - viewport!.offsetTop - 12,
+            ),
+            behavior: "instant",
+          });
+      }
     };
     reposition();
     viewport.addEventListener("resize", reposition);

@@ -49,6 +49,7 @@ async function resize(file: File, transparent: boolean) {
 
 type Options = {
   field: Key;
+  hiddenField: boolean;
   originalValue: string;
   draft: string;
   change: (next: string) => void;
@@ -156,7 +157,7 @@ export function FieldPanel(props: Options) {
   // Leave the selected object visible above the panel, even near the footer.
   useLayoutEffect(() => {
     const target = document.querySelector<HTMLElement>(
-      ".lab-field.editing[data-panel] > .target",
+      ".lab-field.editing[data-panel] > .target, .lab-field.editing .native-copy",
     );
     const panel = document.querySelector<HTMLElement>(".field-panel");
     if (!target || !panel) return;
@@ -184,17 +185,19 @@ export function FieldPanel(props: Options) {
     const invalid = !validDestination(value.url);
     content = (
       <>
-        <label>
-          Display text
-          <input
-            autoFocus
-            value={value.text}
-            maxLength={160}
-            onChange={(e) =>
-              change(JSON.stringify({ ...value, text: e.target.value }))
-            }
-          />
-        </label>
+        {props.hiddenField && (
+          <label>
+            Display text
+            <input
+              autoFocus
+              value={value.text}
+              maxLength={160}
+              onChange={(e) =>
+                change(JSON.stringify({ ...value, text: e.target.value }))
+              }
+            />
+          </label>
+        )}
         <label>
           URL
           <input

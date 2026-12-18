@@ -33,7 +33,7 @@ test("workspace isolation, role enforcement, stale reset protection and reset", 
   const save = {
     action: "save",
     key: "homepage.about.body",
-    value: "<p>hello <strong>there</strong></p>",
+    value: "<p>hello there</p>",
     revision: 0,
   };
   await call(save, 401);
@@ -96,24 +96,43 @@ test("workspace isolation, role enforcement, stale reset protection and reset", 
   assert.deepEqual(restored.state.locks, r.state.locks);
 });
 
-test("native copy stays plain and rich paragraphs retain only supported formatting", async () => {
-  const { id, editor } = await call({ action: "create" });
-  const save = { id, token: editor, action: "save", revision: 0 };
-  const key = "homepage.newsletter.description";
-  await call({ ...save, key, value: "x".repeat(321) }, 400);
-  const plain = await call({ ...save, key, value: "  Shows\n& <friends>  " });
+test("copy edits preserve paragraphs, reject new formatting and keep literal text", async () => {
+  const { id, editor, token } = await call({ action: "create" });
+  const save = {
+    id,
+    token: editor,
+    action: "save",
+    key: "homepage.newsletter.description",
+  };
+  await call({ ...save, value: "x".repeat(321) }, 400);
+  const plain = await call({ ...save, value: "  Shows\n& <friends>  " });
   assert.equal(plain.patch.edit, "Shows & <friends>");
-
-  const body = { ...save, key: "homepage.founder.body", revision: 1 };
+  const body = { ...save, key: "homepage.founder.body" };
   await call({ ...body, value: "<p><br></p>" }, 400);
-  const html =
-    "<p><strong>Music</strong> <em>and</em> <u>friends</u><br /><s>old</s></p>" +
-    '<p><a href="https://example.com/">More</a></p>';
-  const rich = await call({
+  for (const who of [editor, token]) {
+    for (const mark of [
+      "strong",
+      "em",
+      "u",
+      "s",
+      'a href="https://example.org/"',
+    ]) {
+      await call(
+        {
+          ...body,
+          token: who,
+          value: "<p><" + mark + ">Copy</" + mark.split(" ")[0] + "></p>",
+        },
+        400,
+      );
+    }
+  }
+  const value = "<p>First &amp; second<br />line</p><p>More</p>";
+  const edited = await call({
     ...body,
-    value: html + '<p><a href="javascript:void(0)">Text</a><img src="x"></p>',
+    value: value + '<script>bad()</script><img src="x">',
   });
-  assert.equal(rich.patch.edit, html + "<p><a>Text</a></p>");
+  assert.equal(edited.patch.edit, value);
 });
 
 test("public sitemap, detail routes and canonical metadata stay on the React site", async () => {

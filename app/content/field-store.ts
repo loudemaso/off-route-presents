@@ -1,6 +1,8 @@
 import type { Key, State } from "../fields.ts";
 export type Controls = {
   editing: boolean;
+  working?: (open: boolean) => void;
+  linkHost?: import("react").RefObject<HTMLDivElement | null>;
   locked?: (k: Key) => boolean;
   selected: Key | null;
   occurrence: string;
