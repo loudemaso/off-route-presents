@@ -33,6 +33,39 @@ function Lock({ locked }: { locked: boolean }) {
     </svg>
   );
 }
+function FieldLock({
+  field,
+  locked,
+  admin,
+  busy,
+  toggle,
+}: {
+  field: Key;
+  locked: boolean;
+  admin: boolean;
+  busy: boolean;
+  toggle: (field: Key) => void;
+}) {
+  if (!admin)
+    return locked ? (
+      <span role="img" aria-label="Locked" title="Read only">
+        <Lock locked />
+      </span>
+    ) : null;
+  return (
+    <button
+      type="button"
+      className="lock"
+      aria-label={(locked ? "Unlock " : "Lock ") + field}
+      title={locked ? "Unlock for editor" : "Lock for editor"}
+      aria-pressed={locked}
+      disabled={busy}
+      onClick={() => toggle(field)}
+    >
+      <Lock locked={locked} />
+    </button>
+  );
+}
 async function post(data: object) {
   const r = await fetch("/api/preview", {
     method: "POST",
@@ -45,6 +78,7 @@ async function post(data: object) {
 }
 type Controls = {
   editing: boolean;
+  inspect: boolean;
   admin: boolean;
   state: State;
   active: Key | null;
@@ -91,7 +125,7 @@ export function Editable({
     <Tag id={id}>{value}</Tag>
   );
   if (!editor?.editing) return body;
-  const { admin, state, active, busy, begin, change, toggle } = editor;
+  const { admin, state, active, busy, begin, change, toggle, inspect } = editor;
   const locked = !!state.locks[field];
   const protectedField = locked && !admin;
   const open = active === field;
@@ -113,37 +147,48 @@ export function Editable({
       data-field={field}
       data-tag={Tag}
     >
-      <span className="field-tools">
-        <button
-          type="button"
-          disabled={busy || protectedField || !!active}
-          onClick={() => begin(field)}
-        >
-          {field}
-        </button>
-        {admin ? (
+      {inspect && (
+        <span className="field-tools">
           <button
             type="button"
-            className="lock"
-            aria-label={(locked ? "Unlock " : "Lock ") + field}
-            title={locked ? "Unlock for editor" : "Lock for editor"}
-            aria-pressed={locked}
-            disabled={busy || !!active}
-            onClick={() => toggle(field)}
+            disabled={busy || protectedField || !!active}
+            onClick={() => begin(field)}
           >
-            <Lock locked={locked} />
+            {field}
           </button>
-        ) : (
-          locked && (
-            <span role="img" title="Read only" aria-label="Locked">
+          <FieldLock
+            field={field}
+            locked={locked}
+            admin={admin}
+            busy={busy || (!!active && !open)}
+            toggle={toggle}
+          />
+        </span>
+      )}
+      {!open ? (
+        <Box
+          className="target"
+          role={inspect ? undefined : "button"}
+          aria-label={inspect ? undefined : field}
+          aria-disabled={busy || protectedField || !!active}
+          tabIndex={inspect || active || protectedField || busy ? undefined : 0}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              begin(field);
+            }
+          }}
+          onClick={(event) => {
+            event.preventDefault();
+            begin(field);
+          }}
+        >
+          {body}
+          {!inspect && protectedField && (
+            <span className="readonly" role="img" aria-label="Locked">
               <Lock locked />
             </span>
-          )
-        )}
-      </span>
-      {!open ? (
-        <Box className="target" onClick={() => begin(field)}>
-          {body}
+          )}
         </Box>
       ) : spec.rich ? (
         <RichText field={field} value={value} change={change} />
@@ -176,10 +221,22 @@ export default function Editor({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>();
   const [view, setView] = useState<"visitor" | "admin" | "editor">("visitor");
   const [state, setState] = useState<State>(base);
+  const [inspect, setInspect] = useState(false);
   const [active, setActive] = useState<Key | null>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, say] = useState("");
+  // Keep warnings visible until acknowledged, dismiss confirmations quietly.
+  useEffect(() => {
+    if (
+      !/^(Draft discarded|Preview restored|Saved to preview|Editor link copied|[a-z.]+ (un)?locked)$/.test(
+        status,
+      )
+    )
+      return;
+    const id = setTimeout(() => say(""), 3500);
+    return () => clearTimeout(id);
+  }, [status]);
   const started = useRef(false);
   const editing = view !== "visitor",
     owner = session === null || !!session?.admin,
@@ -222,7 +279,7 @@ export default function Editor({ children }: { children: ReactNode }) {
     init().catch((e) => say(e.message));
   }, []);
   useEffect(() => {
-    if (!session || busy || active) return;
+    if (!session || busy || (active && !state.locks[active])) return;
     const refresh = async () => {
       if (document.hidden) return;
       try {
@@ -239,7 +296,7 @@ export default function Editor({ children }: { children: ReactNode }) {
       clearInterval(timer);
       window.removeEventListener("focus", refresh);
     };
-  }, [session, busy, active, token]);
+  }, [session, busy, active, token, state.locks]);
   useEffect(() => {
     if (!active) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -288,7 +345,10 @@ export default function Editor({ children }: { children: ReactNode }) {
             ? { value: draft }
             : {}),
       });
-      if (r.state) setState(r.state);
+      if (r.state)
+        setState((prev) =>
+          r.state.revision >= prev.revision ? r.state : prev,
+        );
       if (r.error) {
         say(r.error);
         return;
@@ -335,6 +395,7 @@ export default function Editor({ children }: { children: ReactNode }) {
     <Context.Provider
       value={{
         editing,
+        inspect,
         admin,
         state,
         active,
@@ -344,7 +405,16 @@ export default function Editor({ children }: { children: ReactNode }) {
         toggle: (field) => update("lock", field),
       }}
     >
-      <main id="main" className={editing ? "lab-edit" : undefined}>
+      <main
+        id="main"
+        className={
+          editing
+            ? inspect
+              ? "lab-edit inspect"
+              : "lab-edit standard"
+            : undefined
+        }
+      >
         {children}
       </main>
       <aside className="lab-bar" aria-label="Preview controls">
@@ -354,9 +424,19 @@ export default function Editor({ children }: { children: ReactNode }) {
           </b>
           {active ? (
             <>
-              <span>
-                {active} {draft.length + " / " + fields[active].max}
-              </span>
+              {!inspect && (
+                <span className="field-tools selected">
+                  <code>{active}</code>
+                  <FieldLock
+                    field={active}
+                    locked={!!state.locks[active]}
+                    admin={admin}
+                    busy={busy}
+                    toggle={(field) => update("lock", field)}
+                  />
+                </span>
+              )}
+              <span>{draft.length + " / " + fields[active].max}</span>
               <button
                 disabled={busy}
                 onClick={() => {
@@ -381,19 +461,34 @@ export default function Editor({ children }: { children: ReactNode }) {
             </>
           ) : session !== undefined ? (
             <>
-              <select
-                aria-label="View as"
-                value={view}
-                disabled={busy}
-                onChange={(e) => {
-                  setView(e.target.value as typeof view);
-                  say("");
-                }}
-              >
-                <option value="visitor">Visitor</option>
-                {owner && <option value="admin">Admin · Lou</option>}
-                <option value="editor">Editor · Brie</option>
-              </select>
+              {editing && (
+                <>
+                  <select
+                    aria-label="View as"
+                    value={view}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setView(e.target.value as typeof view);
+                      say("");
+                    }}
+                  >
+                    <option value="visitor">Visitor</option>
+                    {owner && <option value="admin">Admin · Lou</option>}
+                    <option value="editor">Editor · Brie</option>
+                  </select>
+                  <button
+                    type="button"
+                    aria-pressed={inspect}
+                    disabled={busy}
+                    onClick={() => {
+                      say("");
+                      setInspect(!inspect);
+                    }}
+                  >
+                    Inspect fields
+                  </button>
+                </>
+              )}
               {admin && (
                 <>
                   <button disabled={busy} onClick={copyLink}>
@@ -409,6 +504,7 @@ export default function Editor({ children }: { children: ReactNode }) {
                 disabled={busy}
                 onClick={() => {
                   say("");
+                  setInspect(false);
                   setView(editing ? "visitor" : owner ? "admin" : "editor");
                 }}
               >

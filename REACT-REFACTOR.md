@@ -4,13 +4,13 @@ This branch is a standalone experiment. Keep it out of main and dev. Use a new c
 
 ## Try it
 
-Open the [protected branch](https://react-refactor--off-route-presents.netlify.app/) and choose **Edit page**. Select the dot-notation key or the text itself. Headings use native text inputs. Descriptions use expanding text areas and save as plain text. About, Founder and Collective paragraphs load Tiptap on demand. Select text to apply bold, italic, underline, strikethrough or a link. Use a full https://, http:// or mailto: address and choose **Apply**. **Save preview** stores only this field. **Cancel** discards a draft. Click a lock beside any key to change editor access immediately. The two headline fields start locked. Use **Done** to see the result without editing controls. **Reset** restores the original page copy and starting locks.
+Open the [protected branch](https://react-refactor--off-route-presents.netlify.app/) and choose **Edit page**. In standard mode, click or tap outlined copy, or focus a field and press Enter or Space. Its dot key and lock appear beside Save. Choose **Inspect fields** to display all keys and locks on the page. A locked field stays read-only for editors. Headings use native text inputs. Descriptions use expanding text areas and save as plain text. About, Founder and Collective paragraphs load Tiptap on demand. Select text to apply bold, italic, underline, strikethrough or a link. Use a full https://, http:// or mailto: address and choose **Apply**. **Save preview** stores only this field. **Cancel** discards a draft. Click a lock beside any key to change editor access immediately. The two headline fields start locked. Use **Done** to see the result without editing controls. **Reset** restores the original page copy and starting locks.
 
-Use **Editor · Brie** to try the restrictions. For an independent session, choose **Copy editor link** in the admin view and open that link in a different browser profile with authorized preview access. The link grants editing of unlocked fields in that one workspace. Keep it private. Start an edit there, lock the field in the admin window and try to save. The server should reject the write and leave the draft available to copy. A stale revision requires review. Reload to see fresh published data.
+Use **Editor · Brie** to try the restrictions. For an independent session, choose **Copy editor link** in the admin view and open that link in a different browser profile with authorized preview access. The link grants editing of unlocked fields in that one workspace. Keep it private. Start an edit there, lock the field in the admin window and try to save. The server should reject the write and leave the draft available to copy. For unlocked copy, the last successful save wins, even if another person edited the same field. Only the selected value changes. There is no undo history after saving. Reset is a separate owner action and refuses to discard unseen changes. Reload to see fresh published data.
 
 ## Opting in a component
 
-In a page wrapped by `Editor`, use `Editable` only for copy owned by the page. A single entry in [app/fields.ts](app/fields.ts) supplies the default value and validation rule. Choose `title`, `description` or `formatted` for plain headings, short text or rich paragraphs. The same list controls which keys the server will save and lock. There is no separate label. The full `page.section.field` key is visible in edit mode and identifies both the stored override and the lock. Keep it stable when changing the wording.
+In a page wrapped by `Editor`, use `Editable` only for copy owned by the page. A single entry in [app/fields.ts](app/fields.ts) supplies the default value and validation rule. Choose `title`, `description` or `formatted` for plain headings, short text or rich paragraphs. The same list controls which keys the server will save and lock. There is no separate label. The full `page.section.field` key appears on selection or in Inspect fields and identifies both the stored override and the lock. Keep it stable when changing the wording.
 
 ```tsx
 <Editable field="homepage.artists.title" as="h2" />
@@ -37,3 +37,7 @@ The Artists heading on the homepage can change independently of `artists.hero.ti
 ## Local checks
 
 Use Node 24 and npm ci. Run npm run build and npm start, then npm test in another shell on the same machine. Use LAB_PORT to point tests at a different local port. npm run dev starts a development server. Local runs need network access to the public catalog and image CDN.
+
+## Publication feedback on this branch
+
+[Publishing and migration notes](MIGRATION.md) list all ten deployed functions, the write paths, schema setup and remaining release work. This branch excludes the production handlers and provides an isolated test suite. Run `npm run test:publisher` for the publishing checks without a running server or credentials.

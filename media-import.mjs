@@ -272,6 +272,7 @@ export async function importPhoto({
         title: [{ text: { content: basename(filename, extname(filename)) } }],
       },
       Status: { status: { name: "Draft" } },
+      "Publication Status": { select: { name: "Draft" } },
       Upload: {
         files: [
           {

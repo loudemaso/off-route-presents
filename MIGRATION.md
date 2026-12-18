@@ -1,0 +1,43 @@
+# React migration and publishing feedback
+
+## Release boundary
+
+This branch is a protected preview. The React app reads published content from the public feed. Its editing roles are simulated. The only hosted mutation here is the isolated preview workspace. The branch excludes live publisher and upload functions, does not register forms and refuses a production build. Never point the production webhook at this preview.
+
+## What the editor sees after a future authorized rollout
+
+Leave **Status** under editorial control. The website writes four separate Notion properties on Artists, Events, Posts and Media. Use the properties together. **Website check** remains a content check. Reporting starts when a notification reaches the publishing service, so an older confirmation can remain visible before delivery.
+
+| Property | Meaning |
+| --- | --- |
+| Publication Status | Draft when offline, including an archived status. Syncing while preparing a changed publication. Live after a confirmed catalog write or matching existing publication. Issue when an operation fails. |
+| Publication Notice | The latest failure, stage, table, record ID, source edit time, safe reason, effect on the site and resolution steps. Cleared on successful reconciliation. |
+| Last Published | Time of the last successful catalog publish. Retained on withdrawal or failure. Blank when a historical time is unknown. |
+| Published URL | Public detail page or relevant Media destination. Blank on withdrawal or when a hidden photo has no single public destination. |
+
+When a validation check fails, correct the indicated property or page body and save. The last valid record stays online. A failure after the catalog commit can mean the content is already live. Check the URL first. If the notification never arrives, or if Notion is unreachable, a field cannot reliably report that outage. Check delivery history and private function logs by page ID. Retry failed infrastructure deliveries. Trashed pages cannot receive feedback.
+
+## Function inventory
+
+Reviewed against production commit f467ad1 on Dec 18, 2026. These changes are staged only in this branch.
+
+| Deployed functions | Responsibility and disposition |
+| --- | --- |
+| publish-content, notion-events | Both use the same publisher. Keep authorization, signed webhooks, validation, conditional catalog writes and reporting. Ignore feedback-only property notifications. Mixed notifications still publish. Never send internal notes in the public feed. |
+| media-chunks, media-process-background | Retain authenticated transport and processing. Media import and the CLI initialize both statuses as Draft. Upload failures before page creation stay in the job result because there is no Notion record to annotate. The upload policy permits only Draft. |
+| account, media-upload | Serve the legacy account and uploader pages. Retire only after testing the replacement sign-in, callback, logout, reset and upload routes with isolated credentials. |
+| site | Replace HTML rendering and sitemap with Next routes after parity tests. Both paths now import catalog-rules.mjs. |
+| published-catalog, content-image, share-image | Keep read-only data, original media and social-card endpoints or equivalent routes. Verify existing links and image transformations before removing any URL. |
+
+## Schema and release sequence
+
+1. Run `npm ci` on Node 24 and `npm run test:publisher`. The suite exercises the schema planner, in-memory catalog, simulated Notion writes, signed webhook and restricted draft intake. Run the Next build and local server checks in [the preview guide](REACT-REFACTOR.md).
+2. Provision an isolated Notion copy and separate storage for a full staging test. The exported `prepareSchema(client, targets, apply)` accepts a map of test source IDs and an isolated Notion client. Use the test IDs for the publisher too. The command-line wrapper defaults to the configured Off Route sources and a dry run. No build or deployed function runs it.
+3. Only for a separately authorized live rollout, review `node scripts/publication-schema.mjs` with the server-side integration. Confirm all four intended tables. Apply with `--apply` outside hosted builds before enabling the changed publisher or uploader. The planner checks all tables before adding missing fields, rejects incompatible existing fields and can be rerun after a partial failure. It never updates page content. Historical rows populate on the next reconciliation. Keep the direct Status automation and signed subscriptions, including page creation for initial draft feedback.
+4. Verify successful publish, edit, duplicate delivery, invalid content, repair, withdrawal, banner switching and a media draft. Verify time and links in Notion. Confirm that feedback updates alone cannot republish, and that retrying after failed confirmation keeps the original publication time. Check that real failures are visible in private logs. Never include credentials, headers or raw upstream response payloads in notices.
+5. Migrate authentication and persistent page copy separately. Bind roles to the verified website session on each write. Read saved values during server rendering. Confirm two users, lock races, a new visitor, redeploy persistence, storage isolation and a tested restore path. Keep current values only. No editor history or CMS jump links are planned.
+6. Verify forms, newsletter receipt, metadata, live-feed availability, image routes, direct links and 404s. Only after an approved cutover, remove duplicate route registrations, legacy HTML helpers in render.mjs and gallery.mjs, obsolete browser scripts and legacy-only build steps. Preserve shared helpers, publisher dependencies and the rollback commit. Do not remove production behavior just because it is excluded from this preview.
+
+## Time and content rules
+
+Use the venue's local time in Notion. Event listings, details, doors, archive rollover and ticket links use the named venue zone when supplied, otherwise the offset in the event timestamp. A fixed offset cannot describe a daylight-saving transition. Date-only entries retain their calendar date and show no invented start time. Denver remains the fallback for records without zone or offset. Posts keep their editorial calendar. The two renderers share artist ordering, banner eligibility and post ordering, and use the same gallery selection logic.

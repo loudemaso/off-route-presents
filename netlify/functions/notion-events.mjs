@@ -3,7 +3,7 @@ import { isProduction, writableStore } from '../../content-store.mjs';
 import { privateHeaders } from '../../auth.mjs';
 import { createPublisher } from './publish-content.mjs';
 const TOKEN_KEY = 'webhook/verification';
-const supported = new Set(['page.properties_updated','page.content_updated','page.deleted','page.undeleted']);
+const supported = new Set(['page.created','page.properties_updated','page.content_updated','page.deleted','page.undeleted']);
 function equal(a, b) {
   return Boolean(a && b && Buffer.byteLength(a) === Buffer.byteLength(b) && timingSafeEqual(Buffer.from(a), Buffer.from(b)));
 }
@@ -29,7 +29,8 @@ export function createWebhook({openStore = writableStore, publish = createPublis
     if (!equal(request.headers.get('x-notion-signature'), signature)) return new Response('Unauthorized',{status:401,headers:privateHeaders});
     if (!saved.verified) await store.setJSON(TOKEN_KEY, {...saved,verified:true});
     if (!supported.has(payload.type)) return Response.json({ignored:true},{headers:privateHeaders});
-    const response = await publish(new Request('https://internal/publish', {method:'POST',body:JSON.stringify({page_id:payload.entity?.id})}), context);
+    const changed = payload.type === "page.properties_updated" ? payload.data?.updated_properties : undefined;
+    const response = await publish(new Request('https://internal/publish', {method:'POST',body:JSON.stringify({page_id:payload.entity?.id})}), context, changed);
     // Ignore other accessible tables without creating retry storms.
     if (response.status === 403) return Response.json({ignored:true},{headers:privateHeaders});
     return response;

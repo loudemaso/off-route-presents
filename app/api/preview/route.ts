@@ -115,54 +115,60 @@ export async function POST(req: Request) {
     !uuid.test(b.token)
   )
     return reply({ error: "Sign in to a preview" }, 401);
-  const entry = await db.read(b.id);
-  if (!entry) return reply({ error: "Preview expired" }, 404);
-  const { data: row, etag } = entry;
-  const admin = row.owner === b.token;
-  if (!admin && row.editor !== b.token)
-    return reply({ error: "No access" }, 403);
-  if (b.action === "read")
-    return reply({
-      admin,
-      state: visible(row),
-      ...(admin ? { editor: row.editor } : {}),
-    });
-  if (b.action !== "reset" && !validKey(b.key))
-    return reply({ error: "Unknown field" }, 400);
-  const key: Key = b.key;
-  if (!admin && (b.action !== "save" || row.locks[key]))
-    return reply(
-      {
-        error: "This field is locked. Your draft is still here.",
+  // Replay only the requested field operation against the latest row. A
+  // concurrent lock or a write to another key must survive every retry.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const entry = await db.read(b.id);
+    if (!entry) return reply({ error: "Preview expired" }, 404);
+    const { data: row, etag } = entry;
+    const admin = row.owner === b.token;
+    if (!admin && row.editor !== b.token)
+      return reply({ error: "No access" }, 403);
+    if (b.action === "read")
+      return reply({
+        admin,
         state: visible(row),
-      },
-      403,
-    );
-  if (b.revision !== row.revision)
-    return reply(
-      {
-        error: "Preview changed. Check the latest version before saving.",
-        state: visible(row),
-      },
-      409,
-    );
-  if (b.action === "reset") {
-    row.edits = {};
-    row.locks = { ...base.locks };
-  } else if (b.action === "lock" && typeof b.locked === "boolean")
-    row.locks[key] = b.locked;
-  else if (b.action === "save") {
-    const value = validated(key, b.value);
-    if (!value)
+        ...(admin ? { editor: row.editor } : {}),
+      });
+    if (b.action !== "reset" && !validKey(b.key))
+      return reply({ error: "Unknown field" }, 400);
+    const key: Key = b.key;
+    if (!admin && (b.action !== "save" || row.locks[key]))
       return reply(
-        { error: "Enter valid content within the length limit." },
-        400,
+        {
+          error: "This field is locked. Your draft is still here.",
+          state: visible(row),
+        },
+        403,
       );
-    if (value === fields[key].value) delete row.edits[key];
-    else row.edits[key] = value;
-  } else return reply({ error: "Unknown operation" }, 400);
-  row.revision++;
-  if (!(await db.write(b.id, row, etag)))
-    return reply({ error: "Another edit arrived. Refresh your preview." }, 409);
-  return reply({ state: visible(row) });
+    if (b.action === "reset" && b.revision !== row.revision)
+      return reply(
+        {
+          error: "Preview changed. Check the latest version before saving.",
+          state: visible(row),
+        },
+        409,
+      );
+    if (b.action === "reset") {
+      row.edits = {};
+      row.locks = { ...base.locks };
+    } else if (b.action === "lock" && typeof b.locked === "boolean")
+      row.locks[key] = b.locked;
+    else if (b.action === "save") {
+      const value = validated(key, b.value);
+      if (!value)
+        return reply(
+          { error: "Enter valid content within the length limit." },
+          400,
+        );
+      if (value === fields[key].value) delete row.edits[key];
+      else row.edits[key] = value;
+    } else return reply({ error: "Unknown operation" }, 400);
+    row.revision++;
+    if (await db.write(b.id, row, etag)) return reply({ state: visible(row) });
+  }
+  return reply(
+    { error: "Preview is busy. Your draft is still here. Try saving again." },
+    503,
+  );
 }

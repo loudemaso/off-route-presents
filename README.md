@@ -4,7 +4,7 @@ Notion edits content. GitHub owns code and brand assets. One Netlify project ser
 
 ## React preview on react-refactor
 
-This branch runs the Next.js App Router site. Read [REACT-REFACTOR.md](REACT-REFACTOR.md) for the protected preview, editing controls, local checks and release boundaries. The remaining sections describe the existing production system. The lab reads its public feed, keeps edits separate, and refuses production builds.
+This branch runs the Next.js App Router site. Read [REACT-REFACTOR.md](REACT-REFACTOR.md) for the protected preview, editing controls, local checks and release boundaries. See [MIGRATION.md](MIGRATION.md) for staged publication feedback, shared rules and retirement checks. The remaining sections describe the existing production system. The lab reads its public feed, keeps edits separate, and refuses production builds.
 
 ## Production architecture
 

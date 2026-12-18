@@ -135,10 +135,14 @@ export function restrictIntakeClient(
         !onlyKeys(p, [
           "Name",
           "Status",
+          "Publication Status",
           "Upload",
           "Import ID",
         ]) ||
         p.Status?.status?.name !== "Draft" ||
+        !onlyKeys(p["Publication Status"],["select"]) ||
+        !onlyKeys(p["Publication Status"].select,["name"]) ||
+        p["Publication Status"].select.name !== "Draft" ||
         !onlyKeys(p.Status, ["status"]) ||
         !onlyKeys(p.Status.status, ["name"]) ||
         !Array.isArray(p.Name?.title) ||

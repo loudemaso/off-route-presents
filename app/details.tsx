@@ -1,3 +1,4 @@
+import { eventTime } from "../catalog-rules.mjs";
 import { Fragment, type ReactNode } from "react";
 import {
   type Catalog,
@@ -6,7 +7,6 @@ import {
   type Post,
   type Item,
   past,
-  time,
   eventOrder,
   postOrder,
   ticket,
@@ -75,8 +75,8 @@ function EventDetail({ show, c }: { show: Show; c: Catalog }) {
   const artists = lineup(c, show);
   const facts: [string, ReactNode][] = [
     ["Venue", locationOf(show)],
-    ["Doors", show.doors && time(show.doors)],
-    ["Music", show.start?.length > 10 && time(show.start) + " Mountain Time"],
+    ["Doors", show.doors && eventTime(show, show.doors)],
+    ["Music", eventTime(show)],
     ["Age", show.age],
     ["Price", show.price],
     ["Lineup", !!artists.length && artists],
@@ -94,7 +94,7 @@ function EventDetail({ show, c }: { show: Show; c: Catalog }) {
           <div>
             {show.start && (
               <h2>
-                <DateTag value={show.start} />
+                <DateTag value={show.start} show={show} />
               </h2>
             )}
             <dl className="facts">

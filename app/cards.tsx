@@ -1,3 +1,4 @@
+import { dateParts, venueZone, eventTime } from "../catalog-rules.mjs";
 import { Fragment } from "react";
 import {
   type Item,
@@ -7,10 +8,7 @@ import {
   type Artist,
   type Kind,
   detail,
-  date,
-  dayFormat,
   past,
-  time,
   ticket,
 } from "./catalog";
 import { Photo, Anchor } from "./ui";
@@ -20,26 +18,25 @@ function ItemLink({ item, kind }: { item: Item; kind: Kind }) {
 export function DateTag({
   value,
   bill = false,
+  show,
 }: {
   value: string;
   bill?: boolean;
+  show?: Show;
 }) {
   if (!value) return null;
-  const d = date(value),
-    [year, , day] = dayFormat.format(d).split("-");
-  const local = (opts: Intl.DateTimeFormatOptions) =>
-    d.toLocaleDateString("en-US", { timeZone: "America/Denver", ...opts });
+  const { iso, short, day, year, full } = dateParts(
+    value,
+    show && venueZone(show),
+  );
   return (
-    <time dateTime={d.toISOString()}>
+    <time dateTime={iso}>
       {bill ? (
         <>
-          <span>
-            {local({ weekday: "short" })}, {local({ month: "short" })}
-          </span>{" "}
-          <strong>{day}</strong> <span>{year}</span>
+          <span>{short}</span> <strong>{day}</strong> <span>{year}</span>
         </>
       ) : (
-        local({ dateStyle: "full" })
+        full
       )}
     </time>
   );
@@ -78,11 +75,7 @@ export function EventCard({
   const href = detail("events", show),
     artists = lineup(c, show),
     status = !past(show) && show.ticketStatus;
-  const details = [
-    locationOf(show),
-    show.start?.length > 10 && time(show.start),
-    compact && status,
-  ]
+  const details = [locationOf(show), eventTime(show), compact && status]
     .filter(Boolean)
     .join(" · ");
   return (
@@ -92,7 +85,7 @@ export function EventCard({
           <Photo item={show} sizes="(max-width:700px) 30vw, 144px" />
         </a>
       )}
-      <DateTag value={show.start} bill />
+      <DateTag value={show.start} show={show} bill />
       <div className="show-copy">
         <h3>
           <ItemLink kind="events" item={show} />

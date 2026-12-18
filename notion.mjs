@@ -1,3 +1,4 @@
+import { feedbackFields } from "./publication-feedback.mjs";
 import { ContentValidationError, requiredFields } from "./validation.mjs";
 import { createHash } from "node:crypto";
 import { videoEmbed, isVideoSource } from "./video.mjs";
@@ -151,7 +152,7 @@ export async function preparePage(row, store) {
           "last_edited_time",
           "created_by",
           "last_edited_by",
-        ].includes(val.type) && name !== "Sample Content" && name !== "Cover Media",
+        ].includes(val.type) && !feedbackFields.includes(name) && name !== "Sample Content" && name !== "Cover Media",
     ),
   );
   const canonical = JSON.stringify(
@@ -269,6 +270,7 @@ export async function loadPage(row, store, prepared) {
   if (kind === "events")
     Object.assign(item, {
       start: date("Show Starts"),
+      timeZone: p["Show Starts"]?.date?.time_zone || p.Doors?.date?.time_zone || undefined,
       doors: date("Doors"),
       venue: get("Venue"),
       area: get("Neighborhood"),

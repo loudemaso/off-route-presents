@@ -1,3 +1,10 @@
+import {
+  compareArtists,
+  stage,
+  homepagePhoto,
+  eventPast,
+  ticketLabel,
+} from "../catalog-rules.mjs";
 import { cache } from "react";
 import { fetchPublishedCatalog, SITE_ORIGIN } from "../shared-catalog.mjs";
 import { cardPath } from "../share-card.mjs";
@@ -22,6 +29,7 @@ export type Artist = Item & {
 };
 export type Show = Item & {
   start: string;
+  timeZone?: string;
   doors: string;
   venue: string;
   area: string;
@@ -84,74 +92,22 @@ export const catalog = cache(async (): Promise<Catalog> => {
     }
   return result;
 });
-export const stage = "/Resources/Placeholders/forest-dance-floor.webp";
+export { stage };
+export { postOrder, eventOrder } from "../catalog-rules.mjs";
 export function banner(c: Catalog) {
-  const selected = c.gallery
-    .filter((m) => m.homepageBanner && m.image && !m.video)
-    .sort((a, b) => a.id.localeCompare(b.id))[0];
-  return {
-    image: selected?.image || stage,
-    alt:
-      selected?.alt ||
-      selected?.name ||
-      "A crowd under amber lights at an outdoor electronic show",
-  };
+  const { image, alt } = homepagePhoto(c);
+  return { image, alt };
 }
-const zone = "America/Denver";
-export const dayFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: zone,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-export const date = (s: string) =>
-  new Date(s.length === 10 ? s + "T12:00:00-07:00" : s);
-export const time = (s: string) =>
-  date(s).toLocaleTimeString("en-US", { timeZone: zone, timeStyle: "short" });
-export function eventOrder(a: Show, b: Show) {
-  return (
-    Number(!a.start) - Number(!b.start) ||
-    (a.start && b.start ? +date(a.start) - +date(b.start) : 0) ||
-    a.name.localeCompare(b.name)
-  );
+const now = cache(() => new Date());
+
+export function past(show: Show, at = now()) {
+  return eventPast(show, at);
 }
-export function postOrder(a: Post, b: Post) {
-  return (
-    (b.date && a.date
-      ? +date(b.date) - +date(a.date)
-      : Number(!a.date) - Number(!b.date)) || a.slug.localeCompare(b.slug)
-  );
-}
-export const today = cache(() => dayFormat.format(new Date()));
-export function past(e: Show, day = today()) {
-  return Boolean(e.start && dayFormat.format(date(e.start)) < day);
-}
-export function ticket(e: Show) {
-  if (!e.ticket || past(e)) return null;
-  const s = e.ticketStatus?.trim().toLowerCase();
-  if (["sold out", "cancelled", "canceled", "postponed"].includes(s))
-    return null;
-  return ["coming soon", "free"].includes(s)
-    ? "Event information"
-    : "Get tickets";
-}
-const fallback = new Map(
-  ["manic-focus", "lucid-vision", "buttonz", "butl3r", "doses", "acorns"].map(
-    (s, i) => [s, (i + 1) * 10],
-  ),
-);
-function rank(a: Artist) {
-  return (
-    (Object.hasOwn(a, "order") ? a.order : fallback.get(a.slug)) ?? Infinity
-  );
+export function ticket(show: Show) {
+  return ticketLabel(show, now());
 }
 export function roster(c: Catalog) {
-  return c.artists.toSorted(
-    (a, b) =>
-      rank(a) - rank(b) ||
-      a.name.localeCompare(b.name) ||
-      a.id.localeCompare(b.id),
-  );
+  return c.artists.toSorted(compareArtists);
 }
 const descriptions: Record<string, string> = {
   "/": "Independent artist management, booking & live events in Denver, Colorado. Find upcoming shows, explore the roster and browse photos from Off Route Presents.",

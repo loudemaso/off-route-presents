@@ -26,7 +26,7 @@ test("homepage has published sections, no live forms or publisher", async () => 
   assert.match(html, /class="show-grid"/);
   assert.doesNotMatch(html, /<form\b|action="\/publish|data-newsletter-signup/);
 });
-test("workspace isolation, role enforcement, stale drafts and reset", async () => {
+test("workspace isolation, role enforcement, stale reset protection and reset", async () => {
   const r = await call({ action: "create" });
   const admin = { id: r.id, token: r.token };
   const editor = { id: r.id, token: r.editor };
@@ -57,7 +57,7 @@ test("workspace isolation, role enforcement, stale drafts and reset", async () =
   });
   assert.equal(changed.state.locks["homepage.about.body"], true);
   await call({ ...editor, ...save }, 403);
-  await call({ ...editor, ...save, key: "homepage.about.title" }, 409);
+  await call({ ...admin, action: "reset", revision: 0 }, 409);
   await call({
     ...editor,
     ...save,
@@ -266,17 +266,10 @@ test("the banner follows Notion and ignores video records", async () => {
   assert.equal(banner({ gallery }).image, stage);
 });
 test("Denver dates, ticket rules, missing dates and artist ordering", async () => {
-  const { dayFormat, past, ticket, eventOrder, roster } =
-    await import("./app/catalog.ts");
+  const { past, ticket, eventOrder, roster } = await import("./app/catalog.ts");
   const show = { start: "2026-07-04" };
-  assert.equal(
-    past(show, dayFormat.format(new Date("2026-07-05T05:59:59Z"))),
-    false,
-  );
-  assert.equal(
-    past(show, dayFormat.format(new Date("2026-07-05T06:00:00Z"))),
-    true,
-  );
+  assert.equal(past(show, new Date("2026-07-05T05:59:59Z")), false);
+  assert.equal(past(show, new Date("2026-07-05T06:00:00Z")), true);
   assert.equal(past({ start: "" }), false);
   assert.ok(eventOrder(show, { start: "" }) < 0);
   for (const ticketStatus of ["Cancelled", "canceled", "Sold out", "POSTPONED"])
@@ -359,4 +352,84 @@ test("account callbacks stay restricted and transfer retries resume without rese
   await engine.run([entry], new AbortController());
   assert.equal(entry.state, "draft");
   assert.deepEqual(requests, [0, 1, 1]);
+});
+
+test("last accepted field save wins and never replaces locks or sibling fields", async () => {
+  const { id, token, editor } = await call({ action: "create" });
+  const key = "homepage.about.title";
+  const edit = {
+    action: "save",
+    key,
+    id,
+    token: editor,
+    revision: 0,
+    value: "Brie",
+  };
+  await call({ ...edit, token, value: "Lou" });
+  await call({
+    ...edit,
+    token,
+    action: "lock",
+    key: "homepage.about.body",
+    locked: true,
+  });
+  const result = await call(edit);
+  assert.equal(result.state.edits[key], "Brie");
+  assert.equal(result.state.locks["homepage.about.body"], true);
+  const other = [
+    "homepage.artists.title",
+    "homepage.hero.description",
+    "events.hero.title",
+  ];
+  await Promise.all(other.map((key) => call({ ...edit, key })));
+  const saved = await call({ id, token, action: "read" });
+  for (const name of [key, ...other])
+    assert.equal(saved.state.edits[name], "Brie");
+  await call({ ...edit, token, action: "lock", locked: true });
+  const denied = await call({ ...edit, value: "Should be refused" }, 403);
+  assert.equal(denied.state.edits[key], "Brie");
+  await call({ ...edit, token, action: "lock", locked: false });
+  assert.equal(
+    (await call({ ...edit, value: "After unlock" })).state.edits[key],
+    "After unlock",
+  );
+});
+
+test("show dates, doors, tickets and archive use the venue clock", async () => {
+  const { dateParts, venueZone, eventPast, eventTime, ticketLabel } =
+    await import("./catalog-rules.mjs");
+  const boston = {
+    start: "2026-12-18T19:00:00-05:00",
+    ticket: "https://example.org",
+  };
+  assert.equal(eventTime(boston), "7:00 PM local");
+  const philly = {
+    start: "2026-12-19T22:00:00-05:00",
+    doors: "2026-12-19T21:30:00-05:00",
+  };
+  assert.equal(eventTime(philly), "10:00 PM local");
+  assert.equal(eventTime(philly, philly.doors), "9:30 PM local");
+  const last = new Date("2026-12-19T04:59:59Z"),
+    next = new Date("2026-12-19T05:00:00Z");
+  assert.equal(ticketLabel(boston, last), "Get tickets");
+  assert.equal(ticketLabel(boston, next), null);
+  assert.equal(eventPast({ start: "2026-12-18T20:00:00-07:00" }, next), false);
+  assert.equal(
+    eventPast(
+      { start: "2026-07-04", timeZone: "America/New_York" },
+      new Date("2026-07-05T04:00:00Z"),
+    ),
+    true,
+  );
+  assert.equal(eventTime({ start: "2026-07-04" }), "");
+  const midnight = { start: "2027-01-01T00:15:00+05:30" };
+  assert.equal(
+    dateParts(midnight.start, venueZone(midnight)).full,
+    "Friday, January 1, 2027",
+  );
+  assert.equal(eventTime(midnight), "12:15 AM local");
+  assert.equal(
+    eventTime({ start: "2026-07-04T23:00:00Z", timeZone: "America/New_York" }),
+    "7:00 PM local",
+  );
 });
