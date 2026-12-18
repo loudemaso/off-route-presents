@@ -60,3 +60,11 @@ test("each server request rechecks Identity, so revoked session cannot reuse pre
   await assert.rejects(requireUploader(identity,testRuntime,req));
   assert.equal(calls,2);
 });
+test("production upload permissions do not follow self-registration or profile data", async () => {
+  const production={deploy:{context:"production"}};
+  const check=account=>requireUploader(async()=>({id:"test",...account}),production,request(null));
+  await assert.rejects(check({email:"person@example.invalid",confirmed:true,user_metadata:{roles:["admin"]}}),/access/);
+  await assert.rejects(check({email:"brie@offroutepresents.com",confirmed:false}),/access/);
+  for(const role of ["admin","editor","uploader"]) await check({roles:[role]});
+  await check({email:"brie@offroutepresents.com",confirmed:true});
+});

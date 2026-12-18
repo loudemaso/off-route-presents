@@ -1,4 +1,4 @@
-import { websiteUser } from "./website-session.mjs";
+import { websitePermissions, websiteUser } from "./website-session.mjs";
 import {
   ACTIVE_MEDIA_SOURCES,
   ACTIVE_RECEIPT_STORE,
@@ -98,5 +98,7 @@ export async function requireUploader(identity = websiteUser, context, request) 
   if (typeof user?.id !== "string" || !user.id.trim() ||
       (user.expiresAt !== undefined && !(new Date(user.expiresAt).getTime() > Date.now())))
     throw new IntakeError("Sign in to your website account to upload photos.", 401, "signin");
+  if (production && !websitePermissions(user).upload)
+    throw new IntakeError("This account does not have Media Upload access.", 403, "forbidden");
   return { id: JSON.stringify(production ? ["website-v2", user.id] : ["website-v1", team.id, user.id]) };
 }

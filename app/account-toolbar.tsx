@@ -8,6 +8,7 @@ import "./account-toolbar.css";
 export type WebsiteAccount = {
   name: string;
   simulated?: boolean;
+  upload?: boolean;
   role?: "admin" | "editor" | null;
   logout: () => void;
   busy: boolean;
@@ -229,7 +230,7 @@ export default function AccountToolbar({
       el.style.removeProperty("--keyboard");
     };
   }, [!!draft]);
-  if (!account) return null;
+  if (!account || (!account.simulated && !account.upload)) return null;
   return (
     <aside
       className="lab-bar"
