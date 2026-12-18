@@ -78,14 +78,15 @@ async function post(data: object) {
 }
 type Controls = {
   editing: boolean;
-  inspect: boolean;
+  selected: Key | null;
+  point: (field: Key) => void;
+  tap: (field: Key) => void;
   admin: boolean;
   state: State;
   active: Key | null;
   busy: boolean;
   begin: (field: Key) => void;
   change: (value: string) => void;
-  toggle: (field: Key) => void;
 };
 const Context = createContext<Controls | null>(null);
 
@@ -113,6 +114,7 @@ export function Editable({
   id?: string;
 }) {
   const editor = useContext(Context);
+  const pointer = useRef("");
   const spec = fields[field];
   const value = editor?.state.edits[field] ?? spec.value;
   const body = spec.rich ? (
@@ -125,7 +127,8 @@ export function Editable({
     <Tag id={id}>{value}</Tag>
   );
   if (!editor?.editing) return body;
-  const { admin, state, active, busy, begin, change, toggle, inspect } = editor;
+  const { admin, state, active, busy, begin, change, selected, point, tap } =
+    editor;
   const locked = !!state.locks[field];
   const protectedField = locked && !admin;
   const open = active === field;
@@ -142,36 +145,28 @@ export function Editable({
       className={
         "lab-field" +
         (protectedField ? " protected" : "") +
-        (open ? " editing" : "")
+        (open ? " editing" : selected === field ? " pointed" : "")
       }
       data-field={field}
       data-tag={Tag}
     >
-      {inspect && (
-        <span className="field-tools">
-          <button
-            type="button"
-            disabled={busy || protectedField || !!active}
-            onClick={() => begin(field)}
-          >
-            {field}
-          </button>
-          <FieldLock
-            field={field}
-            locked={locked}
-            admin={admin}
-            busy={busy || (!!active && !open)}
-            toggle={toggle}
-          />
-        </span>
-      )}
       {!open ? (
         <Box
           className="target"
-          role={inspect ? undefined : "button"}
-          aria-label={inspect ? undefined : field}
+          role="button"
+          aria-label={field}
           aria-disabled={busy || protectedField || !!active}
-          tabIndex={inspect || active || protectedField || busy ? undefined : 0}
+          tabIndex={active || busy ? undefined : 0}
+          onPointerEnter={(event) => {
+            if (event.pointerType === "mouse") point(field);
+          }}
+          onPointerDown={(event) => {
+            // Some touch browsers deliver a MouseEvent for the subsequent click.
+            pointer.current = event.pointerType;
+          }}
+          onFocus={(event) => {
+            if (event.currentTarget.matches(":focus-visible")) point(field);
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
@@ -180,11 +175,17 @@ export function Editable({
           }}
           onClick={(event) => {
             event.preventDefault();
-            begin(field);
+            const kind =
+              (event.nativeEvent as PointerEvent).pointerType ||
+              pointer.current;
+            pointer.current = "";
+            if (event.detail && (kind === "touch" || kind === "pen"))
+              tap(field);
+            else begin(field);
           }}
         >
           {body}
-          {!inspect && protectedField && (
+          {protectedField && (
             <span className="readonly" role="img" aria-label="Locked">
               <Lock locked />
             </span>
@@ -221,7 +222,10 @@ export default function Editor({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>();
   const [view, setView] = useState<"visitor" | "admin" | "editor">("visitor");
   const [state, setState] = useState<State>(base);
-  const [inspect, setInspect] = useState(false);
+  const [selection, setSelection] = useState<{
+    key: Key;
+    tapped: boolean;
+  } | null>(null);
   const [active, setActive] = useState<Key | null>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -241,6 +245,7 @@ export default function Editor({ children }: { children: ReactNode }) {
   const editing = view !== "visitor",
     owner = session === null || !!session?.admin,
     admin = view === "admin" && owner;
+  const selected = active ?? selection?.key ?? null;
   const token =
     view === "editor" && session?.admin ? session.editor : session?.token;
   const locked = (key: Key) => !!state.locks[key] && !admin;
@@ -365,9 +370,18 @@ export default function Editor({ children }: { children: ReactNode }) {
       setBusy(false);
     }
   }
+  function point(key: Key) {
+    if (!active && !busy) setSelection({ key, tapped: false });
+  }
+  function tap(key: Key) {
+    if (active || busy) return;
+    if (selection?.key === key && selection.tapped) begin(key);
+    else setSelection({ key, tapped: true });
+  }
   function begin(k: Key) {
     if (!editing || active || busy || locked(k)) return;
     say("");
+    setSelection(null);
     setActive(k);
     setDraft(state.edits[k] ?? fields[k].value);
   }
@@ -395,47 +409,53 @@ export default function Editor({ children }: { children: ReactNode }) {
     <Context.Provider
       value={{
         editing,
-        inspect,
+        selected,
+        point,
+        tap,
         admin,
         state,
         active,
         busy,
         begin,
         change: setDraft,
-        toggle: (field) => update("lock", field),
       }}
     >
       <main
         id="main"
-        className={
-          editing
-            ? inspect
-              ? "lab-edit inspect"
-              : "lab-edit standard"
-            : undefined
-        }
+        className={editing ? "lab-edit" : undefined}
+        onPointerDown={(event) => {
+          if (selection && !(event.target as Element).closest("[data-field]"))
+            setSelection(null);
+        }}
       >
         {children}
       </main>
       <aside className="lab-bar" aria-label="Preview controls">
         <div className="lab-inner">
-          <b>
-            Off Route <i>/</i> Preview
-          </b>
-          {active ? (
-            <>
-              {!inspect && (
-                <span className="field-tools selected">
-                  <code>{active}</code>
+          {editing ? (
+            <div className="field-slot">
+              {selected ? (
+                <span className="field-tools">
+                  <code aria-live="polite">{selected}</code>
                   <FieldLock
-                    field={active}
-                    locked={!!state.locks[active]}
+                    field={selected}
+                    locked={!!state.locks[selected]}
                     admin={admin}
                     busy={busy}
                     toggle={(field) => update("lock", field)}
                   />
                 </span>
+              ) : (
+                <span className="field-hint">Select a field</span>
               )}
+            </div>
+          ) : (
+            <b>
+              Off Route <i>/</i> Preview
+            </b>
+          )}
+          {active ? (
+            <>
               <span>{draft.length + " / " + fields[active].max}</span>
               <button
                 disabled={busy}
@@ -462,32 +482,20 @@ export default function Editor({ children }: { children: ReactNode }) {
           ) : session !== undefined ? (
             <>
               {editing && (
-                <>
-                  <select
-                    aria-label="View as"
-                    value={view}
-                    disabled={busy}
-                    onChange={(e) => {
-                      setView(e.target.value as typeof view);
-                      say("");
-                    }}
-                  >
-                    <option value="visitor">Visitor</option>
-                    {owner && <option value="admin">Admin · Lou</option>}
-                    <option value="editor">Editor · Brie</option>
-                  </select>
-                  <button
-                    type="button"
-                    aria-pressed={inspect}
-                    disabled={busy}
-                    onClick={() => {
-                      say("");
-                      setInspect(!inspect);
-                    }}
-                  >
-                    Inspect fields
-                  </button>
-                </>
+                <select
+                  aria-label="View as"
+                  value={view}
+                  disabled={busy}
+                  onChange={(e) => {
+                    setSelection(null);
+                    setView(e.target.value as typeof view);
+                    say("");
+                  }}
+                >
+                  <option value="visitor">Visitor</option>
+                  {owner && <option value="admin">Admin · Lou</option>}
+                  <option value="editor">Editor · Brie</option>
+                </select>
               )}
               {admin && (
                 <>
@@ -504,11 +512,11 @@ export default function Editor({ children }: { children: ReactNode }) {
                 disabled={busy}
                 onClick={() => {
                   say("");
-                  setInspect(false);
+                  setSelection(null);
                   setView(editing ? "visitor" : owner ? "admin" : "editor");
                 }}
               >
-                {editing ? "Done" : "Edit page"}
+                {editing ? "Done" : "Edit"}
               </button>
             </>
           ) : (
