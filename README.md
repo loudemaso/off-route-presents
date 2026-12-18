@@ -2,7 +2,11 @@
 
 Notion edits content. GitHub owns code and brand assets. One Netlify project serves the website and receives authenticated publishing webhooks.
 
-## Current architecture
+## React preview on puck-lab
+
+This branch runs the Next.js App Router site. Read [PUCK-LAB.md](PUCK-LAB.md) for the protected preview, editing controls, local checks and release boundaries. The remaining sections describe the existing production system. The lab reads its public feed, keeps edits separate, and refuses production builds.
+
+## Production architecture
 
 - `published-content` in the production Netlify Blobs store is the only published dataset. It contains current records and revision-bearing unpublish markers. There is no build seed or per-record override layer.
 - `/publish` validates one changed Notion record, copies its images to persistent storage, and atomically updates the dataset. Conditional writes retry concurrent changes; older revisions cannot replace newer ones.

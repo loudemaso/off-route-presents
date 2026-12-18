@@ -1,9 +1,17 @@
 "use client";
+import { Logo, Photo as Picture } from "./ui";
 import dynamic from "next/dynamic";
-import { useState, useEffect, useRef, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useRef,
+  type ReactNode,
+} from "react";
 import {
   base,
-  labels,
+  fieldLabel,
   limit,
   rich,
   type Key,
@@ -19,9 +27,9 @@ const Inline = dynamic(() => import("./inline"), {
 const storageKey = "off-route-lab-" + process.env.LAB_DEPLOY;
 type Session = Access & { editor?: string; admin: boolean };
 type Props = {
-  initial: Values;
-  photos: Photo[];
-  sections: Record<string, string>;
+  initial?: Values;
+  photos?: Photo[];
+  children: ReactNode;
 };
 function Lock({ locked }: { locked: boolean }) {
   return (
@@ -61,7 +69,34 @@ function photo(url: string, width: number) {
     "&fm=webp&q=82"
   );
 }
-export default function Homepage({ initial, photos, sections }: Props) {
+type Tag = "div" | "h1" | "h2" | "p" | "span";
+type Tools = {
+  editing: boolean;
+  values: Values;
+  field: (k: Key, tag?: Tag, id?: string, original?: string) => ReactNode;
+  hero: ReactNode;
+};
+const Context = createContext<Tools | null>(null);
+export function Field({
+  name,
+  as = "h1",
+  id,
+  original = "",
+}: {
+  name: Key;
+  as?: Tag;
+  id?: string;
+  original?: string;
+}) {
+  return useContext(Context)!.field(name, as, id, original);
+}
+export function Text({ name, original }: { name: Key; original: string }) {
+  return useContext(Context)?.values[name] ?? original;
+}
+export function Hero() {
+  return useContext(Context)!.hero;
+}
+export default function Editor({ initial = {}, photos = [], children }: Props) {
   const [session, setSession] = useState<Session | null>(null);
   const [view, setView] = useState<"visitor" | "admin" | "editor">("visitor");
   const [state, setState] = useState<State>(base);
@@ -163,7 +198,7 @@ export default function Homepage({ initial, photos, sections }: Props) {
         return;
       }
       if (action === "lock" && key)
-        say(labels[key] + (r.state.locks[key] ? " locked" : " unlocked"));
+        say(fieldLabel(key) + (r.state.locks[key] ? " locked" : " unlocked"));
       else {
         setActive(null);
         say(action === "reset" ? "Preview restored" : "Saved to preview");
@@ -174,27 +209,27 @@ export default function Homepage({ initial, photos, sections }: Props) {
       setBusy(false);
     }
   }
-  function begin(k: Key) {
+  function begin(k: Key, original = "") {
     if (!editing || active || busy || locked(k)) return;
     say("");
     setActive(k);
-    setDraft(values[k]);
+    setDraft(values[k] ?? original);
   }
-  function label(k: Key) {
+  function label(k: Key, original = "") {
     if (!editing) return null;
     const isLocked = !!state.locks[k];
     return (
       <div className="field-tools">
         <button
           disabled={busy || locked(k) || !!active}
-          onClick={() => begin(k)}
+          onClick={() => begin(k, original)}
         >
-          {labels[k]}
+          {fieldLabel(k)}
         </button>
         {admin ? (
           <button
             className="lock"
-            aria-label={(isLocked ? "Unlock " : "Lock ") + labels[k]}
+            aria-label={(isLocked ? "Unlock " : "Lock ") + fieldLabel(k)}
             title={isLocked ? "Unlock for editor" : "Lock for editor"}
             disabled={busy || !!active}
             onClick={() => update("lock", k)}
@@ -213,164 +248,118 @@ export default function Homepage({ initial, photos, sections }: Props) {
   }
   function field(
     k: Key,
-    Tag: "div" | "h2" | "p" | "span" = "div",
+    Tag: Tag = "div",
     id?: string,
+    original = "",
   ): ReactNode {
     const open = active === k;
     const body = rich(k) ? (
       <div
         className="formatted"
-        dangerouslySetInnerHTML={{ __html: values[k] }}
+        dangerouslySetInnerHTML={{ __html: values[k] ?? original }}
       />
     ) : (
-      <Tag id={id}>{values[k]}</Tag>
+      <Tag id={id}>{values[k] ?? original}</Tag>
     );
     if (!editing) return body;
     return (
       <div
         className={
           "lab-field " +
-          k +
+          "field-" +
+          k.split(":")[0] +
           (locked(k) ? " protected" : "") +
           (open ? " editing" : "")
         }
         data-field={k}
       >
-        {label(k)}
+        {label(k, original)}
         {open ? (
           <Inline
             key={k}
-            value={values[k]}
+            value={values[k] ?? original}
             formatted={rich(k)}
             change={setDraft}
           />
         ) : (
-          <div className="target" onClick={() => begin(k)}>
+          <div className="target" onClick={() => begin(k, original)}>
             {body}
           </div>
         )}
       </div>
     );
   }
-  const banner = active === "banner" ? draft : values.banner;
+  const banner = active === "banner" ? draft : values.banner || "";
   const photoURL = photos.some((p) => p.url === banner)
     ? banner
-    : initial.banner;
+    : initial.banner || "";
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(
-        location.origin + "/#editor=" + session!.id + "." + session!.editor,
+        location.origin +
+          location.pathname +
+          "#editor=" +
+          session!.id +
+          "." +
+          session!.editor,
       );
       say("Editor link copied");
     } catch {
       say("Clipboard unavailable. Use the Editor view here.");
     }
   }
+  const hero = initial.banner ? (
+    <section className="hero">
+      <Picture
+        className="crowd"
+        item={{
+          image: photoURL,
+          alt:
+            photos.find((p) => p.url === photoURL)?.alt ||
+            "A crowd under amber lights at an outdoor electronic show",
+        }}
+        eager
+        widths={[768, 1280, 1920]}
+        sizes="(max-width: 700px) 180vw, 100vw"
+      />
+      <div className="wash" />
+      <div className="wrap hero-inner">
+        <div className="hero-copy">
+          <Logo hero />
+          {editing && <div className="banner-tool">{label("banner")}</div>}
+          {active === "banner" && (
+            <div className="photo-list">
+              {photos.map((p) => (
+                <button
+                  key={p.url}
+                  type="button"
+                  aria-pressed={p.url === draft}
+                  onClick={() => setDraft(p.url)}
+                >
+                  <img src={photo(p.url, 200)} alt={p.alt} />
+                </button>
+              ))}
+            </div>
+          )}
+          {editing ? (
+            <div className="lab-headline">
+              {field("tagline", "span")}
+              {field("accent", "span")}
+            </div>
+          ) : (
+            <h1>
+              {values.tagline} <em>{values.accent}</em>
+            </h1>
+          )}
+          {field("sub", "p")}
+        </div>
+      </div>
+    </section>
+  ) : null;
   return (
-    <>
-      <main id="main" className={editing ? "lab-edit" : ""}>
-        <section className="hero">
-          <img
-            className="crowd"
-            src={photo(photoURL, 1600)}
-            alt={photos.find((p) => p.url === photoURL)?.alt || "Concert crowd"}
-            fetchPriority="high"
-          />
-          <div className="wash" />
-          <div className="wrap hero-inner">
-            <div className="hero-copy">
-              <img
-                className="hero-logo"
-                src="/Resources/Brand/off-route-white-wordmark.png"
-                alt="Off Route Presents"
-                width="2048"
-                height="1713"
-              />
-              {editing && <div className="banner-tool">{label("banner")}</div>}
-              {active === "banner" && (
-                <div className="photo-list">
-                  {photos.map((p) => (
-                    <button
-                      key={p.url}
-                      type="button"
-                      aria-pressed={p.url === draft}
-                      onClick={() => setDraft(p.url)}
-                    >
-                      <img src={photo(p.url, 200)} alt={p.alt} />
-                    </button>
-                  ))}
-                </div>
-              )}
-              {editing ? (
-                <div className="lab-headline">
-                  {field("tagline", "span")}
-                  {field("accent", "span")}
-                </div>
-              ) : (
-                <h1>
-                  {values.tagline} <em>{values.accent}</em>
-                </h1>
-              )}
-              {field("sub", "p")}
-            </div>
-          </div>
-        </section>
-        <section className="paper" aria-label="About Off Route">
-          <div className="wrap brand-story">
-            {field("heading", "h2", "about-title")}
-            {field("about")}
-          </div>
-        </section>
-        <div
-          style={{ display: "contents" }}
-          dangerouslySetInnerHTML={{ __html: sections.shows }}
-        />
-        <section className="paper newsletter">
-          <div className="wrap newsletter-inner">
-            <div>
-              {field("signup", "h2")}
-              {field("news", "p")}
-            </div>
-            <div className="newsletter-form">
-              <div className="newsletter-fields">
-                <label htmlFor="email">Email address</label>
-                <div className="newsletter-controls">
-                  <input
-                    type="email"
-                    id="email"
-                    placeholder="Disabled in preview"
-                    disabled
-                  />
-                  <button className="button" disabled>
-                    Sign up
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-        <div
-          style={{ display: "contents" }}
-          dangerouslySetInnerHTML={{ __html: sections.features }}
-        />
-        <section className="founder wrap">
-          {field("founder", "h2", "founder-title")}
-          <figure
-            className="instant-print"
-            dangerouslySetInnerHTML={{ __html: sections.portrait }}
-          />
-          {field("bio")}
-        </section>
-        <section className="paper block collective">
-          <div className="wrap">
-            {field("collective", "h2", "collective-title")}
-            {field("intro")}
-            <div
-              className="collaborators"
-              dangerouslySetInnerHTML={{ __html: sections.people }}
-            />
-          </div>
-        </section>
+    <Context.Provider value={{ editing, values, field, hero }}>
+      <main id="main" className={editing ? "lab-edit" : undefined}>
+        {children}
       </main>
       <aside className="lab-bar" aria-label="Preview controls">
         <div className="lab-inner">
@@ -380,7 +369,7 @@ export default function Homepage({ initial, photos, sections }: Props) {
           {active ? (
             <>
               <span>
-                {labels[active]}{" "}
+                {fieldLabel(active)}{" "}
                 {active !== "banner" && draft.length + " / " + limit(active)}
               </span>
               <button
@@ -456,6 +445,6 @@ export default function Homepage({ initial, photos, sections }: Props) {
           </div>
         )}
       </aside>
-    </>
+    </Context.Provider>
   );
 }

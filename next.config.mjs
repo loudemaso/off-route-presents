@@ -1,3 +1,5 @@
+import { favicon } from "./favicon.mjs";
+import { writeFileSync } from "node:fs";
 import { mkdirSync, copyFileSync, existsSync } from "node:fs";
 const { NETLIFY, BRANCH, CONTEXT, DEPLOY_ID } = process.env;
 if (
@@ -10,7 +12,9 @@ if (
 mkdirSync("public", { recursive: true });
 for (const file of [
   "styles.css",
-  "menu.js",
+  "Resources/Placeholders/forest-dance-floor.webp",
+  "Resources/Brand/turn.svg",
+  "Resources/Brand/road-record.svg",
   "Resources/Brand/off-route-white-wordmark.png",
   "Resources/Brand/edge.svg",
   "Resources/Brand/press.svg",
@@ -29,7 +33,12 @@ for (const file of [
   });
   copyFileSync(file, "public/" + file);
 }
+for (const size of [16, 32, 64]) {
+  const target = "public/off-route-" + size + ".png";
+  if (!existsSync(target)) writeFileSync(target, await favicon(size));
+}
 export default {
+  skipTrailingSlashRedirect: true,
   devIndicators: false,
   poweredByHeader: false,
   env: { LAB_DEPLOY: NETLIFY ? DEPLOY_ID : "local" },

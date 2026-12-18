@@ -87,3 +87,188 @@ test("workspace isolation, role enforcement, stale drafts and reset", async () =
   assert.deepEqual(restored.state.edits, {});
   assert.deepEqual(restored.state.locks, r.state.locks);
 });
+
+test("public sitemap, detail routes and canonical metadata stay on the React site", async () => {
+  const response = await fetch(origin + "/sitemap.xml");
+  assert.equal(response.status, 200);
+  const paths = Array.from(
+    (await response.text()).matchAll(/<loc>([^<]+)<\/loc>/g),
+    (m) => new URL(m[1]).pathname,
+  );
+  for (const key of [
+    "/",
+    "/events/",
+    "/artists/",
+    "/posts/",
+    "/gallery/",
+    "/merch/",
+    "/contact/",
+  ])
+    assert.ok(paths.includes(key), key);
+  for (const path of paths) {
+    const r = await fetch(origin + path);
+    assert.equal(r.status, 200, path);
+    assert.match(r.headers.get("x-robots-tag"), /noindex/);
+    const html = await r.text();
+    assert.ok(
+      html.includes(
+        'rel="canonical" href="https://www.offroutepresents.com' + path + '"',
+      ),
+      path,
+    );
+    assert.match(html, /property="og:image"/);
+    assert.match(html, /id="main"/);
+    assert.match(html, /class="lab-bar"/);
+    assert.doesNotMatch(
+      html,
+      /src="\/(menu|gallery|newsletter|account-banner)\.js"/,
+    );
+    assert.doesNotMatch(
+      html,
+      /<nav[^>]*>[^]*?href="https:\/\/www.offroutepresents.com\/(?:events|gallery|artists)\/"[^]*?<\/nav>/,
+    );
+  }
+});
+test("account, upload, receipt, branded 404 and production boundaries", async () => {
+  for (const [path, expected] of [
+    ["/sign-in/", "upload-signin"],
+    ["/reset-password/", "reset-request-link"],
+    ["/media-upload/", 'data-upload-mode="signin"'],
+    ["/newsletter-received.html", "Thanks for signing up"],
+  ]) {
+    const res = await fetch(origin + path);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.ok(html.includes(expected), path);
+    assert.doesNotMatch(html, /class="lab-bar"/);
+  }
+  for (const path of [
+    "/events/_invalid/",
+    "/artists/extra/segment/",
+    "/publish",
+    "/api/media-upload/chunks/config",
+    "/api/published-content",
+  ]) {
+    const res = await fetch(origin + path);
+    assert.equal(res.status, 404, path);
+    assert.match(await res.text(), /Lost the trail/);
+  }
+});
+test("individual title locks are scoped to the record, not the page type", async () => {
+  const row = await call({ action: "create" });
+  const key = "name:one";
+  await call({
+    action: "lock",
+    key,
+    token: row.token,
+    id: row.id,
+    revision: 0,
+    locked: true,
+  });
+  const save = {
+    action: "save",
+    token: row.editor,
+    id: row.id,
+    value: "New title",
+    revision: 1,
+  };
+  await call({ ...save, key }, 403);
+  await call({ ...save, key: "name:invalid:key" }, 400);
+  const updated = await call({ ...save, key: "name:two" });
+  assert.deepEqual(updated.state.edits, { "name:two": "New title" });
+});
+test("Denver dates, ticket rules, missing dates and artist ordering", async () => {
+  const { dayFormat, past, ticket, eventOrder, roster } =
+    await import("./app/catalog.ts");
+  const show = { start: "2026-07-04" };
+  assert.equal(
+    past(show, dayFormat.format(new Date("2026-07-05T05:59:59Z"))),
+    false,
+  );
+  assert.equal(
+    past(show, dayFormat.format(new Date("2026-07-05T06:00:00Z"))),
+    true,
+  );
+  assert.equal(past({ start: "" }), false);
+  assert.ok(eventOrder(show, { start: "" }) < 0);
+  for (const ticketStatus of ["Cancelled", "canceled", "Sold out", "POSTPONED"])
+    assert.equal(
+      ticket({ ticket: "https://example.org/", ticketStatus }),
+      null,
+    );
+  assert.equal(
+    ticket({ ticket: "https://example.org/", ticketStatus: "Free" }),
+    "Event information",
+  );
+  assert.equal(
+    ticket({ ticket: "https://example.org/", start: "2001-01-01" }),
+    null,
+  );
+  assert.equal(ticket({ ticket: "https://example.org/" }), "Get tickets");
+  const a = roster({
+    artists: [
+      { name: "C", order: null },
+      { name: "B", slug: "manic-focus" },
+      { name: "A", order: 1 },
+    ],
+  });
+  assert.deepEqual(
+    a.map((x) => x.name),
+    ["A", "B", "C"],
+  );
+});
+test("account callbacks stay restricted and transfer retries resume without resending saved chunks", async (t) => {
+  const { allowedAccountPage, accountLandingTarget, completeAccountPassword } =
+    await import("./media-upload-account.mjs");
+  assert.equal(
+    allowedAccountPage(
+      "https://puck-lab--off-route-presents.netlify.app/sign-in/",
+    ),
+    false,
+  );
+  assert.equal(
+    accountLandingTarget(
+      "https://off-route-presents.netlify.app/#invite_token=fixture",
+    ),
+    "/reset-password/#invite_token=fixture",
+  );
+  assert.equal(
+    await completeAccountPassword(
+      { updateUser: async () => true },
+      { type: "recovery", user: { id: "fixture" } },
+      "sample-password",
+    ),
+    true,
+  );
+  const { uploader } = await import("./app/media-upload/transfer.mjs");
+  const requests = [];
+  let retry = true,
+    processed = false;
+  t.mock.method(globalThis, "fetch", async (url, opt) => {
+    assert.ok(url.startsWith("/api/media-upload/"));
+    if (url.endsWith("start"))
+      return Response.json({ id: "one", chunkSize: 3 });
+    if (url.includes("/status?"))
+      return Response.json({ state: processed ? "draft" : "transferring" });
+    if (url.includes("/chunk?")) {
+      const index = Number(new URL(url, origin).searchParams.get("index"));
+      requests.push(index);
+      if (index === 1 && retry) {
+        retry = false;
+        return Response.json({ error: "Retry" }, { status: 503 });
+      }
+    }
+    if (url.endsWith("/process")) processed = true;
+    return Response.json({});
+  });
+  const engine = uploader(
+    () => {},
+    () => assert.fail("Unexpected logout"),
+  );
+  const entry = { file: new File(["abcdef"], "photo.jpg"), state: "queued" };
+  await engine.run([entry], new AbortController());
+  assert.equal(entry.state, "failed");
+  await engine.run([entry], new AbortController());
+  assert.equal(entry.state, "draft");
+  assert.deepEqual(requests, [0, 1, 1]);
+});

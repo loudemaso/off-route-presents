@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@netlify/blobs": "10.7.13",
+    "@netlify/identity": "2.0.1",
     "@puckeditor/core": "0.24.3",
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
@@ -20,6 +21,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sanitize-html": "2.19.0",
+    "sharp": "0.35.6",
     "typescript": "5.9.3"
   },
   "devDependencies": {

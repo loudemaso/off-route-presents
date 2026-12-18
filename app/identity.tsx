@@ -1,0 +1,325 @@
+"use client";
+import { useState, useEffect, useRef, type FormEvent } from "react";
+import {
+  accountLandingTarget,
+  allowedAccountPage,
+  processAccountCallback,
+  requestAccountRecovery,
+  completeAccountPassword,
+  accountFailureMessage,
+} from "../media-upload-account.mjs";
+const sdk = () => import("@netlify/identity");
+export function AccountBanner() {
+  const [name, setName] = useState(""),
+    [status, setStatus] = useState(""),
+    [busy, setBusy] = useState(false);
+  const revision = useRef(0);
+  useEffect(() => {
+    const target = accountLandingTarget(location.href);
+    if (target) {
+      location.replace(target);
+      return;
+    }
+    if (busy) return;
+    async function sync() {
+      const rev = ++revision.current;
+      const cookie = document.cookie.match(/(?:^|; )nf_jwt=([^;]*)/);
+      if (!cookie) {
+        setName("");
+        return;
+      }
+      try {
+        const user = await (await sdk()).getUser();
+        if (!user?.id) throw Error();
+        const r = await fetch("/.netlify/identity/user", {
+          cache: "no-store",
+          credentials: "same-origin",
+          headers: { Authorization: "Bearer " + decodeURIComponent(cookie[1]) },
+        });
+        if (!r.ok) throw Error();
+        const verified = await r.json(),
+          label =
+            verified.user_metadata?.full_name ||
+            verified.user_metadata?.name ||
+            verified.email;
+        if (verified.id !== user.id || typeof label !== "string") throw Error();
+        if (rev === revision.current) setName(label);
+      } catch {
+        if (rev === revision.current) setName("");
+      }
+    }
+    const events = ["pageshow", "focus", "storage"];
+    for (const event of events) window.addEventListener(event, sync);
+    sync();
+    let dispose: (() => void) | undefined,
+      alive = true;
+    if (document.cookie.includes("nf_jwt="))
+      sdk().then((s) => {
+        if (alive)
+          dispose = s.onAuthChange((event) => {
+            if (event === "logout") {
+              window.dispatchEvent(new Event("website-session-ended"));
+              revision.current++;
+              setName("");
+            } else sync();
+          });
+      });
+    return () => {
+      alive = false;
+      revision.current++;
+      dispose?.();
+      for (const event of events) window.removeEventListener(event, sync);
+    };
+  }, [busy]);
+  async function logout() {
+    setBusy(true);
+    setStatus("");
+    window.dispatchEvent(new Event("website-session-ended"));
+    try {
+      await (await sdk()).logout();
+      setName("");
+      document.querySelector<HTMLElement>('nav a[href="/"]')?.focus();
+    } catch {
+      setStatus("Sign out did not finish. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div id="account-banner" className="account-banner" hidden={!name}>
+      <div className="wrap account-bar">
+        <span id="account-identity">{name && "Signed in as " + name}</span>
+        <button
+          id="account-logout"
+          disabled={busy}
+          type="button"
+          onClick={logout}
+        >
+          Log out
+        </button>
+        <span id="account-status" role="status">
+          {status}
+        </span>
+      </div>
+    </div>
+  );
+}
+export function Account({ reset = false }: { reset?: boolean }) {
+  const [allowed, setAllowed] = useState(false),
+    [busy, setBusy] = useState(false),
+    [notice, say] = useState(""),
+    [feedback, tell] = useState("");
+  const [mode, setMode] = useState<"invite" | "recovery" | null>(null);
+  const callback =
+    useRef<Awaited<ReturnType<typeof processAccountCallback>>>(null);
+  const booted = useRef(false);
+  useEffect(() => {
+    if (booted.current) return;
+    booted.current = true;
+    if (location.hash === "#forgot-password")
+      document.querySelector("details")?.setAttribute("open", "");
+    if (!allowedAccountPage(location.href)) {
+      say(
+        "Preview only. Website account changes and sign-in are disabled here.",
+      );
+      return;
+    }
+    setAllowed(true);
+    async function start() {
+      if (!location.hash || location.hash === "#forgot-password") {
+        if (reset) say("Open your recovery link to choose a new password.");
+        return;
+      }
+      const result = await processAccountCallback(await sdk(), location.href);
+      callback.current = result;
+      if (result?.type === "invite" && result.token) setMode("invite");
+      else if (result?.type === "recovery" && result.user) setMode("recovery");
+      else if (result?.user) location.replace("/");
+      else if (reset)
+        say("Open a fresh recovery link to choose a new password.");
+    }
+    start().catch(() =>
+      say(
+        "The account link could not be verified. Open a fresh recovery or invitation link.",
+      ),
+    );
+  }, [reset]);
+  function submit(action: "signin" | "recovery" | "password") {
+    return async (e: FormEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      if (busy || !allowed || !allowedAccountPage(location.href)) return;
+      const form = e.currentTarget,
+        data = new FormData(form),
+        password = String(data.get("password")),
+        email = String(data.get("email")).trim();
+      setBusy(true);
+      try {
+        const client = await sdk();
+        if (action === "signin") {
+          await client.login(email, password);
+          form.reset();
+          location.replace("/");
+        } else if (action === "recovery") {
+          await requestAccountRecovery(client, email, location.href);
+          tell(
+            "If this account exists, a recovery email was requested. Check your inbox and the instructions below; allow 15 minutes before another request.",
+          );
+        } else {
+          if (password !== data.get("passwordConfirm")) {
+            say("Those passwords do not match. Please try again.");
+            return;
+          }
+          await completeAccountPassword(client, callback.current, password);
+          form.reset();
+          callback.current = null;
+          setMode(null);
+          say("Your password has been saved. You can now sign in.");
+        }
+      } catch (error) {
+        (action === "recovery" ? tell : say)(
+          accountFailureMessage(error, action),
+        );
+      } finally {
+        setBusy(false);
+      }
+    };
+  }
+  const disabled = !allowed || busy;
+  return (
+    <main id="main">
+      <section className="paper block upload-workspace">
+        <div className="wrap" data-account-page={reset ? "reset" : "signin"}>
+          <div className="upload-tools">
+            <h1>{reset ? "Reset Password" : "Sign In"}</h1>
+          </div>
+          <p
+            className="account-notice"
+            id="upload-notice"
+            role="status"
+            aria-live="polite"
+          >
+            {notice}
+          </p>
+          {!mode && !reset && (
+            <>
+              <form
+                method="post"
+                id="upload-signin"
+                className="upload-auth"
+                onSubmit={submit("signin")}
+              >
+                <label>
+                  Email
+                  <input
+                    disabled={disabled}
+                    type="email"
+                    name="email"
+                    autoComplete="username"
+                    required
+                  />
+                </label>
+                <label>
+                  Password
+                  <input
+                    disabled={disabled}
+                    type="password"
+                    name="password"
+                    autoComplete="current-password"
+                    required
+                  />
+                </label>
+                <button disabled={disabled} className="button" type="submit">
+                  Sign in
+                </button>
+              </form>
+              <details className="upload-auth" id="upload-recovery-help">
+                <summary id="forgot-password">Forgot password?</summary>
+                <form
+                  method="post"
+                  id="upload-recovery"
+                  onSubmit={submit("recovery")}
+                >
+                  <label>
+                    Account email
+                    <input
+                      disabled={disabled}
+                      name="email"
+                      type="email"
+                      autoComplete="username"
+                      required
+                    />
+                  </label>
+                  <button className="button" disabled={disabled} type="submit">
+                    Send reset email
+                  </button>
+                  <p id="upload-recovery-status" role="status">
+                    {feedback}
+                  </p>
+                </form>
+                <p className="upload-hint">
+                  Open the fresh recovery link in your email to choose a new
+                  password. Recovery emails are limited to one every 15 minutes.
+                  Do not share the link or token.
+                </p>
+              </details>
+            </>
+          )}
+          {!mode && reset && (
+            <p id="reset-request-link">
+              <a href="/sign-in/#forgot-password">
+                Request a fresh recovery link
+              </a>
+            </p>
+          )}
+          {mode && (
+            <form
+              method="post"
+              id="upload-invite"
+              className="upload-auth"
+              onSubmit={submit("password")}
+            >
+              <h2>
+                {mode === "invite"
+                  ? "Make yourself at home"
+                  : "Choose a new password"}
+              </h2>
+              <p>
+                {mode === "invite"
+                  ? "Choose a password to accept your invitation."
+                  : "Save your new password before returning to sign in."}
+              </p>
+              <label>
+                New password
+                <input
+                  type="password"
+                  name="password"
+                  autoComplete="new-password"
+                  minLength={12}
+                  required
+                />
+              </label>
+              <label>
+                Confirm new password
+                <input
+                  type="password"
+                  name="passwordConfirm"
+                  autoComplete="new-password"
+                  minLength={12}
+                  required
+                />
+              </label>
+              <button className="button" disabled={disabled} type="submit">
+                {mode === "invite" ? "Accept invitation" : "Save new password"}
+              </button>
+            </form>
+          )}
+          {reset && (
+            <p>
+              <a href="/sign-in/">Back to sign in</a>
+            </p>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}

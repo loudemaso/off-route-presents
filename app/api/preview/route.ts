@@ -1,6 +1,13 @@
 import { getDeployStore } from "@netlify/blobs";
 import clean from "sanitize-html";
-import { base, labels, rich, limit, type Key, type State } from "../../fields";
+import {
+  base,
+  validKey,
+  rich,
+  limit,
+  type Key,
+  type State,
+} from "../../fields";
 import { randomUUID } from "node:crypto";
 
 type Row = State & { owner: string; editor: string };
@@ -152,7 +159,7 @@ export async function POST(req: Request) {
   if (b.action === "reset") {
     row.edits = {};
     row.locks = { ...base.locks };
-  } else if (typeof key !== "string" || !Object.hasOwn(labels, key))
+  } else if (typeof key !== "string" || !validKey(key))
     return reply({ error: "Unknown field" }, 400);
   else if (b.action === "lock" && typeof b.locked === "boolean")
     row.locks[key] = b.locked;
