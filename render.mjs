@@ -1,10 +1,10 @@
+import { compareArtists, homepagePhoto, stage, postOrder, dateParts, eventPast, eventTime, venueZone, eventOrder, ticketLabel } from "./catalog-rules.mjs";
 import { cardPath } from "./share-card.mjs";
 import { SITE_ORIGIN, CONTENT_ORIGIN } from "./shared-catalog.mjs";
 import { galleryItems, galleryGrid, gallerySection } from "./gallery.mjs";
 import { imageTag } from "./images.mjs";
 
 const wordmark = "/Resources/Brand/off-route-white-wordmark.png";
-const stage = "/Resources/Placeholders/forest-dance-floor.webp";
 const email = "brie@offroutepresents.com";
 const instagram = (variant = "icon") =>
   `<a class="instagram" href="https://www.instagram.com/offroutepresents/" aria-label="${variant === "contact" ? "Or send us a DM on Instagram @offroutepresents" : "Off Route Presents on Instagram"}">
@@ -186,46 +186,17 @@ export function errorPage(status, version) {
 const heading = (title, summary, back) =>
   `<section class="intro"><div class="wrap">${back ? `<a class="back" href="/${back}/">All ${back}</a>` : ""}<h1>${title}</h1>${summary ? `<p>${summary}</p>` : ""}</div></section>`;
 const detail = (kind, item) => "/" + kind + "/" + item.slug + "/";
-const dateFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Denver",
-  dateStyle: "full",
-});
-const timeFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Denver",
-  timeStyle: "short",
-});
-const dayFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Denver",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-const asDate = (value) =>
-  new Date(value.length === 10 ? value + "T12:00:00-07:00" : value);
-
-const dateTag = (value) =>
-  value
-    ? '<time datetime="' +
-      asDate(value).toISOString() +
-      '">' +
-      dateFormat.format(asDate(value)) +
-      "</time>"
-    : "";
+function dateTag(value, show) {
+  if (!value) return "";
+  const {iso,full} = dateParts(value,show && venueZone(show));
+  return '<time datetime="' + iso + '">' + full + '</time>';
+}
 const photoTag = (item, options) =>
   imageTag(item.alt ? item : { ...item, alt: item.name }, options);
-const shortMonth = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Denver",
-  month: "short",
-});
-const weekday = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Denver",
-  weekday: "short",
-});
-function billDate(value) {
-  if (!value) return "";
-  const date = asDate(value);
-  const [year, , day] = dayFormat.format(date).split("-");
-  return `<time datetime="${date.toISOString()}"><span>${weekday.format(date)}, ${shortMonth.format(date)}</span> <strong>${day}</strong> <span>${year}</span></time>`;
+function billDate(show) {
+  if (!show.start) return "";
+  const {iso,short,day,year} = dateParts(show.start,venueZone(show));
+  return '<time datetime="' + iso + '"><span>' + short + '</span> <strong>' + day + '</strong> <span>' + year + '</span></time>';
 }
 const sectionHead = (label) =>
   `<div class="section-head"><h2>${label}</h2><a class="rule-link" href="${pageURL(label)}">All ${label.toLowerCase()}</a></div>`;
@@ -261,29 +232,6 @@ export function parseRoute(path) {
   return match ? { path: normalized, kind: match[1], slug: match[2] } : null;
 }
 
-// Older published snapshots omit order entirely. Keep their initial Notion
-// priorities until each is next synced. Explicit null always means unranked.
-const legacyArtistOrder = new Map([
-  ["manic-focus", 10],
-  ["lucid-vision", 20],
-  ["buttonz", 30],
-  ["butl3r", 40],
-  ["doses", 50],
-  ["acorns", 60],
-]);
-function artistOrder(artist) {
-  const value = Object.hasOwn(artist, "order") ? artist.order : legacyArtistOrder.get(artist.slug);
-  return value ?? Infinity;
-}
-
-function homepagePhoto(content) {
-  // Hide from Gallery only controls the archive. Stable fallback for older feeds.
-  return (content.gallery || [])
-    .filter(item => item.homepageBanner && item.image && !item.video)
-    .sort((a, b) => a.id.localeCompare(b.id))[0] ??
-    { image: stage, alt: "A crowd under amber lights at an outdoor electronic show" };
-}
-
 export function renderPage(path, content, cssVersion, now = new Date()) {
   const route = parseRoute(path);
   if (!route) return null;
@@ -307,15 +255,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
     ? content[route.kind].find((item) => item.slug === route.slug)
     : null;
   if (route.slug && !item) return null;
-  const today = dayFormat.format(now);
-  const eventOrder = (a, b) =>
-    (a.start ? 0 : 1) - (b.start ? 0 : 1) ||
-    (a.start && b.start ? asDate(a.start) - asDate(b.start) : 0) ||
-    a.name.localeCompare(b.name);
-  const postOrder = (a, b) =>
-    asDate(b.date) - asDate(a.date) || a.slug.localeCompare(b.slug);
-  const isPast = (show) =>
-    show.start && dayFormat.format(asDate(show.start)) < today;
+  const isPast = (show) => eventPast(show,now);
   const upcoming = () => events.filter((e) => !isPast(e)).sort(eventOrder);
   const past = () => events.filter(isPast).sort(eventOrder).reverse();
   const lineup = (show) =>
@@ -325,32 +265,20 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       .map((a) => linkItem("artists", a))
       .join(" · ");
   function ticketLink(show) {
-    if (!show.ticket || isPast(show)) return "";
-    switch (show.ticketStatus?.trim().toLowerCase()) {
-      case "sold out":
-      case "cancelled":
-      case "canceled":
-      case "postponed":
-        return "";
-      case "coming soon":
-      case "free":
-        return button("Event information", show.ticket);
-      default:
-        return button("Get tickets", show.ticket);
-    }
+    const label = ticketLabel(show, now);
+    return label ? button(label, show.ticket) : "";
   }
   function showCard(show, level = 3, statusInDetails = false) {
     const href = detail("events", show);
     const artists = lineup(show);
     const venue = location(show);
-    const time =
-      show.start?.length > 10 ? timeFormat.format(asDate(show.start)) : "";
+    const time = eventTime(show);
     const ticketAction = ticketLink(show);
     const status = !isPast(show) && show.ticketStatus;
     const details = [venue, time, statusInDetails ? status : ""].filter(Boolean);
     return `<article class="show-tile${show.image ? "" : " no-cover"}">
       ${show.image ? `<a class="flyer-link" href="${href}">${photoTag(show, { sizes: "(max-width:700px) 30vw, 144px" })}</a>` : ""}
-      ${billDate(show.start)}
+      ${billDate(show)}
       <div class="show-copy">
         <h${level}>${linkItem("events", show)}</h${level}>
         ${artists ? `<p class="bill">${artists}</p>` : ""}
@@ -377,9 +305,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
       ${p.summary ? `<p>${p.summary}</p>` : ""}
       <a class="rule-link" href="${detail("posts", p)}">Read the story</a></div></article>`;
   }
-  const roster = () => artists.toSorted((a, b) =>
-    artistOrder(a) - artistOrder(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id)
-  );
+  const roster = () => artists.toSorted(compareArtists);
   const cards = (items, render, level = 3) =>
     items.map((item) => render(item, level)).join("");
   const newDates = "<p>New dates coming soon.</p>";
@@ -460,11 +386,10 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
     const show = item;
     const facts = [
       ["Venue", location(show)],
-      ["Doors", show.doors && timeFormat.format(asDate(show.doors))],
+      ["Doors", show.doors && eventTime(show, show.doors)],
       [
         "Music",
-        show.start?.length > 10 &&
-          timeFormat.format(asDate(show.start)) + " Mountain Time",
+        eventTime(show),
       ],
       ["Age", show.age],
       ["Price", show.price],
@@ -487,7 +412,7 @@ export function renderPage(path, content, cssVersion, now = new Date()) {
             "</div>"
           : "") +
         "<div>" +
-        (show.start ? "<h2>" + dateTag(show.start) + "</h2>" : "") +
+        (show.start ? "<h2>" + dateTag(show.start, show) + "</h2>" : "") +
         '<dl class="facts">' +
         facts
           .filter(([, v]) => v)

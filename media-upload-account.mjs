@@ -6,6 +6,8 @@ export function allowedAccountPage(href) {
     const url = new URL(href);
     return (
       [
+        "https://www.offroutepresents.com/sign-in/",
+        "https://www.offroutepresents.com/reset-password/",
         ACCOUNT_CALLBACK,
         ACCOUNT_CALLBACK.replace("/reset-password/", "/sign-in/"),
         "https://feature-gallery--off-route-presents.netlify.app/reset-password/",
@@ -70,7 +72,7 @@ export function accountFailureMessage(error, action) {
 export function accountLandingTarget(href) {
   let url;
   try { url = new URL(href); } catch { return null; }
-  if (url.origin !== new URL(ACCOUNT_CALLBACK).origin || url.pathname !== "/" || url.username || url.password) return null;
+  if (![new URL(ACCOUNT_CALLBACK).origin,"https://www.offroutepresents.com"].includes(url.origin) || url.pathname !== "/" || url.username || url.password) return null;
   const hash = new URLSearchParams(url.hash.slice(1));
   const password = hash.has("recovery_token") || hash.has("invite_token");
   const account = hash.has("confirmation_token") || hash.has("email_change_token") || hash.has("access_token");

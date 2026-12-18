@@ -21,6 +21,10 @@ export async function websiteUser(_context, request, fetchImpl = fetch) {
     if (!response.ok) return null;
     const user = await response.json();
     if (typeof user?.id !== "string" || !user.id || user.id !== claims.sub) return null;
-    return { id: user.id, expiresAt: new Date(claims.exp * 1000) };
+    return { id: user.id,
+      email: typeof user.email === "string" ? user.email.toLowerCase() : "",
+      confirmed: Boolean(user.confirmed_at || user.email_confirmed_at),
+      roles: Array.isArray(user.app_metadata?.roles) ? user.app_metadata.roles : [],
+      expiresAt: new Date(claims.exp * 1000) };
   } catch { return null; }
 }
