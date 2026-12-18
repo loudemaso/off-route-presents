@@ -7,7 +7,8 @@ import {
   useLayoutEffect,
   useState,
 } from "react";
-import { type Key, base, content } from "../fields";
+import type { Key } from "../fields";
+import { widgetCopy } from "../widget-copy";
 import { createFieldStore, type Controls } from "./field-store";
 export const FieldContext = createContext<ReturnType<
   typeof createFieldStore
@@ -26,9 +27,12 @@ export function useControls(key: Key) {
     () => null,
   );
 }
-export function useField(key: Key) {
+export function useField(key: keyof typeof widgetCopy) {
   const ctx = useControls(key);
-  return { editing: !!ctx?.editing, value: content(ctx?.state ?? base, key) };
+  return {
+    editing: !!ctx?.editing,
+    value: ctx?.state.edits[key] ?? ctx?.state.defaults[key] ?? widgetCopy[key],
+  };
 }
 export function usePublishControls(
   store: ReturnType<typeof createFieldStore>,

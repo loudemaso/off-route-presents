@@ -1,5 +1,5 @@
 "use client";
-import { Editable, useField } from "./editor";
+import { Editable, useField } from "./field-slot";
 import { useState } from "react";
 // Never register a Netlify form or collect addresses on this branch.
 export default function Newsletter() {

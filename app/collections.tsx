@@ -1,6 +1,6 @@
 import { type Catalog, roster, past, eventOrder, postOrder } from "./catalog";
 import { ArtistCard, PostCard, EventCard } from "./cards";
-import { Editable } from "./editor";
+import { Editable } from "./site-field";
 export function Events({ c }: { c: Catalog }) {
   const upcoming = c.events.filter((e) => !past(e)).sort(eventOrder),
     archive = c.events

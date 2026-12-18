@@ -1,7 +1,7 @@
 import { people } from "./fields";
 import { contentService } from "./content/service";
 const portrait = contentService.component("homepage.founder").keys;
-import { Editable } from "./editor";
+import { Editable } from "./site-field";
 export function Portrait() {
   return (
     <figure className="instant-print">

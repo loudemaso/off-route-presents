@@ -5,10 +5,11 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 if (process.env.NETLIFY || process.env.CONTEXT === "production")
   throw Error("Local development only");
-const db = new NetlifyDB({ directory: ".netlify/local-fields" });
+const root = process.env.LAB_TEST_ROOT ?? ".netlify";
+const db = new NetlifyDB({ directory: root + "/local-fields" });
 const token = crypto.randomUUID();
 const blobs = new BlobsServer({
-  directory: ".netlify/local-preview-images",
+  directory: root + "/local-preview-images",
   token,
   logger: () => {},
 });

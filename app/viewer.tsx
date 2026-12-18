@@ -1,7 +1,7 @@
 "use client";
 import { type CSSProperties, useRef, useState } from "react";
 import type { Media } from "./catalog";
-import { Editable, useField } from "./editor";
+import { Editable, useField } from "./field-slot";
 import { Photo } from "./ui";
 type Tile = Pick<
   Media,

@@ -454,14 +454,22 @@ test("show dates, doors, tickets and archive use the venue clock", async () => {
 
 test("Postgres keeps all declared fields, overrides and locks across separate reads", async () => {
   const { fields } = await import("./app/fields.ts");
-  const { id, token, editor } = await call({ action: "create" });
+  const {
+    id,
+    token,
+    editor,
+    state: registered,
+  } = await call({ action: "create" });
   const edits = {};
   for (const [key, field] of Object.entries(fields)) {
     const value =
       field.kind === "link"
         ? JSON.stringify({ text: "Learn more", url: "/events/" })
         : field.kind === "picture"
-          ? JSON.stringify({ ...JSON.parse(field.value), alt: "New alt text" })
+          ? JSON.stringify({
+              ...JSON.parse(registered.defaults[key]),
+              alt: "New alt text",
+            })
           : field.rich
             ? `<p>New ${key}</p>`
             : "New " + key;
@@ -479,7 +487,7 @@ test("Postgres keeps all declared fields, overrides and locks across separate re
     token: editor,
     action: "save",
     key,
-    value: fields[key].value,
+    value: registered.defaults[key],
   });
   delete edits[key];
   const seen = await call({ id, token: editor, action: "read" });
@@ -583,7 +591,8 @@ test("catalog and React properties agree without a workspace or any CMS writes",
   for (const key of fieldKeys) {
     const def = fields[key];
     assert.equal(instances[def.instance].keys[def.property], key);
-    assert.equal(content(state, key), def.value);
+    assert.ok(state.defaults[key]?.length, key);
+    assert.equal(content(state, key), state.defaults[key]);
     assert.equal(def.source, "static");
   }
   assert.equal(state.defaults["events.card.tickets"], undefined);
@@ -737,4 +746,51 @@ test("image bytes are private, reusable on metadata edits and absent from page r
   assert.ok(JSON.stringify(patch).length < 256);
   await call({ ...save, value: read.state.defaults[key] });
   await call(request, 404);
+});
+
+test("visitor bundles omit editing code and unrelated defaults within a gzip budget", async () => {
+  const { gzipSync } = await import("node:zlib");
+  for (const page of ["/", "/gallery/", "/contact/"]) {
+    const html = await (await fetch(origin + page)).text();
+    const urls = new Set(
+      Array.from(
+        html.matchAll(/<script[^>]+src="([^"]+\.js[^"]*)"/g),
+        (m) => m[1],
+      ),
+    );
+    assert.ok(urls.size >= 3);
+    let size = 0;
+    for (const url of urls) {
+      assert.ok(url.startsWith("/_next/static/"));
+      const response = await fetch(origin + url);
+      assert.equal(response.status, 200);
+      const js = await response.text();
+      assert.ok(
+        !/Save preview|Editor permissions|ProseMirror|the founder of Off Route|collective\.jacob\.management|Choose photo/.test(
+          js,
+        ),
+        url,
+      );
+      size += gzipSync(js).length;
+    }
+    console.log(
+      page,
+      size,
+      "gzip bytes including framework and legacy polyfills",
+    );
+    assert.ok(size < 205 * 1024, page);
+    if (page !== "/")
+      assert.doesNotMatch(
+        html,
+        /the founder of Off Route|collective\.jacob\.management/,
+      );
+  }
+  const asset = await fetch(origin + "/Resources/Brand/lou-demaso.webp");
+  assert.equal(asset.status, 200);
+  assert.match(asset.headers.get("cache-control"), /public, max-age=3600/);
+  const scoped = await call({
+    action: "catalog",
+    keys: ["gallery.hero.title", "footer.brand.tagline"],
+  });
+  assert.ok(Buffer.byteLength(JSON.stringify(scoped)) < 1024);
 });

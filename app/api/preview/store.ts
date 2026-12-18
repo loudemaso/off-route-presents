@@ -1,4 +1,6 @@
-import { getDatabase, type DatabaseConnection } from "@netlify/database";
+import { sqlClient } from "../../content/database.ts";
+export { disconnect } from "../../content/database.ts";
+
 import { externalize } from "../../content/media.ts";
 import { createHash, randomUUID } from "node:crypto";
 import {
@@ -9,25 +11,6 @@ import {
   type State,
   type Key,
 } from "../../fields.ts";
-
-// Never use a deploy ID as the data key. Netlify selects the database branch.
-
-let database: DatabaseConnection | undefined;
-export async function disconnect() {
-  const current = database;
-  database = undefined;
-  await current?.pool.end();
-}
-function sqlClient() {
-  if (
-    !process.env.LAB_DEPLOY ||
-    process.env.CONTEXT === "production" ||
-    (process.env.LAB_DEPLOY === "local" && process.env.NETLIFY)
-  )
-    throw Error("Preview only");
-  database ??= getDatabase();
-  return database.sql;
-}
 
 const digest = (token: string) =>
   createHash("sha256").update(token).digest("hex");

@@ -1,5 +1,5 @@
 "use client";
-import { Editable } from "./editor";
+import { Editable } from "./field-slot";
 export default function ErrorPage() {
   return (
     <main id="main">
@@ -9,7 +9,7 @@ export default function ErrorPage() {
           <p>
             <Editable field="error.hero.body" />
           </p>
-          <Editable className="button" field="error.hero.link" />
+          <Editable className="button" kind="link" field="error.hero.link" />
         </div>
       </section>
     </main>

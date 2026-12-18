@@ -82,23 +82,31 @@ Only site-owned properties enter this registry. Use the CMS components directly 
 ## Boundaries
 
 - A new profile creates its own workspace with a random admin credential and a derived editor credential on the first save, lock change or explicit invitation. Browsing needs no new stored records. Saving the default value removes the override. Role names are simulations behind Netlify preview protection. No real website users are signed in or changed. Admin access is local to that browser profile. The restricted link contains only its editor credential in the fragment, which is removed on use.
-- The Next.js server reads the existing versioned public catalog on request. Template copy and local brand assets come from this branch. Navigation, listings, details, gallery, account screens, receipt, metadata and the sitemap use React or Next.js routes. Newsletter validation and completion run locally without submitting an address.
+- The Next.js server reads the existing versioned public catalog through a short-lived server cache. Template copy and local brand assets come from this branch. Navigation, listings, details, gallery, account screens, receipt, metadata and the sitemap use React or Next.js routes. Newsletter validation and completion run locally without submitting an address.
 - Saves use the preview database described below. No live CMS mutations, form registration, or production functions are needed. The build refuses production and unrelated Netlify branches. The isolated functions directory excludes the original site handlers.
 - For production, replace the workspace credentials with verified Identity-based roles, use a shared production workspace with server-rendered reads, and review the production publishing, image, form, Identity and upload handlers separately. Keep server-side authorization and validation on every update.
 
 ## Content service
 
-Use [contentService](app/content/service.ts) from server code. Bind a React component by stable identity, for example `contentService.component("collective.lou").keys.bio`. The homepage renders each `PersonCard` using just its `contentId`. The published provider reads the existing Notion publication feed through `contentService.published()`. It has no write path. The preview provider authorizes, validates, resolves and saves registered Fields. The HTTP route applies request limits and converts storage failures into a retryable error.
+Use [contentService](app/content/service.ts) from server code. Bind a React component by stable identity, for example `contentService.component("collective.lou").keys.bio`. The homepage renders each `PersonCard` using just its `contentId`. The published provider reads the existing Notion publication feed through `contentService.published("events", slug)`. It has no write path. The preview provider authorizes, validates, resolves and saves registered Fields. The HTTP route applies request limits and converts storage failures into a retryable error.
 
 The [Field store](app/content/field-store.ts) subscribes to individual keys with React's useSyncExternalStore. A page requests its mounted keys including the shared footer. Edit adds the toolbar's hidden Fields. New subscribers refresh the selection of keys. The workspace, input draft, selection, interaction isolation and media loading each have separate modules under `app/content`.
 
 Single saves and permission changes return one patch with its revision, Field value override and applicable locks. The client merges it, clears removed overrides and reloads the current page if another revision intervened. A workspace reset returns a fresh scoped snapshot. Existing clients should reload once when switching to the patch protocol. Normal saves are last-write-wins in server commit order. The revision guard protects concurrent changes to sibling Fields, locks and reset operations. It does not ask editors to resolve conflicts.
 
+## Visitor and editor loading
+
+The server supplies each rendered Field with its display options and fallback value. The visitor client reads only mounted Fields, renders saved workspace edits and provides the profile and entry controls. Opening Edit or following a valid editor invitation loads the editing controller, registry, permissions and save tools. Rich text remains a separate on-demand import. The registry owns shared labels, multiline inputs, placement, upload labels, transparency, credit and picture treatment. Keep site-specific markup in the display renderer.
+
+The read-only Notion provider accepts a page and optional detail slug. It preserves linked cards, lineups, hidden detail photos and banner eligibility. Each warm server process shares a single in-flight refresh, checks the public snapshot after 30 seconds on demand and drops affected cached results when it detects changes. The bounded cache holds up to 64 page results. Home selections use the current venue clock. Failed refreshes surface the existing error screen and retry on the next request. The current publishing endpoint only supports a full public snapshot, so cold starts and refreshes still download it. No private workspace data enters this cache.
+
 ## Preview media
 
 The named Netlify Blobs store `off-route-react-refactor-images-v1` persists across branch deploys. This name is reserved for the React preview. Objects use a workspace ID and SHA-256 digest. Reads require an authorized workspace and a reference matching the current Field. The browser obtains an image through a private POST and revokes its temporary object URL when it changes or unmounts. No credentials go into image URLs. Original bundled images remain in the project.
 
-On opening a saved workspace the client requests bounded transfers for older inline images, including historical versions. The service checks each object's bytes before replacing matching inline values. A failure leaves the unconverted source intact for retry. Closed workspaces remain untouched until reopened. Only storage representation changes. Revision, locks, metadata and history entries are preserved. Content-addressed uploads can be retried. Old files are retained for history, and failed writes can leave unreferenced objects. There is no automatic deletion.
+On opening a saved workspace the client requests bounded transfers for older inline images, including historical versions. The service checks each object's bytes before replacing matching inline values. A failure leaves the unconverted source intact for retry. Closed workspaces remain untouched until reopened. Only storage representation changes. Revision, locks, metadata and history entries are preserved. Content-addressed uploads can be retried. The browser caches bundled public resources for an hour. Workspace image responses remain private and uncached.
+
+On an owner visit, the server scans at most once a day per workspace. Each upload reserves its digest in PostgreSQL before writing bytes. Old objects first discovered during a scan and retried writes receive a fresh 30-day protection period. After that, a scan can remove up to 12 objects with no reference in the current Fields, registered defaults or any history entry. The database claims each candidate for one hour to exclude concurrent uploads. A subsequent owner visit retries interrupted cleanup. Editors cannot trigger cleanup or choose objects. No job runs for a closed workspace.
 
 ## How Fields persist
 
@@ -119,3 +127,10 @@ Use Node 24 and npm ci. Run npm run build and npm start, then npm test in anothe
 ## Publication feedback on this branch
 
 [Publishing and migration notes](MIGRATION.md) list all ten deployed functions, the write paths, schema setup and remaining release work. This branch excludes the production handlers and provides an isolated test suite. Run `npm run test:publisher` for the publishing checks without a running server or credentials.
+
+
+## Automated preview checks
+
+Use Node 24, Python 3.12 and npm ci. Install the Python browser driver with `python -m pip install playwright==1.62.0` and `python -m playwright install chromium`. Run `npm run verify:preview` on a clean checkout. The React preview workflow uses the same command on branch pushes and pull requests.
+
+The checks cover registration drift, independent stored defaults, migration replay, image retention and recovery, publication refresh, server permissions, last-write-wins, visitor JavaScript and response sizes, and desktop and touch editing. Browser checks use local Chromium, a synthetic catalog and disposable storage on port 3144. The size check includes the framework and legacy polyfills in the 205 KiB compressed script limit. No hosted credentials are needed.

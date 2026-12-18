@@ -10,7 +10,7 @@ async function find({ params }: Props) {
     !slugOK.test(slug)
   )
     notFound();
-  const c = await catalog();
+  const c = await catalog(section, slug);
   const lookup = <T extends { slug: string }>(rows: T[]) =>
     rows.find((x) => x.slug === slug) ?? notFound();
   switch (section) {

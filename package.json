@@ -12,8 +12,10 @@
     "build": "next build --webpack",
     "start": "node scripts/local-fields.mjs start",
     "check": "tsc --noEmit",
-    "test": "node --test lab-tests.mjs publication-tests.mjs",
-    "test:publisher": "node --test publication-tests.mjs"
+    "test": "node --test lab-tests.mjs publication-tests.mjs scripts/test-architecture.mjs",
+    "test:publisher": "node --test publication-tests.mjs",
+    "test:preview": "bash scripts/preview-checks.sh",
+    "verify:preview": "node scripts/register-components.mjs --check && npm run check && npm run test:migration && npm run test:content && npm run build && npm run test:preview"
   },
   "dependencies": {
     "@netlify/blobs": "10.7.13",

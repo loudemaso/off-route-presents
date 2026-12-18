@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
-import { request, type Session } from "./client";
+import { request, type Session } from "./transport";
 import type { Key } from "../fields";
 export const MediaContext = createContext<Session | null | undefined>(null);
 // Never expose a workspace token in a URL or share authenticated media via a CDN.

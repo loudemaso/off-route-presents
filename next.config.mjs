@@ -7,7 +7,9 @@ if (
   (NETLIFY &&
     (BRANCH !== "react-refactor" || CONTEXT !== "branch-deploy" || !DEPLOY_ID))
 ) {
-  throw Error("Preview only. Build this on the react-refactor branch or locally.");
+  throw Error(
+    "Preview only. Build this on the react-refactor branch or locally.",
+  );
 }
 mkdirSync("public", { recursive: true });
 for (const file of [
@@ -44,6 +46,15 @@ export default {
   env: { LAB_DEPLOY: NETLIFY ? DEPLOY_ID : "local" },
   async headers() {
     return [
+      {
+        source: "/Resources/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=3600, must-revalidate",
+          },
+        ],
+      },
       {
         source: "/:path*",
         headers: [

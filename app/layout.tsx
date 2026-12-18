@@ -1,6 +1,7 @@
 import "./lab.css";
 import { contentService } from "./content/service";
-import Editor, { Editable } from "./editor";
+import Editor from "./site-frame";
+import { Editable } from "./site-field";
 import { AccountProvider } from "./identity";
 import Header from "./header";
 export const viewport = { themeColor: "#10241c" };

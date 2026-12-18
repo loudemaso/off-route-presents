@@ -1,7 +1,7 @@
 import { instances, type InstanceId } from "../fields.ts";
 import { publishedContent } from "./published.ts";
 import clean from "sanitize-html";
-import { externalize, imageResponse } from "./media.ts";
+import { externalize, imageResponse, maintainImages } from "./media.ts";
 import {
   compoundValue,
   fieldKeys,
@@ -49,7 +49,7 @@ async function validated(
       return null;
     return value;
   }
-  if (k === "footer.brand.tagline") return v.trim().replace(/\r\n?/g, "\n");
+  if (fields[k].multiline) return v.trim().replace(/\r\n?/g, "\n");
   if (!fields[k].rich) return v.trim().replace(/[\r\n]+/g, " ");
   const html = clean(v, {
     allowedTags: ["p", "strong", "em", "b", "i", "u", "s", "br", "a"],
@@ -85,6 +85,7 @@ async function preview(b: Record<string, unknown>) {
       "reset",
       "media",
       "migrate",
+      "maintain",
     ].includes(String(b.action))
   )
     return reply({ error: "Unknown operation" }, 400);
@@ -101,7 +102,11 @@ async function preview(b: Record<string, unknown>) {
   const single =
     b.action === "save" || b.action === "lock" || b.action === "media";
   if (single && !validKey(b.key)) return reply({ error: "Unknown field" }, 400);
-  const selected = single ? [b.key as Key] : b.action === "migrate" ? [] : keys;
+  const selected = single
+    ? [b.key as Key]
+    : b.action === "migrate" || b.action === "maintain"
+      ? []
+      : keys;
   // Replay only the requested field operation against the latest row. A
   // concurrent lock or a write to another key must survive every retry.
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -122,6 +127,10 @@ async function preview(b: Record<string, unknown>) {
         state: row,
         ...(admin ? { editor: invitation(b.token) } : {}),
       });
+    if (b.action === "maintain")
+      return admin
+        ? reply({ removed: await maintainImages(b.id) })
+        : reply({ error: "Owner only" }, 403);
     if (b.action === "migrate") return reply(await migrateImages(b.id));
     const key = b.key as Key;
     if (b.action === "media") {

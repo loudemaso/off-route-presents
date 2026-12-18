@@ -75,6 +75,68 @@ try {
     src: photo.src,
   });
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  const { getStore } = await import("@netlify/blobs");
+  const assets = getStore({
+    name: "off-route-react-refactor-images-v1",
+    siteID: "local",
+    token,
+    apiURL: "http://127.0.0.1:" + port,
+    consistency: "strong",
+  });
+  const lost = "a".repeat(64),
+    active = "b".repeat(64),
+    retried = "c".repeat(64);
+  const { reserve } = await import("../app/content/lifecycle.ts");
+  const other = await api({ action: "create", keys: [] });
+  for (const hash of [lost, active, retried])
+    await assets.set(id + "-" + hash, "object");
+  await assets.set(other.id + "-" + lost, "unrelated");
+  const clean = { ...auth, action: "maintain" };
+  assert.equal(
+    (await contentService.preview({ ...clean, token: other.editor })).status,
+    403,
+  );
+  assert.equal(
+    (
+      await contentService.preview({
+        ...clean,
+        token: (await api({ ...auth, action: "read" })).editor,
+      })
+    ).status,
+    403,
+  );
+  assert.equal((await api(clean)).removed, 0);
+  assert.equal(await assets.get(id + "-" + lost), "object");
+  await db.query(
+    "UPDATE content_fields SET value=$1 WHERE workspace_id=$2 AND field_key=$3",
+    [JSON.stringify({ ...photo, src: "media:" + active }), id, key],
+  );
+  await db.query(
+    "UPDATE preview_media SET protect_until=now()-interval '1 minute' WHERE workspace_id=$1",
+    [id],
+  );
+  await db.query(
+    "UPDATE preview_media_scans SET scanned_at=now()-interval '2 days' WHERE workspace_id=$1",
+    [id],
+  );
+  await reserve(id, retried);
+  assert.equal((await api(clean)).removed, 1);
+  assert.equal(await assets.get(id + "-" + lost), null);
+  assert.equal(await assets.get(id + "-" + active), "object");
+  assert.equal(await assets.get(id + "-" + retried), "object");
+  assert.equal(await assets.get(other.id + "-" + lost), "unrelated");
+  assert.ok(
+    await assets.get(id + "-" + photo.src.slice(6), { type: "arrayBuffer" }),
+  );
+  await db.query(
+    "UPDATE preview_media SET claim=$1 WHERE workspace_id=$2 AND digest=$3",
+    [crypto.randomUUID(), id, retried],
+  );
+  await assert.rejects(reserve(id, retried), /maintenance/);
+  console.log(
+    "Passed private delivery, cleanup grace, active, historical, retry, in-flight and cross-workspace protections",
+  );
   console.log(
     "Passed verified transfer, outage recovery, history, idempotency, image bytes and permissions",
   );

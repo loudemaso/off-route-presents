@@ -1,4 +1,4 @@
-import { Editable } from "./editor";
+import { Editable } from "./site-field";
 import type { Key } from "./fields";
 import { eventTime } from "../catalog-rules.mjs";
 import { Fragment, type ReactNode } from "react";

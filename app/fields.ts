@@ -1,3 +1,4 @@
+import { widgetCopy } from "./widget-copy.ts";
 export const site = "off-route-presents/react-refactor";
 // Values use the existing per-Field text column. Compound values are validated
 // and committed together, with one lock per link or picture.
@@ -39,12 +40,32 @@ const picture = (filename: string, alt: string, credit = "") => ({
   max: pictureLimit,
   rich: false,
   kind: "picture" as const,
+  appearance: "portrait" as Appearance,
+  credit: true,
+  block: true,
 });
 const email = "brie@offroutepresents.com";
 const social = "https://www.instagram.com/offroutepresents/";
-const logo = picture("off-route-white-wordmark.png", "Off Route Presents");
+const logo = {
+  ...picture("off-route-white-wordmark.png", "Off Route Presents"),
+  appearance: "wordmark" as const,
+  block: false,
+  credit: false,
+  uploadLabel: "Choose logo",
+  transparent: true,
+};
 
+export type Appearance = "portrait" | "print" | "wordmark" | "heroWordmark";
 type Spec = {
+  appearance?: Appearance;
+  multiline?: boolean;
+  shared?: boolean;
+  more?: boolean;
+  credit?: boolean;
+  block?: boolean;
+  transparent?: boolean;
+  uploadLabel?: string;
+
   value: string;
   max: number;
   rich: boolean;
@@ -68,7 +89,12 @@ export function defineComponent<
   const T extends string,
   const Id extends Identifier,
   const P extends Record<string, Spec>,
->(type: T, id: Id, props: P) {
+>(
+  type: T,
+  id: Id,
+  props: P,
+  options: { shared?: boolean; more?: boolean } = {},
+) {
   if (!/^[a-z]+[.][a-z]+$/.test(id) || !/^[A-Z][A-Za-z]+$/.test(type))
     throw Error("Invalid component " + id);
   const keys = Object.fromEntries(
@@ -79,7 +105,7 @@ export function defineComponent<
   ) as {
     [N in keyof P & string]: PropertyKey<Id, N, P[N]>;
   };
-  return { type, id, props, keys, source: "static" as const };
+  return { type, id, props, keys, options, source: "static" as const };
 }
 
 // The slots and editor types belong to the card. Instances supply the content
@@ -115,7 +141,7 @@ export const components = [
     description: description(
       "Independent artist management, booking & live events in Denver, Colorado.",
     ),
-    logo: logo,
+    logo: { ...logo, appearance: "heroWordmark" },
   }),
   defineComponent("Story", "homepage.about", {
     title: title("About Off Route"),
@@ -128,20 +154,27 @@ export const components = [
     description: description(
       "Newsletter coming soon. Get updates on shows, artists, and what’s happening in Denver’s music scene.",
     ),
-    label: label("Email address"),
-    placeholder: label("Preview only"),
-    submit: label("Sign up"),
-    success: label("Preview only. No address was submitted.", 320),
+    label: label(widgetCopy["homepage.newsletter.label"]),
+    placeholder: label(widgetCopy["homepage.newsletter.placeholder"]),
+    submit: label(widgetCopy["homepage.newsletter.submit"]),
+    success: {
+      ...label(widgetCopy["homepage.newsletter.success"], 320),
+      more: true,
+    },
   }),
   defineComponent("Founder", "homepage.founder", {
     title: title("Meet the Founder"),
     body: formatted(
       "<p>Hi, I'm Brie, the founder of Off Route Presents. I'm an artist manager, booking agent, and event producer based in Denver. I've always loved connecting people, and music has been one of the most meaningful ways I've found to do that.</p>\n          <p>I started Off Route because I believe talented artists deserve opportunities to be heard, and that music has the power to bring people together in ways that go far beyond the dance floor. My goal is to open doors for artists, instill confidence in their abilities and create spaces where we can collaborate, learn from one another and lift each other up. I want people to discover new music, feel supported in pursuing their passions, and find their people along the way.</p>",
     ),
-    photo: picture(
-      "brie-founder-portrait.jpg",
-      "Brie, founder of Off Route Presents",
-    ),
+    photo: {
+      ...picture(
+        "brie-founder-portrait.jpg",
+        "Brie, founder of Off Route Presents",
+      ),
+      appearance: "print",
+      block: false,
+    },
     caption: label("Brie", 36),
   }),
   defineComponent("Story", "homepage.collective", {
@@ -165,11 +198,11 @@ export const components = [
   defineComponent("PageTitle", "events.hero", { title: title("Events") }),
   defineComponent("EventList", "events.upcoming", {
     title: title("Upcoming Events"),
-    empty: label("New dates coming soon."),
+    empty: { ...label("New dates coming soon."), more: true },
   }),
   defineComponent("EventList", "events.past", {
     title: title("Past Events"),
-    empty: label("Past shows coming soon."),
+    empty: { ...label("Past shows coming soon."), more: true },
   }),
   defineComponent("PageTitle", "artists.hero", { title: title("Artists") }),
   defineComponent("PageTitle", "posts.hero", { title: title("Posts") }),
@@ -239,88 +272,153 @@ export const components = [
       instagram: link("Instagram", "https://www.instagram.com/th3.butl3r/"),
     },
   ),
-  defineComponent("Footer", "global.footer", {
-    brandLogo: alias("footer.brand.logo", logo),
-    brandTagline: alias(
-      "footer.brand.tagline",
-      label("Follow the music.\nFind your people.", 250),
-    ),
-    contactTitle: alias("footer.contact.title", label("Contact Off Route")),
-    contactEmail: alias("footer.contact.email", link(email, "mailto:" + email)),
-    socialTitle: alias("footer.social.title", label("Follow Off Route")),
-    socialInstagram: alias(
-      "footer.social.instagram",
-      link("@offroutepresents", social),
-    ),
-  }),
-  defineComponent("ArtistDetail", "artists.detail", {
-    booking: link("Booking", "mailto:" + email),
-    back: link("All artists", "/artists/"),
-  }),
-  defineComponent("EventDetail", "events.detail", {
-    back: link("All events", "/events/"),
-    upcoming: link("Upcoming shows", "/events/"),
-  }),
-  defineComponent("PostDetail", "posts.detail", {
-    back: link("All posts", "/posts/"),
-    return: link("Back to posts", "/posts/"),
-  }),
-  defineComponent("EventFacts", "events.facts", {
-    venue: label("Venue"),
-    doors: label("Doors"),
-    music: label("Music"),
-    age: label("Age"),
-    price: label("Price"),
-    lineup: label("Lineup"),
-    tickets: label("Tickets"),
-  }),
-  defineComponent("Related", "related.section", {
-    artists: label("Related artists"),
-    events: label("Related events"),
-    posts: label("Related posts"),
-  }),
+  defineComponent(
+    "Footer",
+    "global.footer",
+    {
+      brandLogo: alias("footer.brand.logo", logo),
+      brandTagline: alias("footer.brand.tagline", {
+        ...label("Follow the music.\nFind your people.", 250),
+        multiline: true,
+      }),
+      contactTitle: alias("footer.contact.title", label("Contact Off Route")),
+      contactEmail: alias(
+        "footer.contact.email",
+        link(email, "mailto:" + email),
+      ),
+      socialTitle: alias("footer.social.title", label("Follow Off Route")),
+      socialInstagram: alias(
+        "footer.social.instagram",
+        link("@offroutepresents", social),
+      ),
+    },
+    { shared: true },
+  ),
+  defineComponent(
+    "ArtistDetail",
+    "artists.detail",
+    {
+      booking: link("Booking", "mailto:" + email),
+      back: link("All artists", "/artists/"),
+    },
+    { shared: true },
+  ),
+  defineComponent(
+    "EventDetail",
+    "events.detail",
+    {
+      back: link("All events", "/events/"),
+      upcoming: link("Upcoming shows", "/events/"),
+    },
+    { shared: true },
+  ),
+  defineComponent(
+    "PostDetail",
+    "posts.detail",
+    {
+      back: link("All posts", "/posts/"),
+      return: link("Back to posts", "/posts/"),
+    },
+    { shared: true },
+  ),
+  defineComponent(
+    "EventFacts",
+    "events.facts",
+    {
+      venue: label("Venue"),
+      doors: label("Doors"),
+      music: label("Music"),
+      age: label("Age"),
+      price: label("Price"),
+      lineup: label("Lineup"),
+      tickets: label("Tickets"),
+    },
+    { shared: true },
+  ),
+  defineComponent(
+    "Related",
+    "related.section",
+    {
+      artists: label("Related artists"),
+      events: label("Related events"),
+      posts: label("Related posts"),
+    },
+    { shared: true },
+  ),
   defineComponent("GalleryHeading", "gallery.section", {
     title: label("Gallery"),
   }),
-  defineComponent("GalleryViewer", "gallery.viewer", {
-    play: label("Play video"),
-    failed: label("This photo couldn’t load. Please try again."),
-    related: label("Related"),
-    events: label("Events"),
-    artists: label("Artists"),
-    posts: label("Posts"),
-  }),
-  defineComponent("ArtistList", "artists.roster", {
-    empty: label("Roster coming soon."),
-    contact: link("Contact Brie", "/contact/"),
-  }),
-  defineComponent("PostList", "posts.list", {
-    empty: label("Stories coming soon."),
-  }),
-  defineComponent("GalleryList", "gallery.list", {
-    empty: label("Photos coming soon."),
-  }),
-  defineComponent("Receipt", "receipt.hero", {
-    title: label("Thanks for signing up"),
-    body: label("You’re on the list for Off Route updates.", 320),
-    home: link("Back to home", "/"),
-  }),
-  defineComponent("MissingPage", "missing.hero", {
-    title: label("Lost the trail?"),
-    body: label(
-      "We couldn’t find that page. Check the address or head back to the shows.",
-      320,
-    ),
-    link: link("Explore events", "/events/"),
-  }),
-  defineComponent("ErrorPage", "error.hero", {
-    title: label("We’ll be back soon"),
-    body: label(
-      "We can’t load the site right now. Please try again shortly.",
-      320,
-    ),
-    link: link("Contact Off Route", "/contact/"),
-  }),
+  defineComponent(
+    "GalleryViewer",
+    "gallery.viewer",
+    {
+      play: label(widgetCopy["gallery.viewer.play"]),
+      failed: label(widgetCopy["gallery.viewer.failed"]),
+      related: label(widgetCopy["gallery.viewer.related"]),
+      events: label(widgetCopy["gallery.viewer.events"]),
+      artists: label(widgetCopy["gallery.viewer.artists"]),
+      posts: label(widgetCopy["gallery.viewer.posts"]),
+    },
+    { more: true },
+  ),
+  defineComponent(
+    "ArtistList",
+    "artists.roster",
+    {
+      empty: label("Roster coming soon."),
+      contact: link("Contact Brie", "/contact/"),
+    },
+    { more: true },
+  ),
+  defineComponent(
+    "PostList",
+    "posts.list",
+    {
+      empty: label("Stories coming soon."),
+    },
+    { more: true },
+  ),
+  defineComponent(
+    "GalleryList",
+    "gallery.list",
+    {
+      empty: label("Photos coming soon."),
+    },
+    { more: true },
+  ),
+  defineComponent(
+    "Receipt",
+    "receipt.hero",
+    {
+      title: label("Thanks for signing up"),
+      body: label("You’re on the list for Off Route updates.", 320),
+      home: link("Back to home", "/"),
+    },
+    { more: true },
+  ),
+  defineComponent(
+    "MissingPage",
+    "missing.hero",
+    {
+      title: label("Lost the trail?"),
+      body: label(
+        "We couldn’t find that page. Check the address or head back to the shows.",
+        320,
+      ),
+      link: link("Explore events", "/events/"),
+    },
+    { more: true },
+  ),
+  defineComponent(
+    "ErrorPage",
+    "error.hero",
+    {
+      title: label(widgetCopy["error.hero.title"]),
+      body: label(widgetCopy["error.hero.body"], 320),
+      link: { ...link("", ""), value: widgetCopy["error.hero.link"] },
+    },
+    { more: true },
+  ),
 ] as const;
 type Component = (typeof components)[number];
 export type InstanceId = Component["id"];
@@ -353,6 +451,7 @@ function register() {
       if (!spec.value || spec.value.length > spec.max)
         throw Error("Invalid default " + key);
       map[key] = {
+        ...c.options,
         ...spec,
         property,
         instance: c.id,
@@ -467,13 +566,4 @@ export function compoundValue(
   }
   return null;
 }
-export const extraFields = fieldKeys.filter(
-  (k) =>
-    k.startsWith("gallery.viewer.") ||
-    k.endsWith(".empty") ||
-    k.endsWith(".success") ||
-    k === "artists.roster.contact" ||
-    k.startsWith("error.") ||
-    k.startsWith("missing.") ||
-    k.startsWith("receipt."),
-);
+export const extraFields = fieldKeys.filter((k) => fields[k].more);

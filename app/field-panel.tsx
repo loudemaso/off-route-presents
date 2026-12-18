@@ -12,7 +12,7 @@ import {
 
 // Re-encode on device before saving. Original files and EXIF data never
 // enter the preview. Keep uploads small before sending them to object storage.
-async function resize(file: File, logo: boolean) {
+async function resize(file: File, transparent: boolean) {
   if (
     !/^image\/(jpeg|png|webp|heic|heif|avif)$/i.test(file.type) ||
     file.size > 25 * 1024 * 1024
@@ -36,7 +36,7 @@ async function resize(file: File, logo: boolean) {
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       let data = canvas.toDataURL("image/webp", 0.85);
-      if (!logo && data.startsWith("data:image/png"))
+      if (!transparent && data.startsWith("data:image/png"))
         data = canvas.toDataURL("image/jpeg", 0.84);
       if (data.startsWith("data:image/") && data.length < pictureLimit - 2000)
         return data;
@@ -68,12 +68,12 @@ function Picture({
   const preview = usePicture(field, value.src);
   const [error, setError] = useState("");
   const picker = useRef<HTMLInputElement>(null);
-  const logo = field.endsWith(".logo");
+  const spec = fields[field];
   async function load(file: File) {
     working(true);
     setError("");
     try {
-      const src = await resize(file, logo);
+      const src = await resize(file, !!spec.transparent);
       change(JSON.stringify({ ...value, src, credit: "" }));
     } catch (e) {
       setError(
@@ -106,7 +106,7 @@ function Picture({
           disabled={busy}
           onClick={() => picker.current?.click()}
         >
-          {logo ? "Choose logo" : "Choose photo"}
+          {spec.uploadLabel ?? "Choose photo"}
         </button>
         {value.src !== original.src && (
           <button
@@ -134,7 +134,7 @@ function Picture({
           }
         />
       </label>
-      {!logo && (
+      {spec.credit && (
         <label>
           Photo credit (optional)
           <input
@@ -219,11 +219,7 @@ export function FieldPanel(props: Options) {
       </>
     );
   } else {
-    const shared =
-      field.includes(".facts.") ||
-      field.includes(".detail.") ||
-      field.startsWith("footer.") ||
-      field.startsWith("related.");
+    const shared = spec.shared;
     content = (
       <label>
         {shared ? "Shared text" : "Text"}

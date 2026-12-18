@@ -1,27 +1,27 @@
 "use client";
 import { useState, useMemo, useEffect, useRef } from "react";
+import { type Key, type State } from "../fields";
 import {
-  base,
-  extraFields,
-  scopeId,
-  type Key,
-  type State,
-  type LockScope,
-} from "../fields";
-import {
-  applyPatch,
   credentials,
   createWorkspace,
   forgetExpired,
   post,
   type Session,
-} from "./client";
+} from "./transport";
 import type { View } from "../account-toolbar";
 
+const base: State = {
+  revision: 0,
+  defaults: {},
+  groups: {},
+  edits: {},
+  locks: {},
+};
 // The page owns a snapshot. The active draft remains separate from revalidation.
 // No timers or writes are started until a real workspace exists.
 export function useWorkspace(
   mounted: Key[],
+  extraFields: Key[],
   view: View,
   utility: boolean,
   active: Key | null,
@@ -32,14 +32,14 @@ export function useWorkspace(
   const [state, setState] = useState<State>(base);
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const writing = useRef(false);
+
   const resync = useRef(false);
   const editing = !utility && view !== "visitor";
   const owner = session === null || !!session?.admin;
   const admin = view === "admin" && owner;
   const keys = useMemo(
     () => (editing ? [...new Set([...mounted, ...extraFields])] : mounted),
-    [mounted, editing],
+    [mounted, editing, extraFields],
   );
   const token =
     view === "editor" && session?.admin ? session.editor : session?.token;
@@ -101,6 +101,12 @@ export function useWorkspace(
       }
       if (!stopped && changed) setRefresh((n) => n + 1);
     }
+    // Cleanup is independent of the photo transfer. A storage failure can
+    // retry on a subsequent owner visit without blocking editing.
+    if (session.admin)
+      post({ action: "maintain", id: session.id, token: session.token }).catch(
+        () => {},
+      );
     migrate().catch(() => {
       if (!stopped)
         say(
@@ -149,79 +155,6 @@ export function useWorkspace(
     setSession(created);
     return created;
   }
-  async function update(
-    action: "save" | "lock" | "reset",
-    key?: Key,
-    scope?: LockScope,
-    value?: string,
-  ) {
-    if (session === undefined || writing.current) return false;
-    if (
-      action === "reset" &&
-      !confirm(
-        "Discard all preview edits and reset Field, component and type locks?",
-      )
-    )
-      return false;
-    const group = scope && key ? scopeId(key, scope) : null;
-    writing.current = true;
-    setBusy(true);
-    say("");
-    try {
-      if (action === "reset" && !session) {
-        say("Preview restored");
-        return true;
-      }
-      const access = await workspace();
-      const r = await post({
-        action,
-        id: access.id,
-        token: view === "editor" && access.admin ? access.editor : access.token,
-        revision: state.revision,
-        key,
-        ...(action === "reset"
-          ? { keys }
-          : action === "lock" && key
-            ? {
-                scope,
-                locked: group ? !state.groups[group] : !state.locks[key],
-              }
-            : { value }),
-      });
-      if (r.state)
-        setState((prev) =>
-          r.state.revision >= prev.revision ? r.state : prev,
-        );
-      if (r.patch) {
-        setState((prev) => applyPatch(prev, r.patch));
-        // A skipped revision might belong to another Field. Reconcile the page
-        // before treating this revision as the baseline for future polls.
-        if (r.patch.revision > state.revision + (r.error ? 0 : 1)) {
-          resync.current = true;
-          setRefresh((n) => n + 1);
-        }
-      }
-      if (r.error) {
-        say(r.error);
-        return false;
-      }
-      if (action === "lock" && key)
-        say(
-          (group ?? key) +
-            ((group ? r.patch.groups[group] : r.patch.locked)
-              ? " locked"
-              : " unlocked"),
-        );
-      else say(action === "reset" ? "Preview restored" : "Saved to preview");
-      return true;
-    } catch (e) {
-      say(e instanceof Error ? e.message : "Unable to save");
-      return false;
-    } finally {
-      writing.current = false;
-      setBusy(false);
-    }
-  }
   async function copyLink() {
     if (!owner || view === "editor" || busy) return;
     setBusy(true);
@@ -242,5 +175,19 @@ export function useWorkspace(
       setBusy(false);
     }
   }
-  return { state, session, busy, owner, admin, editing, copyLink, update };
+  return {
+    state,
+    session,
+    busy,
+    owner,
+    admin,
+    editing,
+    copyLink,
+    workspace,
+    setState,
+    setBusy,
+    keys,
+    resync,
+    setRefresh,
+  };
 }

@@ -2,7 +2,7 @@ import { catalog, slugOK, detail } from "./catalog";
 import { SITE_ORIGIN } from "../shared-catalog.mjs";
 export const dynamic = "force-dynamic";
 export default async function sitemap() {
-  const c = await catalog();
+  const c = await catalog("sitemap");
   const paths = [
     "/",
     "/events/",

@@ -1,3 +1,4 @@
+import { reserve, sweep } from "./lifecycle.ts";
 import { getStore } from "@netlify/blobs";
 import { createHash } from "node:crypto";
 import { imageSize } from "image-size";
@@ -26,6 +27,7 @@ function storage() {
     consistency: "strong",
   });
   return {
+    sweep: (id: string) => sweep(id, blobs),
     async put(key: string, data: Uint8Array) {
       await blobs.set(key, Uint8Array.from(data).buffer, { onlyIfNew: true });
     },
@@ -60,6 +62,7 @@ export async function externalize(id: string, photo: PictureValue) {
   const hash = digest(data),
     key = id + "-" + hash,
     store = storage();
+  await reserve(id, hash);
   await store.put(key, data);
   // Both new uploads and legacy conversions commit only after read-back.
   if (digest(await store.get(key)) !== hash)
@@ -79,3 +82,5 @@ export async function imageResponse(id: string, src: string) {
     },
   });
 }
+
+export const maintainImages = (id: string) => storage().sweep(id);

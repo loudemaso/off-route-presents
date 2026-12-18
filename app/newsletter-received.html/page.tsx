@@ -1,5 +1,5 @@
 export const metadata = { title: "Thanks for signing up | Off Route Presents" };
-import { Editable } from "../editor";
+import { Editable } from "../site-field";
 export default function Receipt() {
   return (
     <main id="main">

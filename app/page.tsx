@@ -9,13 +9,13 @@ import {
   past,
 } from "./catalog";
 import { Photo } from "./ui";
-import { Editable } from "./editor";
+import { Editable } from "./site-field";
 import { Collaborators, Portrait } from "./home-content";
 import { ArtistCard, EventCard, PostCard } from "./cards";
 import Newsletter from "./newsletter";
 export const dynamic = "force-dynamic";
 export async function generateMetadata() {
-  return meta("/", "", undefined, banner(await catalog()).image);
+  return meta("/", "", undefined, banner(await catalog("home")).image);
 }
 function SectionHead({ name: key }: { name: "events" | "artists" | "posts" }) {
   const group = contentService.component(`homepage.${key}`);
@@ -27,7 +27,7 @@ function SectionHead({ name: key }: { name: "events" | "artists" | "posts" }) {
   );
 }
 export default async function Page() {
-  const c = await catalog();
+  const c = await catalog("home");
   const hero = contentService.component("homepage.hero").keys;
   const about = contentService.component("homepage.about").keys;
   const newsletter = contentService.component("homepage.newsletter").keys;

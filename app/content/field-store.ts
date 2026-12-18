@@ -1,6 +1,7 @@
-import { content, isLocked, type Key, type State } from "../fields.ts";
+import type { Key, State } from "../fields.ts";
 export type Controls = {
   editing: boolean;
+  locked?: (k: Key) => boolean;
   selected: Key | null;
   occurrence: string;
   previewValue: string;
@@ -63,9 +64,9 @@ export function createFieldStore() {
       previous.previewValue === previewValue &&
       previous.admin === current.admin &&
       previous.busy === current.busy &&
-      content(previous.state, key) === content(current.state, key) &&
+      previous.state.edits[key] === current.state.edits[key] &&
       previous.state.defaults[key] === current.state.defaults[key] &&
-      isLocked(previous.state, key) === isLocked(current.state, key)
+      previous.locked?.(key) === current.locked?.(key)
     )
       return previous;
     const snapshot = {

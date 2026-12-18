@@ -1,4 +1,4 @@
-import { Editable } from "./editor";
+import { Editable } from "./site-field";
 import { galleryItems } from "../gallery.mjs";
 import { type Catalog, type Media, type Kind, detail, slugOK } from "./catalog";
 import Viewer from "./viewer";

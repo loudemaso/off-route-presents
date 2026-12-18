@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { catalog, meta } from "../catalog";
-import { Editable } from "../editor";
+import { Editable } from "../site-field";
 import { Events, Artists, Posts } from "../collections";
 
 import Gallery from "../gallery";
@@ -74,7 +74,7 @@ export default async function Page(props: Props) {
   return (
     <main id="main">
       {heading}
-      <Collection c={await catalog()} />
+      <Collection c={await catalog(k)} />
     </main>
   );
 }
