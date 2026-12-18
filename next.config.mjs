@@ -5,9 +5,9 @@ const { NETLIFY, BRANCH, CONTEXT, DEPLOY_ID } = process.env;
 if (
   CONTEXT === "production" ||
   (NETLIFY &&
-    (BRANCH !== "puck-lab" || CONTEXT !== "branch-deploy" || !DEPLOY_ID))
+    (BRANCH !== "react-refactor" || CONTEXT !== "branch-deploy" || !DEPLOY_ID))
 ) {
-  throw Error("Preview only. Build this on the puck-lab branch or locally.");
+  throw Error("Preview only. Build this on the react-refactor branch or locally.");
 }
 mkdirSync("public", { recursive: true });
 for (const file of [

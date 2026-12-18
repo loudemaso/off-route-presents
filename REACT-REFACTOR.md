@@ -4,7 +4,7 @@ This branch is a standalone experiment. Keep it out of main and dev. Use a new c
 
 ## Try it
 
-Open the [protected branch](https://puck-lab--off-route-presents.netlify.app/) and choose **Edit page**. Select the dot-notation key or the text itself. Select text in a paragraph for rich formatting. **Save preview** stores only this field. **Cancel** discards a draft. Click a lock beside any key to change editor access immediately. The two headline fields start locked. Use **Done** to see the result without editing controls. **Reset** restores the original page copy and starting locks.
+Open the [protected branch](https://react-refactor--off-route-presents.netlify.app/) and choose **Edit page**. Select the dot-notation key or the text itself. Headings use native text inputs. Descriptions use expanding text areas and save as plain text. About, Founder and Collective paragraphs load Tiptap on demand. Select text to apply bold, italic, underline, strikethrough or a link. Use a full https://, http:// or mailto: address and choose **Apply**. **Save preview** stores only this field. **Cancel** discards a draft. Click a lock beside any key to change editor access immediately. The two headline fields start locked. Use **Done** to see the result without editing controls. **Reset** restores the original page copy and starting locks.
 
 Use **Editor · Brie** to try the restrictions. For an independent session, choose **Copy editor link** in the admin view and open that link in a different browser profile with authorized preview access. The link grants editing of unlocked fields in that one workspace. Keep it private. Start an edit there, lock the field in the admin window and try to save. The server should reject the write and leave the draft available to copy. A stale revision requires review. Reload to see fresh published data.
 
@@ -23,7 +23,8 @@ The Artists heading on the homepage can change independently of `artists.hero.ti
 - Edit `homepage.artists.title`, then check the Artists page. Its original heading and artist names should remain intact.
 - Try `homepage.hero.title` and `homepage.hero.accent` as the editor. Both start locked. The admin can unlock either independently.
 - Try an edit in an invited browser, then lock that field in the admin browser before saving the edit. The API must refuse the change and keep the editor’s draft visible.
-- The editor loads Puck on demand. The server renders the page and passes sections as React children. The app no longer extracts text from generated pages. Only published Notion article bodies and sanitized rich text use HTML. Files for the old site remain for reference and compatibility with the existing server functions. They are excluded from this branch’s deployment.
+- Change a description and cancel. The original text should return. Format text in `homepage.about.body`, save the preview, and reload in the same browser. The formatting should persist. Use **Reset** to discard all changes in this workspace.
+- Check the browser network panel. Editing headings or descriptions should load no rich-text editor code. The first formatted field should load the editor once.
 - The private routes /sign-in/, /reset-password/ and /media-upload/ retain their React screens and client logic. The approved account origin list excludes this lab. The live upload services and Netlify form registration are deliberately absent. Only test against isolated services. A preview is never evidence of a successful real login, email, upload or Notion save.
 
 ## Boundaries

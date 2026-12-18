@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { base, fields, type Key, type State, type Access } from "./fields";
-const Inline = dynamic(() => import("./inline"), {
+const RichText = dynamic(() => import("./rich-text"), {
   ssr: false,
   loading: () => <span>Opening editor…</span>,
 });
@@ -55,6 +55,18 @@ type Controls = {
 };
 const Context = createContext<Controls | null>(null);
 
+function centerControl(control: HTMLInputElement | HTMLTextAreaElement | null) {
+  if (!control) return;
+  if (control instanceof HTMLTextAreaElement) fitDescription(control);
+  control.focus({ preventScroll: true });
+  control.scrollIntoView({ block: "center", behavior: "instant" });
+}
+
+function fitDescription(control: HTMLTextAreaElement) {
+  control.style.height = "auto";
+  control.style.height = control.scrollHeight + "px";
+}
+
 // Each component opts in only the static copy it owns. The same key is the
 // accessible button text, storage key and API permission boundary.
 export function Editable({
@@ -83,6 +95,13 @@ export function Editable({
   const locked = !!state.locks[field];
   const protectedField = locked && !admin;
   const open = active === field;
+  const plain = {
+    "aria-label": field,
+    className: "native-copy",
+    defaultValue: value,
+    maxLength: spec.max,
+    ref: centerControl,
+  };
   const Box = Tag === "span" || Tag === "em" ? "span" : "div";
   return (
     <Box
@@ -122,17 +141,31 @@ export function Editable({
           )
         )}
       </span>
-      {open ? (
-        <Inline
-          key={field}
-          value={value}
-          formatted={spec.rich}
-          change={change}
-        />
-      ) : (
+      {!open ? (
         <Box className="target" onClick={() => begin(field)}>
           {body}
         </Box>
+      ) : spec.rich ? (
+        <RichText field={field} value={value} change={change} />
+      ) : (
+        <Tag id={id}>
+          {Tag === "p" ? (
+            <textarea
+              {...plain}
+              rows={1}
+              onChange={(event) => {
+                fitDescription(event.currentTarget);
+                change(event.currentTarget.value);
+              }}
+            />
+          ) : (
+            <input
+              {...plain}
+              type="text"
+              onChange={(event) => change(event.currentTarget.value)}
+            />
+          )}
+        </Tag>
       )}
     </Box>
   );

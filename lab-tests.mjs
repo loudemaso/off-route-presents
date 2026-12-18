@@ -91,6 +91,26 @@ test("workspace isolation, role enforcement, stale drafts and reset", async () =
   assert.deepEqual(restored.state.locks, r.state.locks);
 });
 
+test("native copy stays plain and rich paragraphs retain only supported formatting", async () => {
+  const { id, editor } = await call({ action: "create" });
+  const save = { id, token: editor, action: "save", revision: 0 };
+  const key = "homepage.newsletter.description";
+  await call({ ...save, key, value: "x".repeat(321) }, 400);
+  const plain = await call({ ...save, key, value: "  Shows\n& <friends>  " });
+  assert.equal(plain.state.edits[key], "Shows & <friends>");
+
+  const body = { ...save, key: "homepage.founder.body", revision: 1 };
+  await call({ ...body, value: "<p><br></p>" }, 400);
+  const html =
+    "<p><strong>Music</strong> <em>and</em> <u>friends</u><br /><s>old</s></p>" +
+    '<p><a href="https://example.com/">More</a></p>';
+  const rich = await call({
+    ...body,
+    value: html + '<p><a href="javascript:void(0)">Text</a><img src="x"></p>',
+  });
+  assert.equal(rich.state.edits[body.key], html + "<p><a>Text</a></p>");
+});
+
 test("public sitemap, detail routes and canonical metadata stay on the React site", async () => {
   const response = await fetch(origin + "/sitemap.xml");
   assert.equal(response.status, 200);
@@ -290,7 +310,7 @@ test("account callbacks stay restricted and transfer retries resume without rese
     await import("./media-upload-account.mjs");
   assert.equal(
     allowedAccountPage(
-      "https://puck-lab--off-route-presents.netlify.app/sign-in/",
+      "https://react-refactor--off-route-presents.netlify.app/sign-in/",
     ),
     false,
   );

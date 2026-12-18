@@ -118,7 +118,8 @@ body:has(.lab-bar) {
   cursor: text;
 }
 .lab-field:not(.protected) > .target:hover,
-.lab-field.editing .puck-wrap {
+.lab-field .native-copy,
+.lab-field .rich-copy {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
@@ -128,7 +129,8 @@ body:has(.lab-bar) {
 .lab-field.editing {
   scroll-margin: 15vh;
 }
-.lab-field.editing .puck-wrap {
+.lab-field .native-copy,
+.lab-field .rich-copy {
   background: #ff884c12;
   min-height: 1.5em;
   text-align: inherit;
@@ -165,7 +167,7 @@ body:has(.lab-bar) {
 .lab-field .target > * {
   margin-top: 0;
 }
-.lab-field[data-tag="h2"] .puck-wrap {
+.lab-field.editing > h2 {
   font:
     400 clamp(1.625rem, 2.65vw, 2.625rem)/1.08 Shrikhand,
     serif;
@@ -185,19 +187,78 @@ body:has(.lab-bar) {
 .formatted p + p {
   margin-top: 0.75em;
 }
-.lab-field .inline-copy [contenteditable] {
+.lab-field .native-copy {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0 0.1em;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-shadow: inherit;
+  resize: vertical;
+}
+.lab-field.editing > em,
+.lab-field.editing > span:not(.field-tools) {
+  display: block;
+}
+.lab-field.editing > h1,
+.lab-field.editing > h2 {
+  margin-top: 0;
+}
+.lab-field .rich-copy [contenteditable] {
   outline: none;
-  min-height: 1em;
+  min-height: 1.5em;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.lab-field .inline-copy {
-  color: inherit;
-  font: inherit;
-  line-height: inherit;
+.rich-copy:focus-within,
+.lab-field .native-copy:focus {
+  outline-width: 3px;
 }
-.lab-field .puck-wrap [class*="DropZone"] {
-  min-height: 0;
-  padding: 0;
+.copy-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem;
+  background: var(--ink);
+  color: var(--paper);
+  font:
+    650 0.9rem/1.2 Figtree,
+    sans-serif;
+  margin-bottom: 0.5rem;
+}
+.copy-tools button,
+.copy-tools input {
+  font: inherit;
+  padding: 0.5rem 0.65rem;
+  min-height: 44px;
+  border: 0;
+}
+.copy-tools input {
+  min-width: 9rem;
+  flex: 1;
+  font-size: 1rem;
+  color: var(--ink);
+  background: var(--paper);
+}
+.copy-tools button {
+  color: inherit;
+  background: transparent;
+}
+.copy-tools button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.copy-tools button:enabled:hover,
+.copy-tools button[aria-pressed="true"],
+.copy-tools button[aria-expanded="true"] {
+  background: var(--orange);
+  color: var(--ink);
 }
 .lab-edit .hero h1 .lab-field,
 .lab-edit .hero h1 .target {
@@ -237,24 +298,4 @@ body:has(.lab-bar) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
-}
-.lab-field .puck-wrap .Puck {
-  font: inherit;
-  color: inherit;
-  overflow: visible;
-}
-.lab-field .puck-wrap [contenteditable]:focus {
-  outline: none;
-}
-.lab-field[data-field="homepage.hero.description"] .puck-wrap {
-  font-size: clamp(1.125rem, 1.46vw, 1.375rem);
-}
-.lab-field .puck-wrap [data-puck-component] {
-  display: block;
-}
-
-.intro .lab-field .puck-wrap {
-  font:
-    400 clamp(2rem, 5vw, 4rem)/1.1 Shrikhand,
-    serif;
 }

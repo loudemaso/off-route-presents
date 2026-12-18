@@ -1,5 +1,5 @@
 {
-  "name": "off-route-puck-lab",
+  "name": "off-route-react-refactor",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -12,7 +12,19 @@
   "dependencies": {
     "@netlify/blobs": "10.7.13",
     "@netlify/identity": "2.0.1",
-    "@puckeditor/core": "0.24.3",
+    "@tiptap/core": "3.35.2",
+    "@tiptap/extension-bold": "3.35.2",
+    "@tiptap/extension-document": "3.35.2",
+    "@tiptap/extension-hard-break": "3.35.2",
+    "@tiptap/extension-italic": "3.35.2",
+    "@tiptap/extension-link": "3.35.2",
+    "@tiptap/extension-paragraph": "3.35.2",
+    "@tiptap/extension-strike": "3.35.2",
+    "@tiptap/extension-text": "3.35.2",
+    "@tiptap/extension-underline": "3.35.2",
+    "@tiptap/extensions": "3.35.2",
+    "@tiptap/pm": "3.35.2",
+    "@tiptap/react": "3.35.2",
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
