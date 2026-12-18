@@ -1,16 +1,25 @@
 {
-  "name": "off-route-presents",
+  "name": "off-route-puck-lab",
+  "version": "1.0.0",
   "private": true,
-  "type": "module",
   "scripts": {
-    "build": "node build.mjs",
-    "test": "node build.mjs && node --test tests/*.test.mjs"
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
+    "check": "tsc --noEmit",
+    "test": "node --test lab-tests.mjs"
   },
   "dependencies": {
-    "@netlify/blobs": "^10.7.13",
-    "@netlify/identity": "^2.0.1",
-    "esbuild": "^0.28.2",
-    "image-size": "^2.1.0",
-    "sharp": "^0.35.6"
+    "@netlify/blobs": "10.7.13",
+    "@puckeditor/core": "0.24.3",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/sanitize-html": "2.16.2",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sanitize-html": "2.19.0",
+    "typescript": "5.9.3"
   }
 }
