@@ -7,3 +7,8 @@
 [functions]
   directory = "lab-functions"
   node_bundler = "esbuild"
+
+# This Netlify project's default branch is not a Next.js site.
+# Activate the server adapter here without changing project settings.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

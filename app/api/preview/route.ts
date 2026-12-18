@@ -31,7 +31,11 @@ function storage() {
     process.env.CONTEXT === "production"
   )
     throw Error("No preview");
-  const db = getDeployStore({ name: "homepage-lab-v1", consistency: "strong" });
+  const db = getDeployStore({
+    name: "homepage-lab-v1",
+    deployID: process.env.LAB_DEPLOY,
+    consistency: "strong",
+  });
   return {
     async read(id: string) {
       return (await db.getWithMetadata(id, { type: "json" })) as {
