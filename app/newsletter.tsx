@@ -49,8 +49,7 @@ export default function Newsletter() {
         <input
           hidden
           tabIndex={-1}
-          autoComplete="email"
-          name="email"
+          autoComplete="off"
           name="bot-field"
           id="bot-field"
         />
