@@ -153,6 +153,20 @@
   margin: 0.5rem auto;
   max-width: 100%;
 }
+/* Empty space between Fields still scrolls and lets main clear selection.
+   Ancestors shared with a Field must not become hover or click targets. */
+.lab-edit > * {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lab-edit .lab-field {
+  pointer-events: auto;
+}
+.lab-edit .lab-field.editing {
+  user-select: text;
+  -webkit-user-select: text;
+}
 .lab-edit .target a {
   pointer-events: none;
 }
