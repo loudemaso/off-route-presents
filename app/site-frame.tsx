@@ -6,7 +6,7 @@ import {
   FieldContext,
   PublicContext,
 } from "./content/subscriptions";
-import { MediaContext } from "./content/image";
+
 import { EditingRenderer } from "./field-slot";
 import { useWorkspace } from "./content/workspace";
 import { useEditorAccount } from "./identity";
@@ -15,7 +15,8 @@ import AccountToolbar, {
   type WebsiteAccount,
 } from "./account-toolbar";
 import type { Key, State } from "./fields";
-import { isUtility, sharedEditing } from "./preview-config";
+const isUtility = (path: string) =>
+  /^\/(sign-in|reset-password|media-upload)\/?$/.test(path);
 
 type Tools = typeof import("./editor");
 const empty: Key[] = [];
@@ -40,7 +41,7 @@ export default function SiteFrame({
   const account = useEditorAccount();
   const [published, setPublished] = useState(values);
   useEffect(() => {
-    if (!sharedEditing || account || published === values) return;
+    if (account || published === values) return;
     const ctrl = new AbortController();
     fetch("/api/fields", { cache: "no-store", signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : null))
@@ -54,7 +55,7 @@ export default function SiteFrame({
   return (
     <PublicContext.Provider value={published}>
       <Page
-        key={account?.simulated ? "preview" : account?.role || "public"}
+        key={account?.role || "public"}
         account={account}
         onPublish={setPublished}
       >
@@ -72,7 +73,7 @@ function Page({
   onPublish: (values: State["edits"]) => void;
   account: WebsiteAccount | null;
 }) {
-  const preview = !!account?.simulated || !!account?.role;
+  const canEdit = !!account?.role;
   const { store, mounted } = usePageFields();
   const utility = isUtility(usePathname());
   const [view, setView] = useState<View>("browse");
@@ -102,13 +103,12 @@ function Page({
     view,
     utility,
     active,
-    preview,
+    canEdit,
     say,
   );
   const { session, state, owner, editing, busy } = reader;
   useLayoutEffect(() => {
-    if (sharedEditing && session)
-      onPublish({ ...state.defaults, ...state.edits });
+    if (session) onPublish({ ...state.defaults, ...state.edits });
   }, [state, session, onPublish]);
   useLayoutEffect(() => {
     if (!editing)
@@ -128,50 +128,44 @@ function Page({
       });
   }, [state, store, editing]);
   useEffect(() => {
-    if (
-      !/^(Draft discarded|Preview restored|Saved to preview|Saved|[A-Za-z.:]+ (un)?locked)$/.test(
-        status,
-      )
-    )
+    if (!/^(Draft discarded|Saved|[A-Za-z.:]+ (un)?locked)$/.test(status))
       return;
     const id = setTimeout(() => say(""), 3500);
     return () => clearTimeout(id);
   }, [status]);
   const Controller = tools?.default;
   return (
-    <MediaContext.Provider value={session}>
-      <FieldContext.Provider value={store}>
-        <EditingRenderer.Provider
-          value={editing && tools ? tools.Editable : null}
-        >
-          <div className={editing ? "site-page lab-edit" : "site-page"}>
-            {children}
-          </div>
-        </EditingRenderer.Provider>
-        {editing && Controller ? (
-          <Controller
-            {...{ store, reader, account, view, status, say, onActive }}
-            setView={enter}
-          />
-        ) : (
-          <AccountToolbar
-            account={account}
-            preview={
-              utility || !preview
-                ? undefined
-                : {
-                    ready: session !== undefined,
-                    owner,
-                    view: "browse",
-                    busy: busy || loading,
-                    status: loading ? "Opening editor…" : status,
-                    setView: enter,
-                    dismiss: () => say(""),
-                  }
-            }
-          />
-        )}
-      </FieldContext.Provider>
-    </MediaContext.Provider>
+    <FieldContext.Provider value={store}>
+      <EditingRenderer.Provider
+        value={editing && tools ? tools.Editable : null}
+      >
+        <div className={editing ? "site-page lab-edit" : "site-page"}>
+          {children}
+        </div>
+      </EditingRenderer.Provider>
+      {editing && Controller ? (
+        <Controller
+          {...{ store, reader, account, view, status, say, onActive }}
+          setView={enter}
+        />
+      ) : (
+        <AccountToolbar
+          account={account}
+          controls={
+            utility || !canEdit
+              ? undefined
+              : {
+                  ready: session !== undefined,
+                  owner,
+                  view: "browse",
+                  busy: busy || loading,
+                  status: loading ? "Opening editor…" : status,
+                  setView: enter,
+                  dismiss: () => say(""),
+                }
+          }
+        />
+      )}
+    </FieldContext.Provider>
   );
 }

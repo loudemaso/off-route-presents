@@ -18,37 +18,37 @@ try {
   const dbURL = await db.start();
   const { port } = await server.start();
   Object.assign(process.env, {
-    LAB_DEPLOY: "local",
-    LAB_BLOBS_PORT: String(port),
-    LAB_BLOBS_TOKEN: token,
+    APP_DEPLOY: "local",
+    SITE_MODE: "dev",
+    LOCAL_BLOBS_PORT: String(port),
+    LOCAL_BLOBS_TOKEN: token,
     NETLIFY_DB_URL: dbURL,
     NETLIFY_DB_DRIVER: "server",
   });
   await db.applyMigrations("netlify/database/migrations");
-  const { contentService } = await import("../app/content/service.ts");
+  const { sharedFields } = await import("../app/content/service.ts");
+  const { publicWorkspace: id } = await import("../app/content/store.ts");
   const api = async (body) => {
-    const r = await contentService.preview(body);
+    const r = await sharedFields(body, "admin");
     assert.equal(r.status, 200);
     return r.json();
   };
   const key = "homepage.founder.photo",
     headline = "homepage.hero.title";
-  const { id, token: owner } = await api({ action: "create", keys: [] });
-  const auth = { id, token: owner };
-  const copy = await api({ action: "create", keys: [] });
+  await api({ action: "read", keys: [headline] });
+  for (const action of ["create", "reset", "migrate", "maintain"])
+    assert.equal((await sharedFields({ action }, "admin")).status, 403);
   const paragraph = "homepage.about.body";
   const existing =
     '<p>Meet <strong>Brie</strong> at <a href="/events/">the show</a></p>';
   await db.query(
     "INSERT INTO content_fields(site_id,workspace_id,field_key,value,locked,updated_by) VALUES ($1,$2,$3,$4,false,'editor')",
-    [site, copy.id, paragraph, existing],
+    [site, id, paragraph, existing],
   );
   const updated = existing
     .replace("Brie", "the team")
     .replace("/events/", "/artists/");
   const edit = {
-    id: copy.id,
-    token: copy.token,
     action: "save",
     key: paragraph,
     value: updated,
@@ -56,10 +56,13 @@ try {
   assert.equal((await api(edit)).patch.edit, updated);
   assert.equal(
     (
-      await contentService.preview({
-        ...edit,
-        value: updated + '<p><a href="/contact/">More</a></p>',
-      })
+      await sharedFields(
+        {
+          ...edit,
+          value: updated + '<p><a href="/contact/">More</a></p>',
+        },
+        "admin",
+      )
     ).status,
     400,
   );
@@ -72,113 +75,29 @@ try {
     alt: "Previously uploaded",
     credit: "Original credit",
   });
-  await db.query(
-    "INSERT INTO content_fields(site_id,workspace_id,field_key,value,locked,updated_by) VALUES ($1,$2,$3,$4,true,'editor')",
-    [site, id, key, legacy],
-  );
-  await db.query(
-    "INSERT INTO content_history(site_id,workspace_id,revision,subject,action,value,actor) VALUES ($1,$2,0,$3,'baseline',$4,'editor')",
-    [site, id, key, legacy],
-  );
-  const getPhoto = async () =>
-    (await api({ ...auth, action: "read", keys: [key] })).state;
-  process.env.LAB_BLOBS_TOKEN = "invalid";
-  await assert.rejects(api({ ...auth, action: "migrate" }));
-  assert.equal((await getPhoto()).edits[key], legacy);
-  process.env.LAB_BLOBS_TOKEN = token;
-  assert.equal((await api({ ...auth, action: "migrate" })).changed, true);
-  assert.equal((await api({ ...auth, action: "migrate" })).changed, false);
-  const state = await getPhoto(),
-    photo = JSON.parse(state.edits[key]);
-  assert.equal(state.revision, 0);
-  assert.equal(state.locks[key], true);
-  assert.equal(photo.credit, "Original credit");
+  await api({ action: "save", key, value: legacy });
+  const { state } = await api({ action: "read", keys: [key] });
+  const photo = JSON.parse(state.edits[key]);
   assert.match(photo.src, /^media:[a-f0-9]{64}$/);
-  const old = await db.query(
-    "SELECT value FROM content_history WHERE workspace_id=$1",
-    [id],
+  const result = await sharedFields(
+    { action: "media", key, src: photo.src },
+    "editor",
   );
-  assert.equal(old.rows[0].value, state.edits[key]);
-  const response = await contentService.preview({
-    ...auth,
-    action: "media",
-    key,
-    src: photo.src,
-  });
-  assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
-  assert.equal(response.headers.get("cache-control"), "private, no-store");
-  const { getStore } = await import("@netlify/blobs");
-  const assets = getStore({
-    name: "off-route-react-refactor-images-v1",
-    siteID: "local",
-    token,
-    apiURL: "http://127.0.0.1:" + port,
-    consistency: "strong",
-  });
-  const lost = "a".repeat(64),
-    active = "b".repeat(64),
-    retried = "c".repeat(64);
-  const { reserve } = await import("../app/content/lifecycle.ts");
-  const other = await api({ action: "create", keys: [] });
-  for (const hash of [lost, active, retried])
-    await assets.set(id + "-" + hash, "object");
-  await assets.set(other.id + "-" + lost, "unrelated");
-  const clean = { ...auth, action: "maintain" };
-  assert.equal(
-    (await contentService.preview({ ...clean, token: other.editor })).status,
-    403,
+  assert.deepEqual(Buffer.from(await result.arrayBuffer()), bytes);
+  assert.equal(result.headers.get("cache-control"), "private, no-store");
+  const { environments } = await import("../environments.mjs");
+  const live = await db.query(
+    "SELECT count(*) AS count FROM content_fields WHERE workspace_id=$1",
+    [environments.live.workspace],
   );
-  assert.equal(
-    (
-      await contentService.preview({
-        ...clean,
-        token: (await api({ ...auth, action: "read" })).editor,
-      })
-    ).status,
-    403,
-  );
-  assert.equal((await api(clean)).removed, 0);
-  assert.equal(await assets.get(id + "-" + lost), "object");
-  await db.query(
-    "UPDATE content_fields SET value=$1 WHERE workspace_id=$2 AND field_key=$3",
-    [JSON.stringify({ ...photo, src: "media:" + active }), id, key],
-  );
-  await db.query(
-    "UPDATE preview_media SET protect_until=now()-interval '1 minute' WHERE workspace_id=$1",
-    [id],
-  );
-  await db.query(
-    "UPDATE preview_media_scans SET scanned_at=now()-interval '2 days' WHERE workspace_id=$1",
-    [id],
-  );
-  await reserve(id, retried);
-  assert.equal((await api(clean)).removed, 1);
-  assert.equal(await assets.get(id + "-" + lost), null);
-  assert.equal(await assets.get(id + "-" + active), "object");
-  assert.equal(await assets.get(id + "-" + retried), "object");
-  assert.equal(await assets.get(other.id + "-" + lost), "unrelated");
-  assert.ok(
-    await assets.get(id + "-" + photo.src.slice(6), { type: "arrayBuffer" }),
-  );
-  await db.query(
-    "UPDATE preview_media SET claim=$1 WHERE workspace_id=$2 AND digest=$3",
-    [crypto.randomUUID(), id, retried],
-  );
-  await assert.rejects(reserve(id, retried), /maintenance/);
-  console.log(
-    "Passed private delivery, cleanup grace, active, historical, retry, in-flight and cross-workspace protections",
-  );
-  console.log(
-    "Passed verified transfer, outage recovery, history, idempotency, image bytes and permissions",
-  );
+  assert.equal(Number(live.rows[0].count), 0);
   await db.query(
     "UPDATE site_fields SET default_value='Registered original',max_length=1 WHERE site_id=$1 and field_key=$2",
     [site, headline],
   );
-  const read = await api({ ...auth, action: "read", keys: [headline] });
+  const read = await api({ action: "read", keys: [headline] });
   assert.equal(read.state.defaults[headline], "Registered original");
   let last = await api({
-    ...auth,
     action: "save",
     key: headline,
     value: "Edited",
@@ -187,7 +106,6 @@ try {
   assert.equal(
     (
       await api({
-        ...auth,
         action: "save",
         key: headline,
         value: "Registered original",
@@ -231,10 +149,9 @@ try {
   );
   for (const [name, field] of Object.entries(fields)) {
     if (field.kind === "picture")
-      await api({ ...auth, action: "save", key: name, value: legacy });
+      await api({ action: "save", key: name, value: legacy });
   }
   const save = await api({
-    ...auth,
     action: "save",
     key: headline,
     value: "After",
@@ -252,7 +169,7 @@ try {
     "bytes",
   );
 } finally {
-  const { disconnect } = await import("../app/api/preview/store.ts");
+  const { disconnect } = await import("../app/content/database.ts");
   await disconnect();
   await Promise.all([db.stop(), server.stop()]);
   await rm(directory, { recursive: true, force: true });

@@ -1,7 +1,7 @@
-// Exact, canonical production callback. No redirect/next parameter is accepted.
-export const ACCOUNT_CALLBACK =
-  "https://off-route-presents.netlify.app/reset-password/";
-export const DEV_ORIGIN = "https://dev--off-route-presents.netlify.app";
+import {environments} from "./environments.mjs";
+const origins=Object.values(environments).flatMap(e=>e.origins);
+export const ACCOUNT_CALLBACK=environments.live.origins[1]+"/reset-password/";
+export const DEV_ORIGIN=environments.dev.origins[0];
 export function allowedAccountPage(href) {
   try {
     const url = new URL(href);
@@ -9,16 +9,7 @@ export function allowedAccountPage(href) {
     if (url.pathname === "/sign-in" || url.pathname === "/reset-password")
       url.pathname += "/";
     return (
-      [
-        DEV_ORIGIN + "/sign-in/",
-        DEV_ORIGIN + "/reset-password/",
-        "https://www.offroutepresents.com/sign-in/",
-        "https://www.offroutepresents.com/reset-password/",
-        ACCOUNT_CALLBACK,
-        ACCOUNT_CALLBACK.replace("/reset-password/", "/sign-in/"),
-        "https://feature-gallery--off-route-presents.netlify.app/reset-password/",
-        "https://feature-gallery--off-route-presents.netlify.app/sign-in/",
-      ].includes(url.origin + url.pathname) &&
+      origins.includes(url.origin) && ["/sign-in/","/reset-password/"].includes(url.pathname) &&
       !url.username &&
       !url.password
     );
@@ -78,7 +69,7 @@ export function accountFailureMessage(error, action) {
 export function accountLandingTarget(href) {
   let url;
   try { url = new URL(href); } catch { return null; }
-  if (![new URL(ACCOUNT_CALLBACK).origin, "https://www.offroutepresents.com", DEV_ORIGIN].includes(url.origin) || url.pathname !== "/" || url.username || url.password) return null;
+  if (!origins.includes(url.origin) || url.pathname !== "/" || url.username || url.password) return null;
   const hash = new URLSearchParams(url.hash.slice(1));
   const password = hash.has("recovery_token") || hash.has("invite_token");
   const account = hash.has("confirmation_token") || hash.has("email_change_token") || hash.has("access_token");

@@ -82,7 +82,7 @@ export function Photo({
 }) {
   if (!item.image) return null;
   const localAsset =
-    process.env.LAB_DEPLOY === "local" && item.image.startsWith("/Resources/");
+    process.env.APP_DEPLOY === "local" && item.image.startsWith("/Resources/");
   const src = (w: number) => imageURL(item.image!, w).replaceAll("&amp;", "&");
   return (
     <img

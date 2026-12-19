@@ -2,21 +2,15 @@
 import { mkdirSync, writeFileSync, copyFileSync, rmSync } from "node:fs";
 const { NETLIFY, SITE_ID, DEPLOY_ID, CONTEXT, BRANCH, COMMIT_REF } =
   process.env;
-export const production = CONTEXT === "production";
-export const release =
-  production ||
-  (!NETLIFY &&
-    process.env.RELEASE_TEST === "1" &&
-    process.env.DEV_SITE_TEST !== "1");
-if (
-  NETLIFY &&
-  (!DEPLOY_ID ||
-    SITE_ID !== "c6219a62-546a-47c1-8bc1-d670378ec22c" ||
-    (production
-      ? BRANCH !== "main"
-      : !["branch-deploy", "deploy-preview"].includes(CONTEXT)))
-)
-  throw Error("Unexpected Netlify build context");
+import { buildPolicy, environments } from "../environments.mjs";
+export const selected = NETLIFY
+  ? buildPolicy({ siteId: SITE_ID, branch: BRANCH, context: CONTEXT })
+  : process.env.RELEASE_TEST === "1" && process.env.DEV_SITE_TEST !== "1"
+    ? environments.live
+    : environments.dev;
+if (!selected || (NETLIFY && !DEPLOY_ID))
+  throw Error("No environment configured for this deployment");
+export const release = selected === environments.live;
 mkdirSync("generated", { recursive: true });
 writeFileSync(
   "generated/deployment.mjs",
@@ -41,7 +35,8 @@ for (const name of [
   "share-image",
 ]) {
   const path = "netlify/runtime/" + name + ".mjs";
-  if (release) copyFileSync("netlify/functions/" + name + ".mjs", path);
+  if (selected.publish || name.startsWith("media-"))
+    copyFileSync("netlify/functions/" + name + ".mjs", path);
   else rmSync(path, { force: true });
 }
 mkdirSync("public", { recursive: true });
@@ -50,11 +45,7 @@ if (release)
   writeFileSync(
     formPath,
     `<!doctype html><html lang="en"><head><meta name="robots" content="noindex"><title>Newsletter</title></head>
-<body><form name="off-route-updates" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
+<body><form name="${selected.newsletter.name}" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
 <input name="bot-field"><input name="email" type="email" required></form></body></html>`,
   );
 else rmSync(formPath, { force: true });
-writeFileSync(
-  "generated/assets.mjs",
-  "export const assetVersion = " + JSON.stringify(DEPLOY_ID || "test") + ";\n",
-);

@@ -1,5 +1,4 @@
 "use client";
-import { sharedEditing, profiles, workspaceKey } from "./preview-config";
 import type { WebsiteAccount } from "./account-toolbar";
 import {
   createContext,
@@ -24,28 +23,7 @@ export function useEditorAccount() {
   return useContext(AccountContext);
 }
 
-// This marker only toggles the protected demo UI. Never send it to Identity or an API.
-const previewKey = workspaceKey + "-signed-in";
-function previewHost() {
-  if (sharedEditing) return false;
-  const deploy = process.env.LAB_DEPLOY;
-  return deploy === "local"
-    ? ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
-    : !!deploy &&
-        ["react-refactor", deploy].some(
-          (id) => location.hostname === id + "--off-route-presents.netlify.app",
-        );
-}
-function previewActive() {
-  try {
-    return previewHost() && sessionStorage.getItem(previewKey) === "yes";
-  } catch {
-    return false;
-  }
-}
-
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const [simulated, setSimulated] = useState(false);
   const [upload, setUpload] = useState(false);
   const [role, setRole] = useState<WebsiteAccount["role"]>(null);
   const [name, setName] = useState(""),
@@ -57,12 +35,6 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     if (target) {
       location.replace(target);
       return;
-    }
-    if (previewHost()) {
-      const syncPreview = () => setSimulated(previewActive());
-      syncPreview();
-      window.addEventListener("pageshow", syncPreview);
-      return () => window.removeEventListener("pageshow", syncPreview);
     }
     if (busy) return;
     let expiry: ReturnType<typeof setTimeout>;
@@ -142,16 +114,11 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     setStatus("");
     try {
-      if (simulated) {
-        sessionStorage.removeItem(previewKey);
-        setSimulated(false);
-      } else {
-        await (await sdk()).logout();
-        if (typeof BroadcastChannel === "function") {
-          const channel = new BroadcastChannel("off-route-session");
-          channel.postMessage("logout");
-          channel.close();
-        }
+      await (await sdk()).logout();
+      if (typeof BroadcastChannel === "function") {
+        const channel = new BroadcastChannel("off-route-session");
+        channel.postMessage("logout");
+        channel.close();
       }
       window.dispatchEvent(new Event("website-session-ended"));
       setName("");
@@ -166,19 +133,17 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setBusy(false);
     }
   }
-  const account =
-    name || simulated
-      ? {
-          name: simulated ? profiles.admin.name : name,
-          simulated,
-          role,
-          upload,
-          status,
-          busy,
-          logout,
-          dismiss: () => setStatus(""),
-        }
-      : null;
+  const account = name
+    ? {
+        name,
+        role,
+        upload,
+        status,
+        busy,
+        logout,
+        dismiss: () => setStatus(""),
+      }
+    : null;
   return (
     <AccountContext.Provider value={account}>
       {children}
@@ -187,7 +152,6 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 }
 export function Account({ reset = false }: { reset?: boolean }) {
   const account = useEditorAccount();
-  const [demo, setDemo] = useState(false);
   const [allowed, setAllowed] = useState(false),
     [busy, setBusy] = useState(false),
     [notice, say] = useState(""),
@@ -201,17 +165,8 @@ export function Account({ reset = false }: { reset?: boolean }) {
     booted.current = true;
     if (location.hash === "#forgot-password")
       document.querySelector("details")?.setAttribute("open", "");
-    if (!reset && previewHost()) {
-      setDemo(true);
-      say(
-        "Try the account toolbar and editing tools in this tab. This preview uses a simulated account. No password is needed and live uploads are disabled.",
-      );
-      return;
-    }
     if (!allowedAccountPage(location.href)) {
-      say(
-        "Preview only. Website account changes and sign-in are disabled here.",
-      );
+      say("Open the website sign-in address to access your account.");
       return;
     }
     setAllowed(true);
@@ -292,42 +247,21 @@ export function Account({ reset = false }: { reset?: boolean }) {
           >
             {notice}
           </p>
-          {demo && (
-            <button
-              type="button"
-              className="button"
-              onClick={() => {
-                if (!previewHost()) return;
-                try {
-                  sessionStorage.setItem(previewKey, "yes");
-                  location.replace("/");
-                } catch {
-                  say("Allow session storage in this tab to try the preview.");
-                }
-              }}
-            >
-              Sign in to preview
-            </button>
+          {!reset && !mode && account && !account.upload && (
+            <div>
+              <p>This account does not have website management access.</p>
+              <button
+                className="button"
+                type="button"
+                disabled={account.busy}
+                onClick={account.logout}
+              >
+                Log out
+              </button>
+              <p role="status">{account.status}</p>
+            </div>
           )}
-          {!reset &&
-            !mode &&
-            account &&
-            !account.simulated &&
-            !account.upload && (
-              <div>
-                <p>This account does not have website management access.</p>
-                <button
-                  className="button"
-                  type="button"
-                  disabled={account.busy}
-                  onClick={account.logout}
-                >
-                  Log out
-                </button>
-                <p role="status">{account.status}</p>
-              </div>
-            )}
-          {!demo && !mode && !reset && (!account || account.upload) && (
+          {!mode && !reset && (!account || account.upload) && (
             <>
               <form
                 method="post"

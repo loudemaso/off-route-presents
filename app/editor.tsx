@@ -10,7 +10,7 @@ import {
   SaveControl,
   EditorMenu,
   FieldViewer,
-  type Preview,
+  type EditorControls,
 } from "./editing-tools";
 import { useControls, usePublishControls } from "./content/subscriptions";
 
@@ -259,7 +259,7 @@ export default function Editor({
 }: EditorOptions) {
   const { state, session, busy, owner, admin, editing } = reader;
   const linkHost = useRef<HTMLDivElement>(null);
-  const update = useWriter(reader, view, say);
+  const update = useWriter(reader, say);
   const [processing, setProcessing] = useState(false);
   const draftState = useDraft();
   const { active, draft, setDraft, finish } = draftState;
@@ -308,7 +308,7 @@ export default function Editor({
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [selection, setSelection]);
-  const preview: Preview = {
+  const controls: EditorControls = {
     ready: session !== undefined,
     owner,
     view,
@@ -337,7 +337,6 @@ export default function Editor({
     toggleLock: () => {
       if (selected && admin) void update("lock", selected);
     },
-    reset: () => update("reset"),
     draft: active
       ? {
           panel: fields[active].rich ? (
@@ -381,14 +380,14 @@ export default function Editor({
   return (
     <AccountToolbar
       account={account}
-      preview={{
-        ...preview,
-        tools: <FieldViewer preview={preview} />,
-        menu: (close) => <EditorMenu p={preview} close={close} />,
-        drafting: !!preview.draft,
-        panel: preview.draft?.panel,
-        left: <LeftControl p={preview} />,
-        save: <SaveControl p={preview} />,
+      controls={{
+        ...controls,
+        tools: <FieldViewer controls={controls} />,
+        menu: (close) => <EditorMenu p={controls} close={close} />,
+        drafting: !!controls.draft,
+        panel: controls.draft?.panel,
+        left: <LeftControl p={controls} />,
+        save: <SaveControl p={controls} />,
       }}
     />
   );

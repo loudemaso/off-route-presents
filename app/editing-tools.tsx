@@ -1,5 +1,4 @@
 "use client";
-import { sharedEditing } from "./preview-config";
 import { useEffect, useState, useRef } from "react";
 import { Lock, Icon, type ToolbarControls } from "./account-toolbar";
 import {
@@ -20,7 +19,7 @@ function Permissions({
   field,
   close,
 }: {
-  p: Preview;
+  p: EditorControls;
   field: Key;
   close: () => void;
 }) {
@@ -76,7 +75,7 @@ function Permissions({
     </div>
   );
 }
-export function FieldViewer({ preview: p }: { preview: Preview }) {
+export function FieldViewer({ controls: p }: { controls: EditorControls }) {
   const admin = p.owner && p.view === "admin";
   const [panel, setPanel] = useState<Key | null>(null);
   const slot = useRef<HTMLDivElement>(null);
@@ -191,7 +190,7 @@ export function FieldViewer({ preview: p }: { preview: Preview }) {
   );
 }
 
-function MoreOptions({ preview: p }: { preview: Preview }) {
+function MoreOptions({ controls: p }: { controls: EditorControls }) {
   return (
     <>
       {extraFields.map((k) => (
@@ -207,11 +206,10 @@ function MoreOptions({ preview: p }: { preview: Preview }) {
   );
 }
 
-export type Preview = ToolbarControls & {
+export type EditorControls = ToolbarControls & {
   field: Key | null;
   locked: boolean;
   toggleLock: () => void;
-  reset: () => void;
   more: (key: Key) => void;
   policy: State;
   toggleGroup: (scope: LockScope) => void;
@@ -225,7 +223,13 @@ export type Preview = ToolbarControls & {
   };
 };
 
-export function EditorMenu({ p, close }: { p: Preview; close: () => void }) {
+export function EditorMenu({
+  p,
+  close,
+}: {
+  p: EditorControls;
+  close: () => void;
+}) {
   return (
     <>
       {" "}
@@ -244,27 +248,14 @@ export function EditorMenu({ p, close }: { p: Preview; close: () => void }) {
             }}
           >
             <option value="">Choose…</option>
-            <MoreOptions preview={p} />
+            <MoreOptions controls={p} />
           </select>
         </label>
-      )}
-      {!sharedEditing && p.owner && p.view === "admin" && (
-        <button
-          type="button"
-          disabled={p.busy}
-          onClick={() => {
-            close();
-            p.reset();
-          }}
-        >
-          <Icon name="reset" />
-          Reset preview
-        </button>
       )}
     </>
   );
 }
-export function LeftControl({ p }: { p: Preview }) {
+export function LeftControl({ p }: { p: EditorControls }) {
   const draft = p.draft;
   return (
     <>
@@ -295,7 +286,7 @@ export function LeftControl({ p }: { p: Preview }) {
     </>
   );
 }
-export function SaveControl({ p }: { p: Preview }) {
+export function SaveControl({ p }: { p: EditorControls }) {
   const draft = p.draft;
   return (
     <>
@@ -305,8 +296,8 @@ export function SaveControl({ p }: { p: Preview }) {
           type="button"
           className="save-tool"
           disabled={p.busy || !draft.valid}
-          title={sharedEditing ? "Save changes" : "Save preview"}
-          aria-label={sharedEditing ? "Save changes" : "Save preview"}
+          title="Save changes"
+          aria-label="Save changes"
           onClick={draft.save}
         >
           <Icon name="check" />

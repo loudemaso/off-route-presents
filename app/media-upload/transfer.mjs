@@ -1,4 +1,4 @@
-// Same-origin transfer protocol shared with the protected Draft uploader.
+// Same-origin transfer protocol.
 // React owns the queue UI. Keep chunk receipts between retries.
 import {
   createLimiter,
@@ -93,7 +93,7 @@ export function uploader(update, endSession) {
         throw Error(
           "An earlier save needs its status checked before another upload can start.",
         );
-      item.message = "Waiting for the earlier Notion save to finish…";
+      item.message = "Waiting for the earlier save to finish…";
       const id = pendingProcessing;
       let status;
       try {
@@ -160,7 +160,7 @@ export function uploader(update, endSession) {
       );
     alive(run);
     item.progress = 100;
-    item.message = "Transfer complete — waiting to save in Notion…";
+    item.message = "Transfer complete — waiting to save the draft…";
     return processingSlot(async () => {
       alive(run);
       await waitForPrevious(item, run);
@@ -182,7 +182,7 @@ export function uploader(update, endSession) {
             "Processing could not start. Retry to check this upload.",
           );
       }
-      item.message = "Transfer complete — saving in Notion…";
+      item.message = "Transfer complete — saving the draft…";
       for (let attempt = 0; attempt < 480; attempt++) {
         update();
         await pause(run, 2000);
@@ -264,7 +264,7 @@ export function uploader(update, endSession) {
             ? "failed"
             : "review",
         receipt.state === "draft"
-          ? "Saved in Notion."
+          ? "Draft saved."
           : receipt.state === "retryable"
             ? "Not saved. It is safe to retry."
             : "Awaiting owner review; do not resend.",

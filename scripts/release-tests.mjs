@@ -36,7 +36,8 @@ async function send(body, id, status = 200, source = origin) {
   return JSON.parse(txt);
 }
 const key = "homepage.hero.title";
-if (!devSite) assert.doesNotMatch(await page(), /Preview only|No address was submitted/);
+if (!devSite)
+  assert.doesNotMatch(await page(), /Preview only|No address was submitted/);
 const read = { action: "read", keys: [key] };
 assert.equal(
   (await fetch(origin + "/api/preview", { method: "POST" })).status,
@@ -57,20 +58,43 @@ for (const path of [
   "/posts/a-story/",
 ]) {
   const html = await page(path);
-  assert.doesNotMatch(
-    html,
-    /class="lab-bar"|Sign in to preview/,
-  );
+  assert.doesNotMatch(html, /class="lab-bar"|Sign in to preview/);
   assert.equal(html.includes('name="robots" content="noindex'), devSite);
 }
 if (devSite) {
   assert.equal((await fetch(origin + "/newsletter-form.html")).status, 404);
-  assert.match(await page(), /No address will be submitted/);
+  assert.match(await page(), /Test submission only/);
 } else {
   assert.match(await page("/newsletter-form.html"), /off-route-updates/);
 }
 for (const path of ["/media-upload/", "/reset-password/", "/sign-in/"])
   assert.match(await page(path), /noindex/);
+const form = new URLSearchParams({
+  "form-name": "off-route-updates-dev",
+  "bot-field": "",
+  email: "test@example.invalid",
+});
+const subscribe = async (body, source = origin) =>
+  (
+    await fetch(origin + "/api/newsletter", {
+      method: "POST",
+      headers: { origin: source },
+      body,
+    })
+  ).status;
+assert.equal(await subscribe(form), devSite ? 204 : 404);
+if (devSite) {
+  assert.equal(await subscribe(form, "https://example.invalid"), 403);
+  for (const [name, value] of [
+    ["email", "bad"],
+    ["bot-field", "bot"],
+    ["form-name", "off-route-updates"],
+  ]) {
+    const bad = new URLSearchParams(form);
+    bad.set(name, value);
+    assert.equal(await subscribe(bad), 400);
+  }
+}
 await send(read, null, 401);
 await send(read, "member", 403);
 for (const id of ["member", "owner", "staff"]) {
@@ -100,6 +124,18 @@ await send({ ...save, value: "Most recent value" }, "owner");
 assert.match(await page(), /Most recent value/);
 await send({ ...save, value: row.state.defaults[key] }, "owner");
 assert.doesNotMatch(await page(), /Most recent value/);
+await send({ action: "lock", key, scope: "instance", locked: true }, "owner");
+await send(save, "staff", 403);
+await send({ action: "lock", key, scope: "type", locked: true }, "owner");
+await send({ action: "lock", key, scope: "instance", locked: false }, "owner");
+await send(save, "staff", 403);
+await send({ action: "lock", key, scope: "type", locked: false }, "owner");
+const { state: snapshot } = await send(read, "staff");
+assert.equal(snapshot.locks[key], false);
+assert.deepEqual(
+  await send({ ...read, knownRevision: snapshot.revision }, "staff"),
+  { unchanged: true },
+);
 const imageKey = "homepage.founder.photo";
 const bytes = readFileSync("Resources/Brand/lou-demaso.webp");
 const photo = {

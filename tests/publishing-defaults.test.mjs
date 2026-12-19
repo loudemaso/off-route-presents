@@ -4,7 +4,6 @@ import { createPublisher } from "../netlify/functions/publish-content.mjs";
 import { defaultProperties, slugFromName } from "../publishing-defaults.mjs";
 import { sources } from "../notion.mjs";
 import { PUBLISHED_KEY, snapshotContent } from "../published-content.mjs";
-import { renderPage } from "../render.mjs";
 import { MemoryStore } from "./helpers.mjs";
 
 const text = (content) => [{ text: { content }, plain_text: content }];
@@ -77,12 +76,6 @@ test("Name-only Artists, Events and Posts publish, write defaults, and survive r
     let item = snapshotContent(await s.get(PUBLISHED_KEY))[kind][0];
     assert.equal(item.image, undefined);
     if (kind === "events") assert.equal(item.start, undefined);
-    const content = snapshotContent(await s.get(PUBLISHED_KEY));
-    for (const path of ["/", `/${kind}/`, `/${kind}/${item.slug}/`]) {
-      const html = renderPage(path, content, "test");
-      assert.ok(html.includes(item.name));
-      assert.doesNotMatch(html, /url=undefined|Invalid Date|<time datetime=""/);
-    }
     current.properties.Status.status.name = "Draft";
     tick();
     await publish(req(current.id));
@@ -169,30 +162,4 @@ test("a status change during default writeback cannot publish a Draft", async (t
     false,
   );
   assert.equal(snapshotContent(await s.get(PUBLISHED_KEY)).artists.length, 0);
-});
-
-test("undated events follow dated upcoming events, stay out of past, and leave dates blank", () => {
-  const event = (slug, start) => ({
-    id: slug,
-    slug,
-    name: slug,
-    start,
-    lineup: [],
-    body: "",
-  });
-  const content = {
-    artists: [],
-    posts: [],
-    events: [
-      event("undated"),
-      event("past", "2020-01-01"),
-      event("future", "2030-01-01"),
-    ],
-  };
-  const html = renderPage("/events/", content, "test", new Date("2026-11-20"));
-  assert.ok(html.indexOf("/events/future/") < html.indexOf("/events/undated/"));
-  assert.ok(html.indexOf("/events/undated/") < html.indexOf("Past shows"));
-  const detail = renderPage("/events/undated/", content, "test");
-  assert.doesNotMatch(detail, /<time|<dt>Music|full-flyer|url=undefined/);
-  assert.match(detail, /event-layout no-cover/);
 });

@@ -1,5 +1,5 @@
 // Local builds append immutable registration migrations. Hosted builds check
-// the committed inputs before Netlify runs the migrations on the preview DB.
+// the committed inputs before Netlify runs the migrations on the deployment database.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { fields, fieldKeys, components, site } from "../app/fields.ts";
 const folder = "netlify/database/migrations";

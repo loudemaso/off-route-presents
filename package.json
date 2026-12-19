@@ -12,12 +12,11 @@
     "build": "next build --webpack",
     "start": "node scripts/local-fields.mjs start",
     "check": "tsc --noEmit",
-    "test": "node --test lab-tests.mjs scripts/test-architecture.mjs",
-    "test:publisher": "node scripts/platform.mjs && node --test tests/website-session.test.mjs tests/media-upload-active.test.mjs tests/media-chunks.test.mjs tests/gallery-publishing.test.mjs tests/published-content.test.mjs tests/shared-catalog.test.mjs tests/share-image.test.mjs",
-    "test:preview": "bash scripts/preview-checks.sh",
+    "test": "node scripts/platform.mjs && node --test scripts/test-architecture.mjs tests/*.test.mjs",
     "verify:dev": "DEV_SITE_TEST=1 npm run build && DEV_SITE_TEST=1 bash scripts/release-checks.sh",
-    "verify:release": "npm run test:publisher && npm run verify:dev && RELEASE_TEST=1 npm run build && bash scripts/release-checks.sh",
-    "verify:preview": "node scripts/register-components.mjs --check && npm run check && npm run test:migration && npm run test:content && npm run build && npm run test:preview"
+    "verify:release": "npm run verify:dev && RELEASE_TEST=1 npm run build && bash scripts/release-checks.sh",
+    "verify:preview": "node scripts/register-components.mjs --check && npm run check && npm run test:migration && npm run test:content && npm test",
+    "verify": "npm run verify:preview && npm run verify:release"
   },
   "dependencies": {
     "@netlify/blobs": "10.7.13",
@@ -51,5 +50,6 @@
   "devDependencies": {
     "@netlify/database-dev": "1.0.2",
     "@netlify/plugin-nextjs": "5.16.12"
-  }
+  },
+  "type": "module"
 }

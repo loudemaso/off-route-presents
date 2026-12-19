@@ -13,7 +13,7 @@ import {
   PHOTO_LIMIT,
   createNotionClient,
   fingerprint,
-  importPhoto,
+  importPhoto,inspectPhoto,
   isID,
   idKey,
 } from "./media-import.mjs";
@@ -95,6 +95,7 @@ export async function sweepExpired(store, now = Date.now(), owner) {
       if (m.expires <= now) {
         await cleanSession(store, m.id, m.count, true); cleaned++; continue;
       }
+      if(result?.temporary) continue;
       if (result) {
         await cleanSession(store, m.id, m.count); cleaned++; continue;
       }
@@ -128,10 +129,7 @@ export function createChunkAPI({
   now = Date.now,
   storeFactory = (settings) =>
     getStore({
-      name:
-        settings.mode === "active-media-drafts"
-          ? "off-route-gallery-upload-temp-v1"
-          : "off-route-gallery-upload-test-temp-v1",
+      name:settings.store,
       consistency: "strong",
     }),
   receiptFactory = (settings) =>
@@ -182,10 +180,7 @@ export function createChunkAPI({
       store = storeFactory(settings);
       if (action === "config") {
         await sweepExpired(store, now(), owner);
-        // Retire legacy team-only leftovers only in the existing protected preview.
-        if (context.deploy.context === "branch-deploy")
-          await sweepExpired(store, now(), fingerprint(Buffer.from(context.user.id)));
-        return json({ chunkSize: CHUNK_SIZE, limit: PHOTO_LIMIT });
+        return json({ chunkSize: CHUNK_SIZE, limit: PHOTO_LIMIT,notice:settings.notice });
       }
       const input = ["start", "process", "cancel"].includes(action)
         ? await details(request)
@@ -206,9 +201,6 @@ export function createChunkAPI({
             "Choose a photo up to 50 MB with a valid filename.",
           );
         await sweepExpired(store, now(), owner);
-        // Retire legacy team-only leftovers only in the existing protected preview.
-        if (context.deploy.context === "branch-deploy")
-          await sweepExpired(store, now(), fingerprint(Buffer.from(context.user.id)));
         const id = randomUUID(),
           count = Math.ceil(input.size / CHUNK_SIZE);
         await store.setJSON(
@@ -234,6 +226,7 @@ export function createChunkAPI({
       }
       const result = await store.get(prefix(id) + "result", { type: "json" });
       if (action === "receipt") {
+        if(!settings.sources)return json(result??{state:"processing"});
         const receipt = await receiptFactory(settings).get(idKey(settings.sources.media) + "/sessions/" + id, { type: "json" });
         if (!receipt || receipt.owner !== owner) return json({ error: "Receipt not found" }, 404);
         return json({ state: receipt.phase });
@@ -255,7 +248,8 @@ export function createChunkAPI({
       if (action === "cancel") {
         const claimed = await store.setJSON(prefix(id) + "lock", { at: now(), cancelled: true }, { onlyIfNew: true });
         if (!claimed.modified && !result)
-          throw new IntakeError("Processing has started. It may still finish in Notion.", 409, "processing");
+          throw new IntakeError("Processing has started. The draft may still be saved.", 409, "processing");
+        if(result?.temporary)return json(result);
         const outcome = result || { state: "cancelled", message: "Browser upload cancelled." };
         await store.setJSON(prefix(id) + "result", outcome, { onlyIfNew: true });
         // Retain the manifest/tombstone until expiry so a late PUT cannot leave orphan chunks.
@@ -334,7 +328,11 @@ export function createChunkAPI({
       if (!claimed.modified) return json({ state: "processing" }, 202);
       let outcome;
       try {
-        outcome = await importPhoto({
+        if(!settings.sources){
+          // The immutable, verified session chunks are the draft until expiry.
+          await inspectPhoto(bytes,manifest.filename,PHOTO_LIMIT);
+          outcome={state:"draft",temporary:true,message:"Draft saved privately on dev for 24 hours."};
+        }else outcome = await importPhoto({
           bytes,
           filename: manifest.filename,
           source: settings.sources.media,
@@ -348,10 +346,7 @@ export function createChunkAPI({
           maxBytes: PHOTO_LIMIT,
           plainIntake: true,
           uploadSession: id,
-          destinationLabel:
-            settings.mode === "active-media-drafts"
-              ? "Media"
-              : "isolated Media",
+          destinationLabel:"Media",
         });
       } catch (error) {
         outcome = {
@@ -364,7 +359,7 @@ export function createChunkAPI({
         };
       }
       await store.setJSON(prefix(id) + "result", outcome, { onlyIfNew: true });
-      await cleanSession(store, id, manifest.count);
+      if(!outcome.temporary) await cleanSession(store, id, manifest.count);
       return json(outcome);
     } catch (error) {
       return json(

@@ -1,4 +1,4 @@
-import { scopeId, type State, type Key, type Access } from "../fields.ts";
+import { scopeId, type State, type Key } from "../fields.ts";
 export type Patch = {
   key: Key;
   revision: number;

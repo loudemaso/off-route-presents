@@ -17,7 +17,6 @@ import {
   testBuild,
   testRuntime,
 } from "./media-upload-fixture.mjs";
-import { renderUploadPage } from "../media-upload-page.mjs";
 const photo = await sharp({
   create: { width: 20, height: 40, channels: 3, background: "#123456" },
 })
@@ -47,7 +46,7 @@ function fixture(options = {}) {
   const config = {
     env: testEnv,
     build: testBuild,
-    identity: () => ({ id: "uploader" }),
+    identity: () => ({ id: "uploader",roles:["uploader"] }),
     storeFactory: () => temp,
     receiptFactory: () => f.store,
     clientFactory: f.clientFactory,
@@ -133,14 +132,14 @@ test("ownership, auth, branch, method, origin, size, metadata and unknown action
     const api = createChunkAPI({ ...f.config, identity: () => null });
     assert.equal((await api(request(action), testRuntime)).status, 401);
     assert.equal(
-      (await f.api(request(action), { deploy: { context: "production" } }))
+      (await f.api(request(action), { deploy: { context: "branch-deploy" } }))
         .status,
       404,
     );
   }
   const other = createChunkAPI({
     ...f.config,
-    identity: () => ({ id: "other" }),
+    identity: () => ({ id: "other",roles:["editor"] }),
   });
   assert.equal(
     (
@@ -269,22 +268,6 @@ test("tampered complete bytes and fake image bytes cannot reach Notion", async (
   assert.equal((await (await f.process(t.id)).json()).state, "failed");
   assert.equal(f.calls.length, 0);
 });
-test("uploader has no tag or credit inputs and describes the larger unchanged originals", () => {
-  const html = renderUploadPage({ mode: "ready" });
-  assert.doesNotMatch(html, /<select|name="(?:credit|events|artists|posts)"/);
-  assert.match(html, /Up to 50 MB each/);
-  assert.match(html, /<h1>Media Upload<\/h1>/);
-  assert.match(html, />Choose Photos<\/button><p id="upload-file-help">JPEG, PNG or WebP\. Up to 50 MB each\.<\/p>/);
-  assert.doesNotMatch(html, /Original proportions, no resizing/);
-  assert.doesNotMatch(html, /Use the file picker or drop files in this area|Up to two photos move through the queue together|Keep this tab open until finished/);
-  assert.match(html, /class="upload-actions" id="upload-actions" hidden/);
-  assert.doesNotMatch(html, /upload-summary|photos finished|upload-intro|One batch, one story|Drop your photos here|Add photos to the Media table|Nothing is published from this screen/);
-  assert.match(html, /<button[^>]+id="upload-choose"[^>]*>Choose Photos<\/button>/);
-  assert.match(html, /<input hidden tabindex="-1" id="upload-photos"/);
-  assert.match(html, /id="upload-start" disabled>Upload<\/button>/);
-  assert.match(html, /class="upload-secondary" type="button" id="upload-cancel" disabled>Cancel<\/button>/);
-});
-
 test("concurrent separate sessions of the same original each create their own Draft", async () => {
   const f = fixture(), a = await f.begin(), b = await f.begin();
   await Promise.all([f.chunks(a), f.chunks(b)]);
@@ -378,7 +361,7 @@ test("cleanup failures fail the new start honestly and later starts retry cleanu
 });
 test("cleanup bounds manifest checks per start and rotates through larger queues", async () => {
   const f = fixture();
-  const owner = fingerprint(Buffer.from(JSON.stringify(["website-v1", "fixture-team", "uploader"])));
+  const owner = fingerprint(Buffer.from(JSON.stringify(["website-v2", "uploader"])));
   for (let i = 0; i < 101; i++) {
     const id = randomUUID(), p = "sessions/" + id + "/";
     await f.temp.setJSON(p + "manifest", { id, owner, count: 1, expires: Date.now() + SESSION_TTL });
@@ -402,36 +385,9 @@ test("new jobs remove bytes from an interrupted old processor but preserve its r
 });
 test("session intake policy denies existing-row queries and still verifies uploaded bytes", async () => {
   const f = fixture(), session = randomUUID();
-  const sources = JSON.parse(testEnv.MEDIA_UPLOAD_TEST_SOURCES);
+  const sources = (await import("./media-upload-fixture.mjs")).testSources;
   const client = restrictIntakeClient(f.clientFactory("fixture"), sources, { uploadSession: session, expectedHash: "0".repeat(64) });
   await assert.rejects(client(`data_sources/${sources.media}/query`, { filter: { property: "Import ID", rich_text: { equals: fingerprint(photo) } }, page_size: 2 }), e => e.code === "policy");
   await assert.rejects(importPhoto({ bytes: photo, filename: "night.png", source: sources.media, client, receipts: f.store, plainIntake: true, uploadSession: session }), e => e.code === "reconcile");
   assert.equal(f.rows.length, 0);
-});
-
-test("new signed-in jobs clean eligible legacy team chunks without adopting active legacy sessions", async () => {
-  const f = fixture(), owner = fingerprint(Buffer.from(testRuntime.user.id));
-  const failed = randomUUID(), active = randomUUID();
-  for (const id of [failed, active]) {
-    await f.temp.setJSON("sessions/"+id+"/manifest", {id,owner,count:1,expires:Date.now()+SESSION_TTL});
-    await f.temp.set("sessions/"+id+"/chunk-0",photo);
-  }
-  await f.temp.setJSON("sessions/"+failed+"/result",{state:"failed"});
-  await f.begin();
-  assert.equal(f.temp.values.has("sessions/"+failed+"/chunk-0"),false);
-  assert.equal(f.temp.values.has("sessions/"+active+"/chunk-0"),true);
-  const response = await createChunkAPI(f.config)(request("status?id="+active,undefined,"GET"),testRuntime);
-  assert.equal(response.status,404);
-});
-
-test("legacy status alias preserves session response, ownership and dual-auth checks", async()=>{
-  const { config } = await import("../netlify/functions/media-chunks.mjs");
-  assert.deepEqual(config.path,["/api/media-upload/chunks/:action","/api/media-upload/status"]);
-  const f=fixture(), session=await f.begin();
-  const legacy=new Request(origin+"/api/media-upload/status?id="+session.id);
-  const canonical=request("status?id="+session.id,undefined,"GET");
-  assert.deepEqual(await(await f.api(legacy,testRuntime)).json(),await(await f.api(canonical,testRuntime)).json());
-  assert.equal((await createChunkAPI({...f.config,identity:()=>null})(legacy,testRuntime)).status,401);
-  assert.equal((await createChunkAPI({...f.config,identity:()=>({id:"other"})})(legacy,testRuntime)).status,404);
-  assert.equal((await f.api(legacy,{...testRuntime,user:undefined})).status,401);
 });

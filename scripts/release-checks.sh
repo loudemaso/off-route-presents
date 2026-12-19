@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ -n "${NETLIFY:-}" || "${CONTEXT:-}" == production ]]; then exit 1; fi
-export LAB_PORT=3144 RELEASE_TEST=1 OFF_ROUTE_FIELD_ADMIN_EMAIL=owner@example.invalid
+export LOCAL_PORT=3144 RELEASE_TEST=1 OFF_ROUTE_FIELD_ADMIN_EMAIL=owner@example.invalid
 dir=$(mktemp -d)
 cleanup() {
   kill "$pid" 2>/dev/null || true
   wait "$pid" || true
   rm -rf "$dir"
 }
-LAB_TEST_ROOT="$dir" NODE_OPTIONS="${NODE_OPTIONS:-} --require=./scripts/identity-fixture.cjs" \
-  node scripts/local-fields.mjs start -H 127.0.0.1 -p "$LAB_PORT" &
+LOCAL_TEST_ROOT="$dir" NODE_OPTIONS="${NODE_OPTIONS:-} --require=./scripts/identity-fixture.cjs" \
+  node scripts/local-fields.mjs start -H 127.0.0.1 -p "$LOCAL_PORT" &
 pid=$!
 trap cleanup EXIT
 for i in {1..100}; do
@@ -19,4 +19,6 @@ for i in {1..100}; do
 done
 curl --noproxy '*' -fsS http://127.0.0.1:3144/ >/dev/null
 node scripts/release-tests.mjs
+node --test scripts/site-tests.mjs
 python -u scripts/browser-release.py
+python -u scripts/session-tests.py

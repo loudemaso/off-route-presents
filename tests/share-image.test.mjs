@@ -1,34 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import sharp from "sharp";
-import { renderPage } from "../render.mjs";
+import { homepagePhoto } from "../catalog-rules.mjs";
+import { cardPath } from "../share-card.mjs";
 import { publicCatalog, SITE_ORIGIN } from "../shared-catalog.mjs";
 import { serveCard } from "../netlify/functions/share-image.mjs";
 
 const content = { artists: [], events: [], posts: [], gallery: [] };
 const photo = letter => ({ id: letter, image: "/content-images/" + letter.repeat(24) + ".png", homepageBanner: true });
-const home = data => renderPage("/", data, "v");
-const url = html => html.match(/property="og:image" content="([^"]+)"/)[1];
-
-test("Homepage metadata matches the visible banner across production and preview", () => {
-  const data = { ...content, gallery: [{...photo("a"),video:"video"}, {...photo("b"),hideFromGallery:true}] };
-  const page = home(data);
-  assert.ok(page.includes("b".repeat(24) + ".png"));
-  assert.equal(url(page), SITE_ORIGIN + "/share/home-v1-" + "b".repeat(24) + ".png.jpg");
-  assert.equal(url(home(publicCatalog(data).content)), url(page));
-  assert.ok(page.includes('name="twitter:image" content="' + url(page) + '"'));
-  assert.match(page, /og:image:width" content="1200"/);
-  assert.match(page, /og:image:height" content="630"/);
-  assert.notEqual(url(page), url(home({...content, gallery:[photo("c")]})));
-  const event = { name:"Live", slug:"live", id:"x", lineup:[], image:"/flyer.jpg",body:"" };
-  assert.equal(url(renderPage("/events/live/", {...content,events:[event]}, "v")), SITE_ORIGIN + "/flyer.jpg");
+const url = data => SITE_ORIGIN+cardPath(homepagePhoto(data).image);
+test("Share cards follow the selected photo in both feeds",()=>{
+ const data = { ...content, gallery: [{...photo("a"),video:"video"}, {...photo("b"),hideFromGallery:true}] };
+ assert.equal(url(data), SITE_ORIGIN + "/share/home-v1-" + "b".repeat(24) + ".png.jpg");
+ assert.equal(url(publicCatalog(data).content),url(data));
 });
-
 test("Default and uploaded photos produce full-size JPEGs with a centered white mark", async () => {
-  const fallback = await serveCard(new Request(url(home(content))));
+  const fallback = await serveCard(new Request(url(content)));
   assert.equal(fallback.status, 200);
   const input = await sharp({create:{width:600,height:900,channels:3,background:"#004000"}}).png().toBuffer();
-  const target = url(home({...content,gallery:[photo("c")]}));
+  const target = url({...content,gallery:[photo("c")]});
   const reply = await serveCard(new Request(target), async () => input);
   assert.equal(reply.headers.get("content-type"), "image/jpeg");
   const bytes = Buffer.from(await reply.arrayBuffer());

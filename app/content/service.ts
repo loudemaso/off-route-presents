@@ -1,7 +1,7 @@
 import { instances, type InstanceId } from "../fields.ts";
 import { publishedContent } from "./published.ts";
 import clean from "sanitize-html";
-import { externalize, imageResponse, maintainImages } from "./media.ts";
+import { externalize, imageResponse } from "./media.ts";
 import {
   compoundValue,
   fieldKeys,
@@ -12,17 +12,7 @@ import {
   fields,
   type Key,
 } from "../fields.ts";
-import {
-  publicWorkspace,
-  catalogState,
-  create,
-  invitation,
-  read,
-  write,
-  migrateImages,
-} from "../api/preview/store.ts";
-
-const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+import { publicWorkspace, read, write } from "./store.ts";
 export const reply = (data: object, status = 200) =>
   Response.json(data, {
     status,
@@ -94,20 +84,11 @@ function paragraphCopy(value: string, current: string) {
 // The only writable provider is the registered site-owned catalog. The
 // published Notion adapter supplies read-only content to Server Components.
 export async function sharedFields(
-  input: Record<string, unknown>,
+  b: Record<string, unknown>,
   role: "admin" | "editor",
 ) {
-  if (!["read", "save", "lock", "media"].includes(String(input.action)))
+  if (!["read", "save", "lock", "media"].includes(String(b.action)))
     return reply({ error: "Unavailable operation" }, 403);
-  return preview(
-    { ...input, id: publicWorkspace, token: publicWorkspace },
-    role,
-  );
-}
-async function preview(
-  b: Record<string, unknown>,
-  verifiedRole?: "admin" | "editor",
-) {
   const requested = b.keys ?? fieldKeys;
   if (
     typeof b.action !== "string" ||
@@ -117,38 +98,10 @@ async function preview(
   )
     return reply({ error: "Invalid Field selection" }, 400);
   const keys = [...new Set<Key>(requested)];
-  if (
-    ![
-      "catalog",
-      "create",
-      "read",
-      "save",
-      "lock",
-      "reset",
-      "media",
-      "migrate",
-      "maintain",
-    ].includes(String(b.action))
-  )
-    return reply({ error: "Unknown operation" }, 400);
-
-  if (b.action === "catalog") return reply({ state: await catalogState(keys) });
-  if (b.action === "create") return reply(await create(keys));
-  if (
-    typeof b.id !== "string" ||
-    !uuid.test(b.id) ||
-    typeof b.token !== "string" ||
-    !uuid.test(b.token)
-  )
-    return reply({ error: "Sign in to a preview" }, 401);
   const single =
     b.action === "save" || b.action === "lock" || b.action === "media";
   if (single && !validKey(b.key)) return reply({ error: "Unknown field" }, 400);
-  const selected = single
-    ? [b.key as Key]
-    : b.action === "migrate" || b.action === "maintain"
-      ? []
-      : keys;
+  const selected = single ? [b.key as Key] : keys;
   // Replay only the requested field operation against the latest row. A
   // concurrent lock or a write to another key must survive every retry.
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -158,28 +111,12 @@ async function preview(
       Number.isSafeInteger(b.knownRevision)
         ? b.knownRevision
         : -1;
-    const entry = await read(
-      b.id,
-      b.token,
-      selected,
-      knownRevision,
-      verifiedRole,
-    );
+    const entry = await read(selected, role, knownRevision);
     if (!entry) return reply({ error: "Workspace unavailable" }, 404);
     const { state: row, admin } = entry;
     if (!entry.authorized) return reply({ error: "No access" }, 403);
     if (!row) return reply({ unchanged: true });
-    if (b.action === "read")
-      return reply({
-        admin,
-        state: row,
-        ...(admin && !verifiedRole ? { editor: invitation(b.token) } : {}),
-      });
-    if (b.action === "maintain")
-      return admin
-        ? reply({ removed: await maintainImages(b.id) })
-        : reply({ error: "Owner only" }, 403);
-    if (b.action === "migrate") return reply(await migrateImages(b.id));
+    if (b.action === "read") return reply({ admin, state: row });
     const key = b.key as Key;
     if (b.action === "media") {
       if (
@@ -189,7 +126,7 @@ async function preview(
         JSON.parse(row.edits[key] ?? "{}").src !== b.src
       )
         return reply({ error: "Image unavailable" }, 404);
-      return imageResponse(b.id, b.src);
+      return imageResponse(publicWorkspace, b.src);
     }
     if (
       b.scope !== undefined &&
@@ -205,29 +142,17 @@ async function preview(
       return reply(
         {
           error: "This field is locked. Your draft is still here.",
-          ...(single ? { patch: patch(row, key) } : {}),
+          patch: patch(row, key),
         },
         403,
       );
-    if (b.action === "reset" && b.revision !== row.revision)
-      return reply(
-        {
-          error: "Preview changed. Check the latest version before saving.",
-          state: row,
-        },
-        409,
-      );
-    if (b.action === "reset") {
-      row.edits = {};
-      row.locks = { ...(await catalogState(keys)).locks };
-      row.groups = {};
-    } else if (b.action === "lock" && typeof b.locked === "boolean") {
+    if (b.action === "lock" && typeof b.locked === "boolean") {
       if (!group) row.locks[key] = b.locked;
       else if (b.locked) row.groups[group] = true;
       else delete row.groups[group];
     } else if (b.action === "save") {
       const value = await validated(
-        b.id,
+        publicWorkspace,
         key,
         b.value,
         row.defaults[key]!,
@@ -241,20 +166,9 @@ async function preview(
       if (value === row.defaults[key]) delete row.edits[key];
       else row.edits[key] = value;
     } else return reply({ error: "Unknown operation" }, 400);
-    if (
-      await write(
-        b.id,
-        row,
-        b.action === "reset" ? null : key,
-        admin,
-        b.action,
-        group,
-      )
-    ) {
+    if (await write(row, key, admin, b.action, group)) {
       row.revision++;
-      return b.action === "reset"
-        ? reply({ state: row })
-        : reply({ patch: patch(row, key) });
+      return reply({ patch: patch(row, key) });
     }
   }
   return reply(
@@ -282,5 +196,4 @@ export const contentService = {
     return instances[id];
   },
   published: publishedContent,
-  preview,
 };

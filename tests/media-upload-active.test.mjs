@@ -4,7 +4,6 @@ import {
   restrictIntakeClient,
 } from "../media-intake-policy.mjs";
 import { intakeConfig } from "../media-upload-service.mjs";
-import { createUploadPage } from "../netlify/functions/media-upload.mjs";
 import { createPublisher } from "../netlify/functions/publish-content.mjs";
 import { publicCatalog } from "../shared-catalog.mjs";
 import { PUBLISHED_KEY, snapshotContent } from "../published-content.mjs";
@@ -30,14 +29,14 @@ const photo = await sharp({
   .png()
   .toBuffer();
 test("active Media mode is explicit, fixed to verified sources, explicitly credentialed and private", () => {
-  const settings = intakeConfig(activeEnv);
+  const settings = intakeConfig(activeEnv,testBuild);
   assert.deepEqual(settings.sources, ACTIVE_MEDIA_SOURCES);
   assert.equal(settings.token, "fake-dedicated-uploader-token");
   assert.equal(
     settings.receiptStore,
     "off-route-media-intake-active-drafts-v1",
   );
-  assert.notEqual(settings.receiptStore, intakeConfig(testEnv).receiptStore);
+
   assert.equal(
     ACTIVE_MEDIA_SOURCES.media,
     "42d27987-1128-8191-877a-000bee6a2fef",
@@ -50,9 +49,9 @@ test("active Media mode is explicit, fixed to verified sources, explicitly crede
     },
     { ...activeEnv, MEDIA_UPLOAD_ACTIVE_SOURCE: "another-table" },
     { ...activeEnv, MEDIA_UPLOAD_MODE: "automatic" },
-    { MEDIA_UPLOAD_ACTIVE_NOTION_TOKEN: "unused" },
+    {},
   ])
-    assert.equal(intakeConfig(env), null);
+    assert.equal(intakeConfig(env,testBuild), null);
 });
 test("active chunk intake attaches unchanged bytes as a session-scoped Draft without metadata or publication", async () => {
   const f = await uploadChunkFixture(photo, { env: activeEnv, sources: ACTIVE_MEDIA_SOURCES });
@@ -168,21 +167,30 @@ test("an active-table new Draft remains excluded through the publisher and publi
   );
 });
 
-test('authorized preview reuses publisher credential with fixed Draft destination and no secret in HTML',async()=>{
-const env={NOTION_TOKEN:'fake-existing-publisher-token'};
-assert.equal(intakeConfig(env,testBuild).token,env.NOTION_TOKEN);
-assert.equal(intakeConfig(env,{...testBuild,branch:'other'}),null);
-assert.equal(intakeConfig(env,{...testBuild,context:'production'}),null);
-assert.equal(intakeConfig({},testBuild),null);
-assert.equal(intakeConfig({...env,MEDIA_UPLOAD_MODE:'disabled'},testBuild),null);
-const context={...testRuntime,user:{id:'netlify-user-fixture'}};
-const f=await uploadChunkFixture(photo,{env,sources:ACTIVE_MEDIA_SOURCES,context});
-assert.equal(f.response.status,200);
-assert.ok(f.calls.every(c=>c.headers.Authorization === 'Bearer fake-existing-publisher-token'));
-assert.equal(f.rows[0].properties.Status.status.name,'Draft');
-assert.equal(f.calls.find(c=>c.path==='pages').body.parent.data_source_id,ACTIVE_MEDIA_SOURCES.media);
-const html=await(await createUploadPage({env,build:testBuild,identity:async()=>({id:"website-fixture"})})(new Request('https://preview.example/media-upload/'),context)).text();
-assert.match(html,/data-upload-mode="ready"/);
-assert.doesNotMatch(html,/fake-existing-publisher-token/);
-assert.equal((await f.handler(f.req('config',undefined,'GET'),{...context,deploy:{context:'production'}})).status,404);
+
+test("dev ignores inherited live credentials, validates drafts and sweeps expired bytes",async()=>{
+ const build={...testBuild,context:"branch-deploy",branch:"dev"};
+ const context={...testRuntime,deploy:{...testRuntime.deploy,context:build.context}};
+ const env={...activeEnv,...testEnv};
+ const policy=intakeConfig(env,build);
+ assert.ok(!policy.token && !policy.sources && !policy.receiptStore);
+ assert.notEqual(policy.store,intakeConfig(env,testBuild).store);
+ for(const override of [{branch:"main"},{branch:"feature/gallery"},{context:"production"},{siteId:"other"}])
+   assert.equal(intakeConfig(env,{...build,...override}),null);
+ const options={env,build,context};
+ const f=await uploadChunkFixture(photo,options);
+ assert.equal((await f.response.json()).temporary,true);
+ assert.equal(f.calls.length,0);
+ const {sweepExpired,SESSION_TTL}=await import("../media-upload-chunks.mjs");
+ const prefix="sessions/"+f.session.id+"/";
+ const {owner}=await f.temp.get(prefix+"manifest");
+ const receipt=await f.handler(f.req("receipt?id="+f.session.id,undefined,"GET"),context);
+ assert.equal((await receipt.json()).state,"draft");
+ await sweepExpired(f.temp,Date.now(),owner);
+ assert.deepEqual(Buffer.from(await f.temp.get(prefix+"chunk-0")),photo);
+ await sweepExpired(f.temp,Date.now()+SESSION_TTL+100,owner);
+ assert.equal(await f.temp.get(prefix+"chunk-0"),null);
+ const bad=await uploadChunkFixture(Buffer.from("not a photo"),options);
+ assert.equal((await bad.response.json()).state,"failed");
+ assert.equal(bad.calls.length,0);
 });

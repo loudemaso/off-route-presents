@@ -489,7 +489,7 @@ export type State = {
   locks: Partial<Record<Key, boolean>>;
   edits: Partial<Record<Key, string>>;
 };
-export type Access = { id: string; token: string };
+
 export const base: State = {
   revision: 0,
   locks: Object.fromEntries(

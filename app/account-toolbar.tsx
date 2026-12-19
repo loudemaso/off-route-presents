@@ -2,12 +2,10 @@
 
 import { useEffect, useRef, useState, useId } from "react";
 
-import { profiles } from "./preview-config";
 import "./account-toolbar.css";
 
 export type WebsiteAccount = {
   name: string;
-  simulated?: boolean;
   upload?: boolean;
   role?: "admin" | "editor" | null;
   logout: () => void;
@@ -36,7 +34,6 @@ const paths = {
   check: "m4 12 5 5L20 6",
   close: "m6 6 12 12M6 18 18 6",
   down: "m6 9 6 6 6-6",
-  reset: "M3 4v6h6M4 9a8.5 8.5 0 1 1 0 7",
   logout: "M10 4H4v16h6m5-13 5 5-5 5m-7-5h12",
   upload: "M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5",
 };
@@ -76,20 +73,16 @@ export function Lock({ locked }: { locked: boolean }) {
 
 function Profile({
   account,
-  preview: p,
+  controls: p,
 }: {
   account: WebsiteAccount;
-  preview?: ToolbarControls;
+  controls?: ToolbarControls;
 }) {
   const [open, setOpen] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const editor = p?.view === "editor";
-  const role = editor ? "Editor" : "Admin";
-  const profile = profiles[editor ? "editor" : "admin"];
-  const name = account.simulated ? profile.name : account.name;
-  const photo = profile.photo;
+  const { name } = account;
   function close() {
     setOpen(false);
     button.current?.focus({ preventScroll: true });
@@ -122,18 +115,9 @@ function Profile({
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {!account.simulated ? (
-          <span className="toolbar-initial">
-            {name.trim().slice(0, 1).toUpperCase()}
-          </span>
-        ) : (
-          <img
-            src={"/Resources/Brand/" + photo}
-            alt=""
-            width="32"
-            height="32"
-          />
-        )}
+        <span className="toolbar-initial">
+          {name.trim().slice(0, 1).toUpperCase()}
+        </span>
         <span className="profile-name">{name}</span>
         <Icon name="down" />
       </button>
@@ -145,24 +129,7 @@ function Profile({
           aria-label="Account controls"
         >
           <strong>{name}</strong>
-          <small>{account.simulated ? role + " preview" : "Signed in"}</small>
-          {account.simulated && p?.owner && p.view !== "browse" && (
-            <label>
-              View as
-              <select
-                aria-label="View as"
-                value={p.view}
-                disabled={p.busy}
-                onChange={(e) => {
-                  p.setView(e.target.value as View);
-                  close();
-                }}
-              >
-                <option value="admin">Admin · {profiles.admin.name}</option>
-                <option value="editor">Editor · {profiles.editor.name}</option>
-              </select>
-            </label>
-          )}
+          <small>Signed in</small>
           {p?.menu?.(close)}
           <button
             type="button"
@@ -182,13 +149,13 @@ function Profile({
 }
 
 // Identity controls can stand alone on routes without an editable page.
-// Only the preview controller supplies Field editing and workspace capabilities.
+// Only the editor supplies Field editing and workspace capabilities.
 export default function AccountToolbar({
   account,
-  preview: p,
+  controls: p,
 }: {
   account: WebsiteAccount | null;
-  preview?: ToolbarControls;
+  controls?: ToolbarControls;
 }) {
   const bar = useRef<HTMLElement>(null);
   const editing = p && p.view !== "browse";
@@ -230,7 +197,7 @@ export default function AccountToolbar({
       el.style.removeProperty("--keyboard");
     };
   }, [!!draft]);
-  if (!account || (!account.simulated && !account.upload)) return null;
+  if (!account || !account.upload) return null;
   return (
     <aside
       className="lab-bar"
@@ -267,7 +234,7 @@ export default function AccountToolbar({
           </>
         )}
         {editing && p.tools}
-        {draft ? p.save : <Profile preview={p} account={account} />}
+        {draft ? p.save : <Profile controls={p} account={account} />}
       </div>
       {status && (
         <div role="status" className="lab-status">

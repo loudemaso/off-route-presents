@@ -1,63 +1,44 @@
 import type { useWorkspace } from "./workspace";
 import { useRef } from "react";
 import { scopeId, type Key, type LockScope } from "../fields";
-import type { View } from "../account-toolbar";
+
 import { applyPatch } from "./client";
-import { sharedEditing } from "../preview-config";
+
 import { post } from "./transport";
 export function useWriter(
   {
     session,
     state,
-    workspace,
     setState,
     setBusy,
-    keys,
     resync,
     setRefresh,
   }: ReturnType<typeof useWorkspace>,
-  view: View,
   say: (message: string) => void,
 ) {
   const writing = useRef(false);
   async function update(
-    action: "save" | "lock" | "reset",
+    action: "save" | "lock",
     key?: Key,
     scope?: LockScope,
     value?: string,
   ) {
     if (session === undefined || writing.current) return false;
-    if (
-      action === "reset" &&
-      !confirm(
-        "Discard all preview edits and reset Field, component and type locks?",
-      )
-    )
-      return false;
     const group = scope && key ? scopeId(key, scope) : null;
     writing.current = true;
     setBusy(true);
     say("");
     try {
-      if (action === "reset" && !session) {
-        say("Preview restored");
-        return true;
-      }
-      const access = await workspace();
       const r = await post({
         action,
-        id: access.id,
-        token: view === "editor" && access.admin ? access.editor : access.token,
         revision: state.revision,
         key,
-        ...(action === "reset"
-          ? { keys }
-          : action === "lock" && key
-            ? {
-                scope,
-                locked: group ? !state.groups[group] : !state.locks[key],
-              }
-            : { value }),
+        ...(action === "lock" && key
+          ? {
+              scope,
+              locked: group ? !state.groups[group] : !state.locks[key],
+            }
+          : { value }),
       });
       if (r.state)
         setState((prev) =>
@@ -83,14 +64,7 @@ export function useWriter(
               ? " locked"
               : " unlocked"),
         );
-      else
-        say(
-          action === "reset"
-            ? "Preview restored"
-            : sharedEditing
-              ? "Saved"
-              : "Saved to preview",
-        );
+      else say("Saved");
       return true;
     } catch (e) {
       say(e instanceof Error ? e.message : "Unable to save");

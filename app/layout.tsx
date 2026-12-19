@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { publicFields } from "./content/public-fields";
-import { live, sharedEditing } from "./preview-config";
+import { environment } from "./environment";
 import "./lab.css";
 import { contentService } from "./content/service";
 import Editor from "./site-frame";
@@ -10,7 +10,7 @@ import Header from "./header";
 export const viewport = { themeColor: "#10241c" };
 export const metadata = {
   title: "Off Route Presents",
-  robots: live ? undefined : { index: false, follow: false },
+  robots: environment.indexable ? undefined : { index: false, follow: false },
   icons: {
     icon: [16, 32, 64].map((s) => ({
       url: "/off-route-" + s + ".png",
@@ -25,15 +25,13 @@ export default async function Layout({
   children: React.ReactNode;
 }) {
   await connection();
-  const values = sharedEditing
-    ? await publicFields().catch((error) => {
-        console.error(
-          "Public field read unavailable, using registered copy",
-          error instanceof Error ? error.name : "unknown",
-        );
-        return {};
-      })
-    : {};
+  const values = await publicFields().catch((error) => {
+    console.error(
+      "Public field read unavailable, using registered copy",
+      error instanceof Error ? error.name : "unknown",
+    );
+    return {};
+  });
   const footer = contentService.component("global.footer");
   return (
     <html lang="en">

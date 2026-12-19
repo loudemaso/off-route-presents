@@ -1,3 +1,4 @@
+import { checkStorage } from "../environment.ts";
 import { getDatabase, type DatabaseConnection } from "@netlify/database";
 // Never use a deploy ID as the data key. Netlify selects the database branch.
 
@@ -8,13 +9,7 @@ export async function disconnect() {
   await current?.pool.end();
 }
 export function sqlClient() {
-  if (
-    !process.env.LAB_DEPLOY ||
-    (process.env.CONTEXT === "production" &&
-      process.env.SITE_MODE !== "live") ||
-    (process.env.LAB_DEPLOY === "local" && process.env.NETLIFY)
-  )
-    throw Error("Preview only");
+  checkStorage();
   database ??= getDatabase();
   return database.sql;
 }

@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 if (process.env.NETLIFY || process.env.CONTEXT === "production")
   throw Error("Local development only");
-const root = process.env.LAB_TEST_ROOT ?? ".netlify";
+const root = process.env.LOCAL_TEST_ROOT ?? ".netlify";
 const db = new NetlifyDB({ directory: root + "/local-fields" });
 const token = crypto.randomUUID();
 const blobs = new BlobsServer({
@@ -24,8 +24,8 @@ try {
       stdio: "inherit",
       env: {
         ...process.env,
-        LAB_BLOBS_PORT: String(port),
-        LAB_BLOBS_TOKEN: token,
+        LOCAL_BLOBS_PORT: String(port),
+        LOCAL_BLOBS_TOKEN: token,
         NETLIFY_DB_URL: url,
         NETLIFY_DB_DRIVER: "server",
       },

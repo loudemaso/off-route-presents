@@ -1,7 +1,7 @@
 // Loaded only by the disposable test server. Requests never reach Identity.
 if (
   process.env.NETLIFY ||
-  !process.env.LAB_TEST_ROOT ||
+  !process.env.LOCAL_TEST_ROOT ||
   !process.env.RELEASE_TEST
 )
   throw Error("Isolated release test required");

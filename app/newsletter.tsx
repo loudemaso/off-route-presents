@@ -1,7 +1,8 @@
 "use client";
 import { Editable, useField } from "./field-slot";
 import { useState } from "react";
-import { live } from "./preview-config";
+import { environment } from "./environment";
+const { newsletter } = environment;
 export default function Newsletter() {
   const [busy, pending] = useState(false);
   const [error, fail] = useState("");
@@ -17,18 +18,14 @@ export default function Newsletter() {
       "newsletter-email",
     ) as HTMLInputElement;
     if (!email.reportValidity()) return;
-    if (!live) {
-      setDone(true);
-      return;
-    }
     pending(true);
     fail("");
     try {
-      const response = await fetch("/newsletter-form.html", {
+      const response = await fetch(newsletter.path, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({
-          "form-name": "off-route-updates",
+          "form-name": newsletter.name,
           email: email.value.trim(),
           "bot-field": (
             document.getElementById("bot-field") as HTMLInputElement
@@ -45,16 +42,14 @@ export default function Newsletter() {
   }
   return (
     <div className="newsletter-form">
-      {live && (
-        <input
-          hidden
-          tabIndex={-1}
-          autoComplete="off"
-          name="bot-field"
-          id="bot-field"
-        />
-      )}
-      {!live && <small>Preview only. No address will be submitted.</small>}
+      <input
+        hidden
+        tabIndex={-1}
+        autoComplete="off"
+        name="bot-field"
+        id="bot-field"
+      />
+      {newsletter.notice && <small>{newsletter.notice}</small>}
       {!done ? (
         <div className="newsletter-fields">
           {editing ? (
@@ -112,11 +107,7 @@ export default function Newsletter() {
             <span className="newsletter-check" aria-hidden="true">
               ✓
             </span>
-            {live ? (
-              <Editable field="homepage.newsletter.success" />
-            ) : (
-              "Preview only. No address was submitted."
-            )}
+            <Editable field="homepage.newsletter.success" />
           </>
         )}
       </p>

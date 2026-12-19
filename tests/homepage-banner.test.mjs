@@ -5,10 +5,11 @@ import { createPublisher } from "../netlify/functions/publish-content.mjs";
 import { sources } from "../notion.mjs";
 import { PUBLISHED_KEY, publishRecord, snapshotContent, emptyContent } from "../published-content.mjs";
 import { publicCatalog } from "../shared-catalog.mjs";
-import { renderPage } from "../render.mjs";
+import {homepagePhoto} from "../catalog-rules.mjs";
+import {galleryItems} from "../gallery.mjs";
 import { MemoryStore } from "./helpers.mjs";
 
-const hero = content => renderPage("/", content, "test").match(/<img class="crowd"[^>]+>/)[0];
+const hero = content=>JSON.stringify(homepagePhoto(content));
 const flag = "Homepage Banner";
 const fallback = /forest-dance-floor/;
 
@@ -55,7 +56,7 @@ async function setup(t) {
   return {photo,send,read,writes,failWrites:value=>{fail=value;}};
 }
 
-test("switching a hidden banner clears only the previous selection and preserves responsive markup",async t=>{
+test("switching a hidden banner clears only the previous selection and respects archive visibility",async t=>{
   const {photo,send,read,writes}=await setup(t);
   const a=photo("a"), b=photo("b");
   await send(a,1);
@@ -66,13 +67,10 @@ test("switching a hidden banner clears only the previous selection and preserves
   await send(a,3); // callback from the automatic uncheck
   const content=await read();
   assert.deepEqual(content.gallery.filter(i=>i.homepageBanner).map(i=>i.id),[b.id]);
-  assert.doesNotMatch(renderPage("/gallery/",content,"test"),/Photo b/);
+  assert.ok(!galleryItems(content).some(i=>i.id===b.id));
   for(const c of [content,publicCatalog(content).content]){
     const img=hero(c);
     assert.match(img,/Photo b/);
-    assert.match(img,/1920w/);
-    assert.match(img,/fetchpriority="high"/);
-    assert.match(img,/loading="eager"/);
   }
   b.properties["Content Source URL"].url="https://media.example/new.webp";
   await send(b,4);
@@ -128,6 +126,6 @@ test("all eleven previously excluded photos become visible without a content rew
     image:"/"+i+".webp",galleryVisible:false,homepageBanner:i<2}));
   const content={...emptyContent(),gallery};
   assert.equal(publicCatalog(content).content.gallery.length,11);
-  assert.equal(renderPage("/gallery/",content,"test").match(/class="gallery-open"/g).length,11);
+  assert.equal(galleryItems(content).length,11);
   assert.equal(hero(content),hero({...content,gallery:gallery.toReversed()}));
 });

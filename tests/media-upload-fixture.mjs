@@ -7,14 +7,7 @@ export const testSources = {
   posts: "44444444-4444-4444-8444-444444444444",
 };
 export const relationID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-export const testEnv = {
-  CONTEXT: "branch-deploy",
-  BRANCH: "feature/gallery",
-  MEDIA_UPLOAD_TEST_ENABLED: "isolated",
-  MEDIA_UPLOAD_IDENTITY_READY: "invite-only",
-  MEDIA_UPLOAD_TEST_NOTION_TOKEN: "fake-isolated-test-token",
-  MEDIA_UPLOAD_TEST_SOURCES: JSON.stringify(testSources),
-};
+export const testEnv={NOTION_TOKEN:"fake-fixture-token"};
 export function intakeFixture(sources = testSources) {
   const store = new MemoryStore(),
     rows = [],
@@ -108,8 +101,8 @@ export function intakeFixture(sources = testSources) {
 }
 
 export const testBuild = {
-  context: "branch-deploy",
-  branch: "feature/gallery",
+  context: "production",
+  branch: "main",
   siteId: "c6219a62-546a-47c1-8bc1-d670378ec22c",
   deployId: "fixture-deploy",
   commit: "fixture-commit",
@@ -117,25 +110,25 @@ export const testBuild = {
 
 export const testRuntime = {
   user: { id: "fixture-team" },
-  deploy: { id: testBuild.deployId, context: "branch-deploy" },
+  deploy: { id: testBuild.deployId, context: "production" },
   site: { id: testBuild.siteId },
 };
 
 // Drive the deployed chunk contract through fake storage and fake Notion.
-export async function uploadChunkFixture(bytes, { env = testEnv, sources = testSources, filename = "test.png", context = testRuntime } = {}) {
+export async function uploadChunkFixture(bytes, { env = testEnv, sources = testSources, filename = "test.png", context = testRuntime,build=testBuild } = {}) {
   const { createChunkAPI } = await import("../media-upload-chunks.mjs");
   const { fingerprint } = await import("../media-import.mjs");
   const f = intakeFixture(sources), temp = new MemoryStore();
   temp.list = async function* () { yield { blobs: [...temp.values.keys()].map(key => ({ key })) }; };
-  const handler = createChunkAPI({ env, build: testBuild, identity: async () => ({ id: "website-fixture" }), storeFactory: () => temp, receiptFactory: () => f.store, clientFactory: f.clientFactory });
+  const handler = createChunkAPI({ env, build, identity: async () => ({ id: "website-fixture",roles:["editor"] }), storeFactory: () => temp, receiptFactory: () => f.store, clientFactory: f.clientFactory });
   const req = (action, body, method = "POST") => new Request("https://preview.example/api/media-upload/chunks/" + action, { method, headers: { origin: "https://preview.example", "content-type": Buffer.isBuffer(body) ? "application/octet-stream" : "application/json" }, ...(body === undefined ? {} : { body: Buffer.isBuffer(body) ? body : JSON.stringify(body) }) });
   const started = await handler(req("start", { filename, size: bytes.length, hash: fingerprint(bytes) }), context);
   if (!started.ok) return { ...f, response: started, handler, req };
   const session = await started.json();
   for (let offset = 0, index = 0; offset < bytes.length; offset += session.chunkSize, index++) {
     const response = await handler(req("chunk?id=" + session.id + "&index=" + index, bytes.subarray(offset, offset + session.chunkSize), "PUT"), context);
-    if (!response.ok) return { ...f, response, handler, req };
+    if (!response.ok) return { ...f, response, handler, req,temp,session };
   }
   const response = await handler(req("process", { id: session.id }), context, { process: true });
-  return { ...f, response, handler, req };
+  return { ...f, response, handler, req,temp,session };
 }

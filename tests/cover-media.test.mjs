@@ -5,8 +5,6 @@ import { sources, loadPage } from "../notion.mjs";
 import { createPublisher } from "../netlify/functions/publish-content.mjs";
 import { PUBLISHED_KEY, snapshotContent } from "../published-content.mjs";
 import { publicCatalog, CATALOG_URL } from "../shared-catalog.mjs";
-import { renderPage } from "../render.mjs";
-import site from "../netlify/functions/site.mjs";
 import { MemoryStore } from "./helpers.mjs";
 
 const mediaID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
@@ -62,17 +60,6 @@ test("direct covers win even with legacy relations and published cover-only medi
   const content=snapshotContent(await store.get(PUBLISHED_KEY));
   assert.equal(content.gallery[0].galleryVisible,undefined);
   assert.equal(publicCatalog(content).content.gallery.length,1);
-  for(const row of parents) {
-    const kind=Object.keys(sources).find(kind=>sources[kind]===row.parent.data_source_id);
-    const path=`/${kind}/page-${kind}/`;
-    const response=await site(new Request("https://preview.example"+path),{deploy:{context:"branch-deploy"}});
-    const html=await response.text(); assert.equal(response.status,200);
-    assert.ok(html.includes(encodeURIComponent(content[kind][0].image)));
-    for (const page of [html,renderPage(path,content,"test")])
-      assert.equal(page.includes('class="gallery-open"'),kind==="events");
-  }
-  const archive=await site(new Request("https://preview.example/gallery/"),{deploy:{context:"branch-deploy"}});
-  assert.match(await archive.text(), /Open Central cover/);
   // Unpublishing a Gallery record cannot change the direct cover.
   source.properties.Status.status.name="Draft";
   await publish(request(mediaID));

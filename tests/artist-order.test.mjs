@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadPage, sources } from "../notion.mjs";
 import { publicCatalog } from "../shared-catalog.mjs";
-import { renderPage } from "../render.mjs";
+import {compareArtists} from "../catalog-rules.mjs";
 
 async function artist(name, order) {
   const slug = name.toLowerCase().replaceAll(" ", "-");
@@ -18,8 +18,7 @@ async function artist(name, order) {
 
 function roster(path, artists) {
   const { content } = publicCatalog({ artists });
-  const html = renderPage(path, content, "test");
-  return Array.from(html.matchAll(/<article class="person[^"]*">[\s\S]*?<a href="\/artists\/([^/]+)\//g), m => m[1]);
+  return content.artists.toSorted(compareArtists).slice(0,path==="/"?3:undefined).map(row=>row.slug);
 }
 
 test("Notion rank controls both public lists, with zero first, ties alphabetical and blanks last", async () => {
