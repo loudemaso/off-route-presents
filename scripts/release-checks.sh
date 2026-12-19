@@ -25,6 +25,7 @@ done
 curl --noproxy '*' -fsS http://127.0.0.1:3144/ >/dev/null
 node scripts/release-tests.mjs
 node --test scripts/site-tests.mjs
-python -u scripts/layout-tests.py
+python -B scripts/test_layout_coverage.py
+python -B -u scripts/layout-tests.py
 python -u scripts/browser-release.py
 python -u scripts/session-tests.py

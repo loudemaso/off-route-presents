@@ -21,8 +21,14 @@ Next.js serves the website, sitemap, account pages, editor and Media Upload. Git
 
 1. Use Node 24, npm ci, Python Playwright and Chromium. Run `npm run verify` to check registrations, TypeScript, migration replay, real local database and blob adapters, publisher and upload tests, and both Next builds. The browser suite uses test accounts, a local catalog and isolated delivery fixtures. Use `npm run dev` for local layout work.
 2. Push to the persistent dev branch. Verify the commit in Netlify, then test the stable dev URL. Sign in with a website account, save an unlocked field, refresh, upload a sample photo and log out on a detail page. Confirm that staff controls disappear and the page stays put. The Netlify team prompt is separate from website sign-in.
-3. Record the last successful production deploy. After release approval, merge dev into main without squashing or deleting dev. Check the main commit and deployment, forms, published content and sign-in. Fast-forward dev to include the merge after checking for intervening work. A merge promotes code. It never copies dev field edits, locks, test submissions or uploaded drafts.
+3. Record the last successful production deploy. After release approval and the required checks below, merge the dev pull request into main without squashing or deleting dev. Check the main commit and deployment, forms, published content and sign-in. Fast-forward dev to include the merge after checking for intervening work. A merge promotes code. It never copies dev field edits, locks, test submissions or uploaded drafts.
 4. For rollback, preserve accepted writes and field history and restore a compatible known-good deploy. A code rollback leaves data in place. Keep historical SQL migrations and site identifiers intact. Leave older protected deployments behind the team gate until independently retired or reviewed.
+
+### Layout and merge safeguards
+
+Follow [AGENTS.md](AGENTS.md) when adding editable copy or a route. The layout suite checks the Next build manifest, the fixture sitemap and every registered field. It measures the page before and after Edit Mode, focuses visible fields on desktop and touch, and exercises conditional copy through the account menu. Update [the coverage contract](scripts/layout_coverage.py) and test data alongside new features. Run `python -B scripts/test_layout_coverage.py` for the missing-coverage tests and `npm run verify:dev` for the isolated browser checks.
+
+[The main ruleset](.github/rulesets/main.json) records the intended GitHub configuration. Committing a JSON file alone does not activate a rule. In GitHub Settings → Rules → Rulesets, verify an active rule for `main` requires a pull request and an up-to-date `preview` check from GitHub Actions. The [Site checks workflow](.github/workflows/react-preview.yml) runs that job on pushes and pull requests. Preserve stronger existing rules. If the rule is absent, an authorized administrator can import this JSON, check the target and source, activate it and verify the effective branch rules. Keep promotion on hold until enforcement and the candidate's result are verified.
 
 ## Website accounts
 

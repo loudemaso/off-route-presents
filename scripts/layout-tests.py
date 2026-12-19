@@ -1,6 +1,7 @@
 """Check in-place editing against the public layout on the disposable release server."""
 import base64, json, os, time
 from playwright.sync_api import sync_playwright
+from layout_coverage import CONDITIONAL, check_fields, inventory, require_same, routes
 
 origin = "http://127.0.0.1:3144"
 # Use public selectors to include neighbors, even ones we never click.
@@ -22,6 +23,26 @@ snapshot = """(editing = false) => {
           s.fontStyle, s.fontWeight, s.lineHeight, s.letterSpacing, s.textAlign, s.textTransform,
           el.matches('#newsletter-email') ? getComputedStyle(el, '::placeholder').color : s.color];
       });
+    }
+    // Compare the visible text of future components too, regardless of tag.
+    // The editable newsletter placeholder replaces an input measured above.
+    if (!editing) {
+      let i = 0;
+      for (const root of document.querySelectorAll("main, footer")) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        for (let text; (text = walker.nextNode());) {
+          const el = text.parentElement;
+          if (!text.data.trim() || el.closest("svg,script,style,select,.preview-placeholder")) continue;
+          range.selectNodeContents(text);
+          const style = getComputedStyle(el);
+          for (const r of range.getClientRects()) {
+            if (!r.width || !r.height) continue;
+            boxes["line#" + i++] = [r.x, r.y + scrollY, r.width, r.height, text.data,
+              style.fontFamily, style.fontSize, style.fontWeight, style.fontStyle, style.letterSpacing];
+          }
+        }
+      }
     }
     return boxes;
 }"""
@@ -68,12 +89,16 @@ def run(browser, width, mobile):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     tested = set()
-    for route in [
-        "/events/", "/", "/artists/", "/posts/", "/gallery/", "/merch/", "/contact/",
-        "/artists/sample-artist/", "/events/sample-show/", "/posts/a-story/",
-        "/newsletter-received.html", "/missing-test-route/"
-    ]:
-        page.goto(origin + route, wait_until="domcontentloaded")
+    alternate = set()
+    registered, extras, manifest = inventory()
+    sitemap = ctx.request.get(origin + "/sitemap.xml")
+    assert sitemap.ok
+    paths = routes(manifest, sitemap.body())
+    page.route("**/api/media-upload/chunks/config", lambda r: r.fulfill(json={"ready":True}))
+    for route in paths:
+        response = page.goto(origin + route, wait_until="domcontentloaded")
+        expected = 404 if route == "/missing-test-route/" else 200
+        assert response.status == expected and page.url == origin + route, (route, response.status, page.url)
         edit = page.get_by_role("button", name="Edit", exact=True)
         edit.wait_for()
         settle(page)
@@ -84,9 +109,13 @@ def run(browser, width, mobile):
         compare(before, page.evaluate(snapshot), (width, route))
         fields = page.locator(".lab-field:visible").evaluate_all("els=>els.map(el=>el.dataset.field)")
         outlined = page.evaluate(snapshot, True)
-        for key in fields:
-            if key in tested: continue
-            target = page.locator(f'[data-field="{key}"]').first
+        print("Checking", width, route, len(fields), "visible fields")
+        for index, key in enumerate(fields):
+            # The global footer is repeated on every page. Check its layout
+            # everywhere, and edit it once. Exercise every other occurrence.
+            target = page.locator(".lab-field:visible").nth(index)
+            if key in tested and target.evaluate("el=>!!el.closest('footer')"):
+                continue
             target.evaluate("el=>window.scrollBy(0,el.getBoundingClientRect().top - innerHeight/3)")
             hit(target)
             if mobile:
@@ -95,6 +124,7 @@ def run(browser, width, mobile):
                 hit(target)
             active = page.locator(".lab-field.editing")
             active.wait_for()
+            assert active.get_attribute("data-field") == key, (route, key)
             if active.get_attribute("data-kind") != "picture":
                 page.locator(".editing[contenteditable], .editing [contenteditable]").first.wait_for()
             compare(outlined, page.evaluate(snapshot, True), (width, key))
@@ -129,11 +159,28 @@ def run(browser, width, mobile):
             active.wait_for(state="hidden")
             compare(before, page.evaluate(snapshot), (width, key, "cancel"))
             tested.add(key)
+        if route == "/":
+            account = page.get_by_role("button", name="Account: Owner")
+            menu = page.get_by_label("More fields", exact=True)
+            for key in sorted(CONDITIONAL):
+                hit(account)
+                menu.wait_for()
+                options = set(menu.locator("option").evaluate_all("items=>items.map(o=>o.value).filter(Boolean)"))
+                require_same("More fields menu", extras, options)
+                menu.select_option(key)
+                panel = page.get_by_role("group", name="Edit " + key, exact=True)
+                panel.wait_for()
+                assert panel.locator("input,textarea").first.is_editable(), key
+                compare(outlined, page.evaluate(snapshot, True), (width, key, "menu"))
+                hit(page.get_by_role("button", name="Cancel", exact=True))
+                panel.wait_for(state="hidden")
+                alternate.add(key)
+    check_fields(registered, tested, alternate)
     assert not errors, errors
     assert {"homepage.hero.title","homepage.hero.accent","homepage.collective.body",
             "events.upcoming.title","events.past.title"} <= tested
     ctx.close()
-    print("PASS layout",width,len(tested))
+    print("PASS layout", width, len(paths), "routes,", len(tested), "inline,", len(alternate), "conditional")
 
 
 with sync_playwright() as tools:
