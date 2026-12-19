@@ -80,7 +80,8 @@ export function FieldViewer({ controls: p }: { controls: EditorControls }) {
   const [panel, setPanel] = useState<Key | null>(null);
   const slot = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const canManage = !!p.field && admin && !p.draft;
+  // Mouse users click into the field before moving to its permissions menu.
+  const canManage = !!p.field && admin;
   const open = canManage && panel === p.field;
   const readout = p.field ? (
     <code>
@@ -172,7 +173,7 @@ export function FieldViewer({ controls: p }: { controls: EditorControls }) {
                     : "Lock for editor"
               }
               aria-pressed={p.locked}
-              disabled={p.busy || (inherited && !!p.draft)}
+              disabled={p.busy}
               onClick={inherited ? () => setPanel(p.field) : p.toggleLock}
             >
               <Lock locked={p.locked} />

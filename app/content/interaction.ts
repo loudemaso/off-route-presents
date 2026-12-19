@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { flushSync } from "react-dom";
+import type { PointAction } from "./field-store";
 import { isLocked, content, type Key, type State } from "../fields";
 
 // Workspace refreshes never replace the current input.
@@ -34,28 +35,39 @@ export function useSelection(
   }: { state: State; busy: boolean; editing: boolean; admin: boolean },
   say: (message: string) => void,
 ) {
-  const [instance, setInstance] = useState("");
+  const [activeInstance, setActiveInstance] = useState("");
   const [selection, setSelection] = useState<{
     key: Key;
-    tapped: boolean;
+    occurrence: string;
+    source: "hover" | "focus" | "tap";
   } | null>(null);
+  const instance = active ? activeInstance : selection?.occurrence ?? "";
   const selected = active ?? selection?.key ?? null;
   const locked = (k: Key) => isLocked(state, k) && !admin;
-  function point(key: Key, occurrence: string) {
-    if (!active && !busy) {
-      setInstance(occurrence);
-      setSelection({ key, tapped: false });
+  function point(key: Key, occurrence: string, action: PointAction) {
+    if (action === "leave") {
+      // A late exit must not clear another occurrence, keyboard focus or a tap.
+      setSelection((current) =>
+        current?.source === "hover" &&
+        current.key === key &&
+        current.occurrence === occurrence
+          ? null
+          : current,
+      );
+    } else if (!active && !busy) {
+      setSelection({ key, occurrence, source: action });
     }
   }
   function tap(key: Key, occurrence: string) {
     if (active || busy) return;
     // Mount and focus inside the second user gesture, including on mobile Safari.
-    if (selection?.key === key && selection.tapped && instance === occurrence)
+    if (
+      selection?.key === key &&
+      selection.source === "tap" &&
+      instance === occurrence
+    )
       flushSync(() => begin(key, occurrence));
-    else {
-      setInstance(occurrence);
-      setSelection({ key, tapped: true });
-    }
+    else setSelection({ key, occurrence, source: "tap" });
   }
   function begin(k: Key, occurrence: string) {
     if (!editing || active || busy || locked(k)) return;
@@ -65,7 +77,7 @@ export function useSelection(
     }
     say("");
     setSelection(null);
-    setInstance(occurrence);
+    setActiveInstance(occurrence);
     setActive(k);
     setDraft(content(state, k));
   }

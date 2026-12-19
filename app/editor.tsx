@@ -136,7 +136,10 @@ export function Editable({
           tabIndex={active || busy ? undefined : 0}
           onPointerEnter={(event) => {
             if (event.pointerType === "mouse" && !touch.current)
-              point(field, instance);
+              point(field, instance, "hover");
+          }}
+          onPointerLeave={(event) => {
+            if (event.pointerType === "mouse") point(field, instance, "leave");
           }}
           onPointerDown={(event) => {
             touch.current =
@@ -150,7 +153,7 @@ export function Editable({
           }}
           onFocus={(event) => {
             if (!touch.current && event.currentTarget.matches(":focus-visible"))
-              point(field, instance);
+              point(field, instance, "focus");
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {

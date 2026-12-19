@@ -1,4 +1,5 @@
 import type { Key, State } from "../fields.ts";
+export type PointAction = "hover" | "leave" | "focus";
 export type Controls = {
   editing: boolean;
   working?: (open: boolean) => void;
@@ -7,7 +8,7 @@ export type Controls = {
   selected: Key | null;
   occurrence: string;
   previewValue: string;
-  point: (field: Key, instance: string) => void;
+  point: (field: Key, instance: string, action: PointAction) => void;
   tap: (field: Key, instance: string) => void;
   admin: boolean;
   state: State;
@@ -26,7 +27,8 @@ export function createFieldStore() {
   let scope: Key[] = [];
   const snapshots = new Map<Key, Controls>();
   const commands = {
-    point: (k: Key, i: string) => current?.point(k, i),
+    point: (k: Key, i: string, action: PointAction) =>
+      current?.point(k, i, action),
     tap: (k: Key, i: string) => current?.tap(k, i),
     begin: (k: Key, i: string) => current?.begin(k, i),
     change: (v: string) => current?.change(v),
