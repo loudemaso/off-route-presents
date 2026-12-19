@@ -68,3 +68,17 @@ test("production upload permissions do not follow self-registration or profile d
   for(const role of ["admin","editor","uploader"]) await check({roles:[role]});
   await check({email:"brie@offroutepresents.com",confirmed:true});
 });
+
+test("live account pages accept either trailing slash spelling on the approved origin", async () => {
+  const { allowedAccountPage } = await import("../media-upload-account.mjs");
+  const site = "https://www.offroutepresents.com";
+  for (const path of ["/sign-in", "/reset-password"]) {
+    for (const suffix of ["", "/", "?from=mail#forgot-password", "/#forgot-password"])
+      assert.equal(allowedAccountPage(site + path + suffix), true, path + suffix);
+    for (const origin of ["https://unrelated.example", "http://www.offroutepresents.com",
+      "https://dev--off-route-presents.netlify.app", "https://name@www.offroutepresents.com"])
+      assert.equal(allowedAccountPage(origin + path), false, origin);
+    for (const extra of ["//", "/other", "-extra"])
+      assert.equal(allowedAccountPage(site + path + extra), false, path + extra);
+  }
+});

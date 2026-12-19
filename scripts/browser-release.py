@@ -5,6 +5,37 @@ from playwright.sync_api import sync_playwright
 origin = "http://127.0.0.1:3144"
 with sync_playwright() as tools:
     browser = tools.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"), args=["--no-proxy-server"])
+    # Use the public URL in the browser but serve every request from the
+    # disposable release server. No account data or traffic reaches production.
+    site = "https://www.offroutepresents.com"
+    for mobile in (False, True):
+        ctx = browser.new_context(viewport={"width": 390 if mobile else 1300, "height": 860},
+                                  is_mobile=mobile, has_touch=mobile, service_workers="block")
+        def serve_local(route):
+            req = route.request
+            if req.method != "GET" or not req.url.startswith(site + "/"):
+                return route.abort()
+            response = ctx.request.get(origin + req.url[len(site):], max_redirects=0)
+            route.fulfill(response=response)
+        ctx.route("**/*", serve_local)
+        page = ctx.new_page()
+        page.set_default_timeout(10000)
+        for suffix in ("", "/"):
+            page.goto(site + "/sign-in" + suffix, wait_until="domcontentloaded")
+            for field, sample in [("email", "typing@example.invalid"), ("password", "input-check")]:
+                control = page.locator(f"#upload-signin input[name={field}]")
+                control.tap() if mobile else control.click()
+                control.press_sequentially(sample)
+                assert control.input_value() == sample
+            assert page.locator("#upload-signin button").is_enabled()
+            page.locator("#forgot-password").click()
+            page.locator("#upload-recovery input").fill("typing@example.invalid")
+            assert page.locator("#upload-recovery button").is_enabled()
+            page.goto(site + "/reset-password" + suffix, wait_until="domcontentloaded")
+            page.get_by_text("Open your recovery link to choose a new password.", exact=True).wait_for()
+        ctx.close()
+        print("PASS sign-in typing and recovery with and without slash", "touch" if mobile else "desktop")
+
     for user in ["owner", "staff"]:
         mobile = user=="staff"
         ctx=browser.new_context(viewport={"width":390 if mobile else 1300,"height":860},is_mobile=mobile,has_touch=mobile)
