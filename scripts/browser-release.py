@@ -137,7 +137,44 @@ with sync_playwright() as tools:
             page.locator(".lab-field.editing .native-copy").wait_for()
             hit("Cancel")
         hit(key)
-        page.locator(".lab-field.editing .native-copy").fill("Edited by "+user)
+        control = page.locator(".lab-field.editing .native-copy")
+        control.wait_for()
+        original = control.input_value()
+        click = page.touchscreen.tap if mobile else page.mouse.click
+        control.tap() if mobile else control.click()
+        assert control.is_visible()
+        click(2, 420)
+        edit.wait_for(timeout=3000)
+        assert not page.locator(".lab-edit, .lab-field").count()
+        assert page.url == origin+"/" and badge.is_visible()
+
+        def reopen():
+            hit("Edit")
+            if mobile:
+                hit(key)
+            hit(key)
+            control.wait_for()
+            assert control.input_value() == original
+        reopen()
+        control.fill("Unsaved changes")
+        dialogs = []
+        def discard(dialog):
+            dialogs.append(dialog.message)
+            dialog.dismiss() if len(dialogs) == 1 else dialog.accept()
+        page.on("dialog", discard)
+        click(2, 420)
+        assert len(dialogs) == 1 and control.input_value() == "Unsaved changes"
+        # Click a different field. The same gesture must not open it or follow a link.
+        neighbor = page.get_by_role("button", name="collective.megan.email", exact=True)
+        neighbor.scroll_into_view_if_needed()
+        box = neighbor.bounding_box()
+        click(box["x"] + box["width"]/2, box["y"] + box["height"]/2)
+        edit.wait_for(timeout=3000)
+        page.remove_listener("dialog", discard)
+        assert len(dialogs) == 2 and page.url == origin+"/"
+        reopen()
+        print("PASS outside exit, keep and discard draft, re-enter", "touch" if mobile else "desktop")
+        control.fill("Edited by "+user)
         if not mobile:
             page.mouse.move(2, 420)
             hit("Permissions for "+key)

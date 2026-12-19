@@ -270,7 +270,6 @@ export default function Editor({
     onActive(active);
     return () => onActive(null);
   }, [active, onActive]);
-  useEditIsolation(editing);
   const {
     instance,
     selection,
@@ -380,6 +379,16 @@ export default function Editor({
         }
       : undefined,
   };
+  function exitOnOutsideClick() {
+    if (busy || processing) return;
+    if (
+      draftState.dirty &&
+      !window.confirm("Discard unsaved changes and exit Edit Mode?")
+    )
+      return;
+    controls.setView("browse");
+  }
+  useEditIsolation(editing, active ? exitOnOutsideClick : null);
   return (
     <AccountToolbar
       account={account}

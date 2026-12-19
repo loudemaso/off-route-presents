@@ -6,7 +6,8 @@ import { isLocked, content, type Key, type State } from "../fields";
 
 // Workspace refreshes never replace the current input.
 export function useDraft() {
-  const [active, setActive] = useState<Key | null>(null);
+  const [source, setSource] = useState<{ key: Key; value: string } | null>(null);
+  const active = source?.key ?? null;
   const [draft, setDraft] = useState("");
 
   useEffect(() => {
@@ -19,14 +20,19 @@ export function useDraft() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [active]);
 
+  function start(key: Key, value: string) {
+    setSource({ key, value });
+    setDraft(value);
+  }
   function finish() {
-    setActive(null);
+    setSource(null);
     setDraft("");
   }
-  return { active, setActive, draft, setDraft, finish };
+  const dirty = !!source && source.value !== draft;
+  return { active, start, draft, setDraft, dirty, finish };
 }
 export function useSelection(
-  { active, setActive, setDraft }: ReturnType<typeof useDraft>,
+  { active, start }: ReturnType<typeof useDraft>,
   {
     state,
     busy,
@@ -78,8 +84,7 @@ export function useSelection(
     say("");
     setSelection(null);
     setActiveInstance(occurrence);
-    setActive(k);
-    setDraft(content(state, k));
+    start(k, content(state, k));
   }
 
   return {
