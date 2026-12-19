@@ -11,12 +11,23 @@ body:has(.lab-bar) {
   bottom: calc(1rem + max(env(safe-area-inset-bottom), var(--keyboard, 0px)));
   inset-inline: 0;
   margin: auto;
-  width: min(23rem, calc(100% - 2rem));
+  width: max-content;
+  max-width: calc(100% - 1.25rem);
   color: var(--text);
   font: 600 15px/1.25 var(--body);
 }
 .lab-bar[data-editing] {
-  width: min(34rem, calc(100% - 1.25rem));
+  width: 34rem;
+}
+.lab-bar:not([data-editing]) .lab-inner {
+  gap: clamp(4px, 1vw, 12px);
+}
+.lab-bar:not([data-editing]) :is(.account-panel, .lab-status) {
+  left: 50%;
+  right: auto;
+  translate: -50% 0;
+  max-width: calc(100vw - 2rem);
+  width: 16rem;
 }
 .lab-inner,
 .account-panel,
@@ -62,15 +73,21 @@ body:has(.lab-bar) {
 }
 .lab-inner > :is(button, a),
 .toolbar-profile > button {
+  flex: none;
   min-height: 50px;
+  white-space: nowrap;
 }
 .lab-inner .active-tool,
 .toolbar-profile > button[aria-expanded="true"] {
   background: var(--selected);
+}
+.lab-inner .active-tool {
   padding-inline: 19px;
 }
-.lab-inner .toolbar-upload {
-  white-space: nowrap;
+.lab-inner .toolbar-upload,
+.toolbar-profile > button {
+  width: 50px;
+  padding: 0;
 }
 .lab-inner .save-tool {
   background: var(--ink);
@@ -101,38 +118,16 @@ body:has(.lab-bar) {
 }
 .toolbar-profile {
   display: flex;
-  min-width: 0;
-}
-.toolbar-profile > button {
-  min-width: 0;
-  padding-inline: 8px;
-}
-.toolbar-profile > button[aria-expanded="true"] {
-  padding-inline: 8px;
-}
-.toolbar-profile > button > svg {
-  width: 14px;
-}
-.toolbar-profile img,
-.toolbar-initial {
   flex: none;
+}
+.toolbar-initial {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  object-fit: cover;
-  object-position: 50% 35%;
-}
-.toolbar-initial {
   display: grid;
   place-items: center;
   color: var(--paper);
   background: var(--ink);
-}
-.profile-name {
-  max-width: 6rem;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
 }
 .account-panel,
 .lab-status {
@@ -235,7 +230,6 @@ body:has(.lab-bar) {
   color: var(--orange-on-light);
 }
 @media (max-width: 540px) {
-  .lab-bar[data-editing] .toolbar-profile > button :is(.profile-name, svg),
   .lab-inner :is(.active-tool, .save-tool) span {
     display: none;
   }
@@ -250,24 +244,10 @@ body:has(.lab-bar) {
     padding-inline: 0;
   }
 }
-@media (max-width: 380px) {
-  .lab-bar .profile-name {
-    display: none;
-  }
-}
 @media (max-width: 360px) {
-  .lab-bar {
-    width: calc(100% - 1rem);
-  }
-  .lab-bar .toolbar-upload span {
-    display: none;
-  }
   .lab-inner :is(.active-tool, .save-tool) {
     width: 44px;
     min-height: 44px;
-  }
-  .toolbar-profile > button {
-    padding-inline: 6px;
   }
   .field-readout {
     line-height: 1;

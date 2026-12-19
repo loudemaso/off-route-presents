@@ -40,6 +40,7 @@ with sync_playwright() as tools:
 
     for user in ["owner", "staff"]:
         mobile = user=="staff"
+        display_name = "Long Display Name for " + user
         ctx=browser.new_context(viewport={"width":390 if mobile else 1300,"height":860},is_mobile=mobile,has_touch=mobile)
         payload=base64.urlsafe_b64encode(json.dumps({"sub":user,"exp":int(time.time())+3600}).encode()).decode().rstrip("=")
         ctx.add_cookies([{"name":"nf_jwt","value":"local."+payload+"."+user,"url":origin}])
@@ -49,7 +50,7 @@ with sync_playwright() as tools:
             url=route.request.url
             if not url.startswith(origin+"/"): return route.abort()
             if "/.netlify/identity/" in url:
-                return route.fulfill(json={"id":user,"email":user+"@example.invalid","user_metadata":{"full_name":user},"app_metadata":{}})
+                return route.fulfill(json={"id":user,"email":user+"@example.invalid","user_metadata":{"full_name":display_name},"app_metadata":{}})
             if "/.netlify/images" in url: return route.abort()
             route.continue_()
         page.route("**/*",relay)
@@ -59,15 +60,37 @@ with sync_playwright() as tools:
         def hit(name):
             b=page.get_by_role("button",name=name,exact=True).first
             b.tap() if mobile else b.click()
-        page.get_by_role("button", name="Edit", exact=True).wait_for()
+        edit = page.get_by_role("button", name="Edit", exact=True)
+        media = page.get_by_role("link", name="Media Upload", exact=True)
+        badge = page.get_by_role("button", name="Account: "+display_name)
+        edit.wait_for()
+        page.evaluate("document.fonts.ready")
+        assert badge.inner_text().strip() == "L"
+        assert not badge.locator("svg").count()
+        assert not media.inner_text().strip() and media.locator("svg").is_visible()
+        assert edit.evaluate("""button => {
+            const range = document.createRange();
+            range.selectNodeContents(button.lastChild);
+            return range.getClientRects().length === 1;
+        }""")
+        for control in (edit, media, badge):
+            box = control.bounding_box()
+            assert min(box["width"], box["height"]) >= 44
+            assert 0 <= box["x"] <= page.viewport_size["width"] - box["width"]
+        hit("Account: "+display_name)
+        page.get_by_text(display_name, exact=True).wait_for()
+        page.keyboard.press("Escape")
+        assert badge.evaluate("button => button === document.activeElement")
+        print("PASS account badge, picture link and single-line Edit", page.viewport_size["width"])
         page.route("**/api/media-upload/chunks/config",lambda r:r.fulfill(json={"chunkSize":2000000,"limit":50000000}))
         page.route("**/api/media-upload/chunks/start",lambda r:r.fulfill(json={"id":"test","chunkSize":2000000,"count":1}))
         page.route("**/api/media-upload/chunks/chunk?*",lambda r:r.fulfill(json={"received":0}))
         page.route("**/api/media-upload/process",lambda r:r.fulfill(status=202,body=""))
         states=iter([{"state":"transferring"},{"state":"draft","message":"Draft recorded"}])
         page.route("**/api/media-upload/chunks/status?*",lambda r:r.fulfill(json=next(states)))
-        page.goto(origin + "/media-upload/", wait_until="domcontentloaded")
-        page.get_by_role("button", name="Account: "+user).wait_for()
+        media.tap() if mobile else media.click()
+        page.wait_for_url(origin + "/media-upload/")
+        page.get_by_role("button", name="Account: "+display_name).wait_for()
         page.locator("#upload-choose:enabled").wait_for()
         page.locator("#upload-photos").set_input_files("Resources/Brand/brie-founder-portrait.jpg")
         page.locator("#upload-start:enabled").click()
@@ -80,7 +103,7 @@ with sync_playwright() as tools:
         hit("Sign up")
         page.get_by_text("You’re on the list!", exact=True).first.wait_for()
         hit("Edit")
-        hit("Account: "+user)
+        hit("Account: "+display_name)
         assert not page.get_by_label("View as").count()
         assert not page.get_by_text("Reset preview").count()
         page.keyboard.press("Escape")
@@ -93,7 +116,7 @@ with sync_playwright() as tools:
         hit("Save changes")
         page.locator(".lab-status").filter(has_text="Saved").wait_for()
         assert "Edited by "+user in ctx.request.get(origin+"/").text()
-        hit("Account: "+user)
+        hit("Account: "+display_name)
         hit("Log out")
         page.locator(".lab-bar").wait_for(state="detached")
         assert page.url==origin+"/"

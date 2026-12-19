@@ -35,7 +35,8 @@ const paths = {
   close: "m6 6 12 12M6 18 18 6",
   down: "m6 9 6 6 6-6",
   logout: "M10 4H4v16h6m5-13 5 5-5 5m-7-5h12",
-  upload: "M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5",
+  picture:
+    "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 17l5-5 4 4 5-6 4 5M12 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0",
 };
 export function Icon({ name }: { name: keyof typeof paths }) {
   return (
@@ -110,7 +111,7 @@ function Profile({
         ref={button}
         type="button"
         aria-label={"Account: " + name}
-        title={name}
+        title="Account menu"
         aria-controls={open ? id : undefined}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
@@ -118,8 +119,6 @@ function Profile({
         <span className="toolbar-initial">
           {name.trim().slice(0, 1).toUpperCase()}
         </span>
-        <span className="profile-name">{name}</span>
-        <Icon name="down" />
       </button>
       {open && (
         <div
@@ -227,9 +226,9 @@ export default function AccountToolbar({
               href="/media-upload/"
               className="toolbar-upload"
               aria-label="Media Upload"
+              title="Media Upload"
             >
-              <Icon name="upload" />
-              <span>Media Upload</span>
+              <Icon name="picture" />
             </a>
           </>
         )}
