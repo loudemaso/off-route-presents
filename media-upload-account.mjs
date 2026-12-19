@@ -4,6 +4,9 @@ export const ACCOUNT_CALLBACK =
 export function allowedAccountPage(href) {
   try {
     const url = new URL(href);
+    // Next serves both spellings. Normalize only these two exact account routes.
+    if (url.pathname === "/sign-in" || url.pathname === "/reset-password")
+      url.pathname += "/";
     return (
       [
         "https://www.offroutepresents.com/sign-in/",
