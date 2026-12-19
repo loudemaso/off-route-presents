@@ -17,7 +17,6 @@ export function useWorkspace(
   mounted: Key[],
   extraFields: Key[],
   view: View,
-  utility: boolean,
   active: Key | null,
   signedIn: boolean,
   say: (s: string) => void,
@@ -28,7 +27,7 @@ export function useWorkspace(
   const [refresh, setRefresh] = useState(0);
 
   const resync = useRef(false);
-  const editing = signedIn && !utility && view !== "browse";
+  const editing = signedIn && view !== "browse";
   const owner = !!session?.admin;
   const admin = view === "admin" && owner;
   const keys = useMemo(
@@ -37,7 +36,7 @@ export function useWorkspace(
   );
   // Discard obsolete route loads, even when a previous request finishes last.
   useEffect(() => {
-    if (!keys.length || !signedIn || utility) return;
+    if (!keys.length || !signedIn) return;
     let cancelled = false;
     async function load() {
       const r = await post({ action: "read", keys });
@@ -53,7 +52,7 @@ export function useWorkspace(
     return () => {
       cancelled = true;
     };
-  }, [keys, refresh, signedIn, utility]);
+  }, [keys, refresh, signedIn]);
 
   useEffect(() => {
     if (!session || busy || (active && admin)) return;

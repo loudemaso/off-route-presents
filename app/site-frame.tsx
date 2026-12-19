@@ -1,6 +1,5 @@
 "use client";
 import { useState, useEffect, useLayoutEffect, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
 import {
   usePageFields,
   FieldContext,
@@ -15,8 +14,6 @@ import AccountToolbar, {
   type WebsiteAccount,
 } from "./account-toolbar";
 import type { Key, State } from "./fields";
-const isUtility = (path: string) =>
-  /^\/(sign-in|reset-password|media-upload)\/?$/.test(path);
 
 type Tools = typeof import("./editor");
 const empty: Key[] = [];
@@ -75,7 +72,6 @@ function Page({
 }) {
   const canEdit = !!account?.role;
   const { store, mounted } = usePageFields();
-  const utility = isUtility(usePathname());
   const [view, setView] = useState<View>("browse");
   const [tools, load] = useState<Tools>();
   const [loading, pending] = useState(false);
@@ -101,7 +97,6 @@ function Page({
     mounted,
     tools?.extraFields ?? empty,
     view,
-    utility,
     active,
     canEdit,
     say,
@@ -152,7 +147,7 @@ function Page({
         <AccountToolbar
           account={account}
           controls={
-            utility || !canEdit
+            !canEdit
               ? undefined
               : {
                   ready: session !== undefined,

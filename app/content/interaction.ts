@@ -48,8 +48,13 @@ export function useSelection(
     source: "hover" | "focus" | "tap";
   } | null>(null);
   const instance = active ? activeInstance : selection?.occurrence ?? "";
-  const selected = active ?? selection?.key ?? null;
-  const locked = (k: Key) => isLocked(state, k) && !admin;
+  const locked = (k: Key) => !admin && isLocked(state, k);
+  // A permission refresh can remove a target before it receives pointerleave.
+  const blocked = !!selection && locked(selection.key);
+  useEffect(() => {
+    if (blocked) setSelection(null);
+  }, [blocked]);
+  const selected = active ?? (blocked ? null : selection?.key ?? null);
   function point(key: Key, occurrence: string, action: PointAction) {
     if (action === "leave") {
       // A late exit must not clear another occurrence, keyboard focus or a tap.

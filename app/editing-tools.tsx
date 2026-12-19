@@ -191,22 +191,6 @@ export function FieldViewer({ controls: p }: { controls: EditorControls }) {
   );
 }
 
-function MoreOptions({ controls: p }: { controls: EditorControls }) {
-  return (
-    <>
-      {extraFields.map((k) => (
-        <option
-          key={k}
-          value={k}
-          disabled={p.view !== "admin" && isLocked(p.policy, k)}
-        >
-          {k}
-        </option>
-      ))}
-    </>
-  );
-}
-
 export type EditorControls = ToolbarControls & {
   field: Key | null;
   locked: boolean;
@@ -231,29 +215,34 @@ export function EditorMenu({
   p: EditorControls;
   close: () => void;
 }) {
+  const admin = p.owner && p.view === "admin";
+  const available = extraFields.filter(
+    (key) =>
+      p.policy.defaults[key] !== undefined && (admin || !isLocked(p.policy, key)),
+  );
+  if (p.view === "browse" || !available.length) return null;
   return (
-    <>
-      {" "}
-      {p.view !== "browse" && (
-        <label>
-          More fields
-          <select
-            aria-label="More fields"
-            value=""
-            disabled={p.busy}
-            onChange={(e) => {
-              const k = e.target.value as Key;
-              if (!k) return;
-              close();
-              p.more(k);
-            }}
-          >
-            <option value="">Choose…</option>
-            <MoreOptions controls={p} />
-          </select>
-        </label>
-      )}
-    </>
+    <label>
+      More fields
+      <select
+        aria-label="More fields"
+        value=""
+        disabled={p.busy}
+        onChange={(e) => {
+          const k = e.target.value as Key;
+          if (!k) return;
+          close();
+          p.more(k);
+        }}
+      >
+        <option value="">Choose…</option>
+        {available.map((key) => (
+          <option key={key} value={key}>
+            {key}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 export function LeftControl({ p }: { p: EditorControls }) {

@@ -44,6 +44,18 @@ with sync_playwright() as tools:
         ctx=browser.new_context(viewport={"width":390 if mobile else 1300,"height":860},is_mobile=mobile,has_touch=mobile)
         payload=base64.urlsafe_b64encode(json.dumps({"sub":user,"exp":int(time.time())+3600}).encode()).decode().rstrip("=")
         ctx.add_cookies([{"name":"nf_jwt","value":"local."+payload+"."+user,"url":origin}])
+        # The same disposable workspace is read by the staff account below.
+        if user == "owner":
+            for field, scope in [("collective.jacob.photo", None),
+                                 ("collective.lou.photo", "instance"),
+                                 ("homepage.about.title", "type"),
+                                 ("homepage.newsletter.success", None)]:
+                data = {"action":"lock", "key":field, "locked":True}
+                if scope:
+                    data["scope"] = scope
+                lock = ctx.request.post(origin+"/api/fields", headers={"Origin": origin},
+                                        data=data)
+                assert lock.ok, (field, lock.status)
         page=ctx.new_page()
         page.set_default_timeout(12000)
         def relay(route):
@@ -60,6 +72,15 @@ with sync_playwright() as tools:
         def hit(name):
             b=page.get_by_role("button",name=name,exact=True).first
             b.tap() if mobile else b.click()
+        def aligned(selector):
+            panel = page.locator(selector)
+            panel.wait_for()
+            assert panel.evaluate("""el => {
+                const bar = el.closest('.lab-bar').querySelector('.lab-inner').getBoundingClientRect();
+                const box = el.getBoundingClientRect();
+                return Math.abs(bar.left - box.left) < 1 && Math.abs(bar.right - box.right) < 1
+                    && bar.left >= 0 && bar.right <= innerWidth && el.scrollWidth <= el.clientWidth;
+            }"""), selector
         edit = page.get_by_role("button", name="Edit", exact=True)
         media = page.get_by_role("link", name="Media Upload", exact=True)
         badge = page.get_by_role("button", name="Account: "+display_name)
@@ -79,6 +100,7 @@ with sync_playwright() as tools:
             assert 0 <= box["x"] <= page.viewport_size["width"] - box["width"]
         hit("Account: "+display_name)
         page.get_by_text(display_name, exact=True).wait_for()
+        aligned(".account-panel")
         page.keyboard.press("Escape")
         assert badge.evaluate("button => button === document.activeElement")
         print("PASS account badge, picture link and single-line Edit", page.viewport_size["width"])
@@ -91,6 +113,19 @@ with sync_playwright() as tools:
         media.tap() if mobile else media.click()
         page.wait_for_url(origin + "/media-upload/")
         page.get_by_role("button", name="Account: "+display_name).wait_for()
+        assert media.is_visible() and not page.locator(".photo-hint").count()
+        hit("Edit")
+        photo = "footer.brand.logo"
+        page.locator(".photo-hint").first.wait_for()
+        hit(photo)
+        if mobile:
+            hit(photo)
+        aligned(".field-panel")
+        hit("Cancel")
+        hit("Done")
+        edit.wait_for()
+        assert not page.locator(".photo-hint").count()
+        print("PASS working Edit and photo panel on Media Upload", user)
         page.locator("#upload-choose:enabled").wait_for()
         page.locator("#upload-photos").set_input_files("Resources/Brand/brie-founder-portrait.jpg")
         page.locator("#upload-start:enabled").click()
@@ -104,9 +139,39 @@ with sync_playwright() as tools:
         page.get_by_text("You’re on the list!", exact=True).first.wait_for()
         hit("Edit")
         hit("Account: "+display_name)
+        aligned(".account-panel")
         assert not page.get_by_label("View as").count()
         assert not page.get_by_text("Reset preview").count()
+        assert bool(page.locator('option[value="homepage.newsletter.success"]').count()) == (user == "owner")
         page.keyboard.press("Escape")
+        for field in ["collective.jacob.photo", "collective.lou.photo", "collective.lou.name",
+                      "homepage.about.title", "homepage.collective.body", "homepage.newsletter.success"]:
+            assert bool(page.locator(f'[data-field="{field}"]').count()) == (user == "owner"), field
+        if user == "staff":
+            assert page.get_by_text("About Off Route", exact=True).is_visible()
+            locked = page.locator('[data-component="collective.lou"]')
+            assert locked.locator("img").is_visible() and not locked.locator(".target").count()
+            locked.locator("img").scroll_into_view_if_needed()
+            assert locked.evaluate("""card => {
+                const b = card.querySelector("img").getBoundingClientRect();
+                return card.inert && !card.contains(document.elementFromPoint(
+                    b.left + b.width/2, b.top + b.height/2));
+            }""")
+            assert not page.locator(".lab-field.pointed").count()
+        else:
+            hit("collective.jacob.photo")
+            hit("Permissions for collective.jacob.photo")
+            aligned(".permission-panel")
+            assert page.get_by_role("button", name="Unlock field photo", exact=True).is_enabled()
+            hit("Close permissions")
+            hit("Cancel")
+        assert page.locator(".photo-hint").count() == page.locator(".lab-field[data-panel]").count()
+        assert page.locator('[data-field="collective.megan.photo"] .photo-hint').evaluate("""hint => {
+            const a=hint.getBoundingClientRect(), b=hint.parentNode.querySelector('img').getBoundingClientRect();
+            return Math.abs(a.left+a.width/2-b.left-b.width/2) < 1 &&
+                Math.abs(a.top+a.height/2-b.top-b.height/2) < 1 && getComputedStyle(hint).pointerEvents === 'none';
+        }""")
+        print("PASS lock visibility, permissions and photo hints", user)
         key="collective.megan.name"
         target = page.get_by_role("button", name=key, exact=True)
         readout = page.locator(".field-readout")
@@ -182,6 +247,7 @@ with sync_playwright() as tools:
             assert page.locator(".lab-field.editing .native-copy").input_value() == "Edited by "+user
         hit("Save changes")
         page.locator(".lab-status").filter(has_text="Saved").wait_for()
+        aligned(".lab-status")
         assert "Edited by "+user in ctx.request.get(origin+"/").text()
         hit("Account: "+display_name)
         hit("Log out")

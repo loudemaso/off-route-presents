@@ -17,7 +17,7 @@ global.fetch = async (input, options) => {
     .get("authorization")
     ?.split(".")
     .pop();
-  if (!["owner", "staff", "member"].includes(testId))
+  if (!["owner", "staff", "uploader", "member"].includes(testId))
     return Response.json({}, { status: 401 });
   return Response.json({
     id: testId,
@@ -27,6 +27,8 @@ global.fetch = async (input, options) => {
         : testId + "@example.invalid",
     confirmed_at: "2026-01-01",
     user_metadata: { roles: ["admin"] },
-    app_metadata: { roles: testId === "staff" ? ["editor"] : [] },
+    app_metadata: {
+      roles: testId === "staff" ? ["editor"] : testId === "uploader" ? ["uploader"] : [],
+    },
   });
 };

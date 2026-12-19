@@ -5,7 +5,7 @@
 .lab-field {
   min-width: 0;
 }
-.lab-field:not(.protected) > .target {
+.lab-field > .target {
   cursor: text;
 }
 .lab-edit .lab-field.pointed > .target,
@@ -16,9 +16,6 @@
 }
 .lab-edit .target {
   touch-action: manipulation;
-}
-.lab-field.protected > .target {
-  cursor: default;
 }
 .lab-field.editing {
   scroll-margin: 15vh;
@@ -182,20 +179,6 @@
 .lab-edit .target a {
   pointer-events: none;
 }
-.lab-edit .protected .target {
-  outline-style: dotted;
-}
-.lab-edit .readonly {
-  position: absolute;
-  right: -0.6rem;
-  top: -0.6rem;
-  display: grid;
-  place-items: center;
-  background: var(--ink);
-  color: var(--orange);
-  padding: 0.15rem;
-  border-radius: 50%;
-}
 .lab-edit .lab-field[data-field="homepage.collective.body"] .target {
   max-width: 60ch;
   margin: 1rem 0 var(--gap);
@@ -292,11 +275,30 @@
   outline: 2px solid var(--accent);
 }
 .lab-edit .lab-field[data-panel] > .target {
-  cursor: default;
   max-width: 100%;
-}
-.lab-edit .lab-field[data-panel]:not(.protected) > .target {
   cursor: pointer;
+}
+.lab-edit .photo-hint {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: 50%;
+  color: white;
+  background: rgb(12 28 22 / 60%);
+  border: 1px solid rgb(255 255 255 / 55%);
+  box-shadow: 0 1px 5px #0003;
+  backdrop-filter: blur(3px);
+}
+.lab-edit .photo-hint svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.lab-edit .target:is(:hover, :focus-visible) .photo-hint {
+  background: var(--ink);
 }
 .lab-edit .lab-field[data-panel] > .target > * {
   pointer-events: none;
@@ -382,8 +384,8 @@
 .lab-bar .field-panel {
   display: grid;
   gap: 0.8rem;
-  margin: 0 auto 0.65rem;
-  width: min(100%, 27rem);
+  margin: 0 0 0.65rem;
+  width: 100%;
   padding: 1rem;
   border-radius: 22px;
   border: 1px solid #fff;
@@ -468,9 +470,6 @@ body:has(.field-panel) {
   min-width: 0;
 }
 .lab-bar .permission-panel {
-  width: min(20rem, 100%);
-  inset-inline: 0;
-  margin: auto;
   gap: 4px;
 }
 .permission-panel button[aria-pressed] {

@@ -7,7 +7,7 @@ site="https://dev--off-route-presents.netlify.app" if os.getenv("DEV_SITE_TEST")
 assert os.environ.get("RELEASE_TEST")=="1"
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),args=["--no-proxy-server"])
- for role in ("owner","staff","member"):
+ for role in ("owner","staff","uploader","member"):
   touch=role=="staff"
   ctx=browser.new_context(viewport={"width":390 if touch else 1280,"height":843},is_mobile=touch,has_touch=touch,service_workers="block")
   page=ctx.new_page()
@@ -42,6 +42,13 @@ with sync_playwright() as p:
    page.get_by_text('This account does not have website management access.').wait_for()
    assert not page.locator('.lab-bar').count()
    print('PASS member refused management',flush=True)
+  elif role=="uploader":
+   page.wait_for_url(site+'/')
+   page.get_by_role('link',name='Media Upload',exact=True).click()
+   page.wait_for_url(site+'/media-upload/')
+   page.get_by_role('button',name='Account: '+role).wait_for()
+   assert not page.get_by_role('button',name='Edit',exact=True).count()
+   print('PASS upload-only account retains upload access without editing',flush=True)
   else:
    page.wait_for_url(site+'/')
    page.get_by_role('button',name='Edit',exact=True).wait_for()

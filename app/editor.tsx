@@ -20,7 +20,7 @@ import { InstagramIcon } from "./ui";
 import { compoundValue } from "./fields";
 import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
-import AccountToolbar, { Lock } from "./account-toolbar";
+import AccountToolbar, { Icon } from "./account-toolbar";
 
 import { useState, useEffect, useRef, useId, type ReactNode } from "react";
 import { base, fields, isLocked, content, type Key } from "./fields";
@@ -66,11 +66,17 @@ export function Editable({
   const paragraph = spec.rich;
   const link = spec.kind === "link";
 
+  const editable =
+    editor?.editing &&
+    editor.state.defaults[field] !== undefined &&
+    (editor.admin || !isLocked(editor.state, field));
   const saved = content(editor?.state ?? base, field);
   // Native controls own their caret. Mirror drafts only into other occurrences
   // or into the preview of an image.
   const value =
-    editor?.active === field && (panel || editor.occurrence !== instance)
+    editable &&
+    editor.active === field &&
+    (panel || editor.occurrence !== instance)
       ? editor.previewValue
       : saved;
   const body = (
@@ -88,17 +94,14 @@ export function Editable({
       {children}
     </FieldBody>
   );
-  if (!editor?.editing) return body;
-  const { admin, state, active, busy, begin, change, selected, point, tap } =
-    editor;
-  const locked = isLocked(state, field);
-  const protectedField = locked && !admin;
+  if (!editable) return body;
+  const { active, busy, begin, change, selected, point, tap } = editor;
   const open = active === field && editor.occurrence === instance;
   const destination = link && open ? JSON.parse(editor.previewValue) : null;
   const plain = {
     "aria-label": field,
     className: "native-copy",
-    defaultValue: value,
+    defaultValue: editor.previewValue,
     readOnly: busy,
     maxLength: spec.max,
     ref: centerControl,
@@ -112,7 +115,6 @@ export function Editable({
     <Box
       className={
         "lab-field" +
-        (protectedField ? " protected" : "") +
         (open
           ? " editing"
           : selected === field && editor.occurrence === instance
@@ -132,7 +134,7 @@ export function Editable({
           className="target"
           role="button"
           aria-label={field}
-          aria-disabled={busy || protectedField || !!active}
+          aria-disabled={busy || !!active}
           tabIndex={active || busy ? undefined : 0}
           onPointerEnter={(event) => {
             if (event.pointerType === "mouse" && !touch.current)
@@ -173,7 +175,7 @@ export function Editable({
               (!kind && window.matchMedia("(pointer: coarse)").matches);
             touch.current = false;
             if (!direct) return begin(field, instance);
-            if (paragraph && !protectedField && !busy && !active) {
+            if (paragraph && !busy && !active) {
               if (warmed.current) {
                 const component = warmed.current;
                 flushSync(() => setReadyRich(() => component));
@@ -190,9 +192,9 @@ export function Editable({
           }}
         >
           {body}
-          {protectedField && (
-            <span className="readonly" role="img" aria-label="Locked">
-              <Lock locked />
+          {panel && (
+            <span className="photo-hint" aria-hidden="true">
+              <Icon name="picture" />
             </span>
           )}
         </Box>
@@ -201,7 +203,7 @@ export function Editable({
           linkHost={editor.linkHost}
           working={editor.working}
           field={field}
-          value={value}
+          value={editor.previewValue}
           change={change}
           immediate={!!readyRich}
         />
@@ -341,7 +343,7 @@ export default function Editor({
     },
     draft: active
       ? {
-          panel: fields[active].rich ? (
+          panel: locked(active) ? null : fields[active].rich ? (
             <div className="existing-url" ref={linkHost} />
           ) : instance === "extra" ||
             fields[active].kind === "link" ||
