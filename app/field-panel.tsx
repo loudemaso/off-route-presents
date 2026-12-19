@@ -157,7 +157,7 @@ export function FieldPanel(props: Options) {
   // Leave the selected object visible above the panel, even near the footer.
   useLayoutEffect(() => {
     const target = document.querySelector<HTMLElement>(
-      ".lab-field.editing[data-panel] > .target, .lab-field.editing .native-copy",
+      ".lab-field.editing[data-panel], .lab-field.editing[data-kind=link]",
     );
     const panel = document.querySelector<HTMLElement>(".field-panel");
     if (!target || !panel) return;

@@ -2,37 +2,41 @@
   cursor: default;
   opacity: 0.65;
 }
-.lab-field {
-  min-width: 0;
+/* Field outlines paint outside the original boxes. Editing should not
+   change the element's display, font, wrapping, padding or margins. */
+.lab-edit .lab-field {
+  cursor: text;
+  outline: 1px dotted color-mix(in srgb, currentColor 50%, transparent);
+  outline-offset: 2px;
+  touch-action: manipulation;
+  pointer-events: auto;
 }
-.lab-field > .target {
+.lab-edit .lab-field:is(.pointed, .editing, :focus-visible) {
+  outline: 2px solid var(--accent);
+}
+.lab-edit .lab-field.editing :focus {
+  outline: none;
+}
+.lab-edit .lab-field.editing {
+  user-select: text;
+  -webkit-user-select: text;
   cursor: text;
 }
-.lab-edit .lab-field.pointed > .target,
-.lab-field .native-copy,
-.lab-field .rich-copy {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
+.lab-edit .lab-field.editing[contenteditable]:empty::before,
+.lab-edit .link-copy:empty::before {
+  content: "\200b";
 }
-.lab-edit .target {
-  touch-action: manipulation;
+.lab-edit .link-copy {
+  min-width: 0;
 }
-.lab-field.editing {
-  scroll-margin: 15vh;
+.lab-edit .rich-copy [contenteditable] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
-.lab-field .native-copy,
-.lab-field .rich-copy {
-  background: #ff884c12;
-  min-height: 1.5em;
-  text-align: inherit;
+.lab-edit .rich-copy a {
+  cursor: text;
 }
-.lab-field.editing > h2 {
-  font:
-    400 clamp(1.625rem, 2.65vw, 2.625rem)/1.08 Shrikhand,
-    serif;
-}
-.collective .wrap > .formatted,
-.lab-field[data-field="homepage.collective.body"] {
+.collective .wrap > .formatted {
   max-width: 60ch;
   margin: 1rem 0 var(--gap);
   font-size: 1.2rem;
@@ -43,124 +47,6 @@
 .formatted p + p {
   margin-top: 0.75em;
 }
-.lab-field .native-copy {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  border: 0;
-  border-radius: 0;
-  padding: 0 0.1em;
-  font: inherit;
-  color: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  text-shadow: inherit;
-  resize: vertical;
-}
-.lab-field.editing > em,
-.lab-field.editing > span {
-  display: block;
-}
-.lab-field.editing > h1,
-.lab-field.editing > h2 {
-  margin-top: 0;
-}
-.lab-field .rich-copy [contenteditable] {
-  outline: none;
-  min-height: 1.5em;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.rich-copy:focus-within,
-.lab-field .native-copy:focus {
-  outline-width: 3px;
-}
-/* Keep labels in the same flex/grid slots when their native control mounts. */
-.lab-edit span[data-kind="label"] > .target,
-.lab-edit span[data-kind="label"].editing {
-  display: inline-block;
-  max-width: 100%;
-  vertical-align: middle;
-}
-.lab-edit .lab-field.editing:has(.preview-placeholder) {
-  flex: 1 1 10rem;
-}
-.lab-edit .foot .lab-field.editing:has(p) {
-  flex: 1 1 8rem;
-}
-.lab-edit .lab-field.editing > .button {
-  display: inline-flex;
-  max-width: 100%;
-}
-.lab-edit .lab-field.editing > .button input {
-  width: 8ch;
-  text-align: center;
-}
-.lab-edit .lab-field.editing > .preview-placeholder {
-  display: flex;
-}
-.lab-edit .lab-field.editing > .newsletter-label {
-  display: block;
-}
-.lab-edit .lab-field.editing .native-copy {
-  max-width: 100%;
-}
-.lab-edit .lab-field.editing textarea.native-copy {
-  resize: none;
-}
-@supports (field-sizing: content) {
-  .lab-edit span[data-kind="label"].editing input.native-copy {
-    field-sizing: content;
-    width: auto;
-    min-width: min(4ch, 100%);
-  }
-  .lab-edit
-    span[data-kind="label"].editing
-    .preview-placeholder
-    input.native-copy {
-    width: 100%;
-  }
-}
-@media (pointer: coarse) {
-  .lab-edit .lab-field.editing .native-copy {
-    font-size: max(1em, 16px);
-  }
-}
-.lab-edit .section-head {
-  flex-wrap: wrap;
-}
-.lab-edit .lab-field:not(.editing) {
-  display: contents;
-}
-.lab-edit .target {
-  position: relative;
-  display: block;
-  outline: 1px dotted color-mix(in srgb, currentColor 50%, transparent);
-  outline-offset: 3px;
-  scroll-margin: 8rem;
-}
-.lab-edit .target:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 4px;
-}
-.lab-edit .hero h1 .target {
-  display: inline-block;
-  max-width: 100%;
-}
-.lab-edit .hero-copy [data-tag="p"] .target {
-  max-width: 38ch;
-  margin: 1rem auto 0;
-  font-size: clamp(1.125rem, 1.46vw, 1.375rem);
-}
-.lab-edit .hero-copy .target p {
-  margin: 0;
-}
-.lab-edit .hero h1 .editing {
-  display: block;
-  margin: 0.5rem auto;
-  max-width: 100%;
-}
 /* Empty space between Fields still scrolls and lets main clear selection.
    Ancestors shared with a Field must not become hover or click targets. */
 .lab-edit > main > *,
@@ -168,28 +54,6 @@
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
-}
-.lab-edit .lab-field {
-  pointer-events: auto;
-}
-.lab-edit .lab-field.editing {
-  user-select: text;
-  -webkit-user-select: text;
-}
-.lab-edit .target a {
-  pointer-events: none;
-}
-.lab-edit .lab-field[data-field="homepage.collective.body"] .target {
-  max-width: 60ch;
-  margin: 1rem 0 var(--gap);
-  font-size: 1.2rem;
-}
-.lab-edit .lab-field.editing {
-  min-width: 0;
-  max-width: 100%;
-}
-.lab-edit .section-head > .target {
-  min-width: 0;
 }
 .site-page {
   display: contents;
@@ -201,8 +65,6 @@
     .collaborators article,
     .contact-social,
     .newsletter-controls,
-    .lab-field,
-    .target,
     .foot-contact > div
   ) {
   min-width: 0;
@@ -251,32 +113,59 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
+.instant-print .editing > :is(svg, .illustrated-copy) {
+  grid-area: 1 / 1;
+}
+.instant-print svg + .illustrated-copy {
+  color: transparent;
+  caret-color: var(--ink);
+}
+.instant-print svg + .illustrated-copy::selection {
+  color: transparent;
+  background: rgb(255 136 76 / 20%);
+}
+.newsletter-controls .button {
+  text-align: center;
+}
 .newsletter-label {
   display: block;
   margin-bottom: 0.4rem;
   font-weight: 700;
 }
+/* Use the public email input dimensions for the editable placeholder. */
 .newsletter-controls .preview-placeholder {
   display: flex;
   align-items: center;
-  min-height: 3.25rem;
   background: white;
-  border: 1px solid var(--ink);
-  color: #555;
-  padding: 0.7rem 1rem;
-}
-.lab-edit .newsletter-controls .target:has(.preview-placeholder) {
-  flex: 1 1 10rem;
+  color: #757575;
 }
 .lab-edit .lab-field[data-panel] {
-  display: contents;
-}
-.lab-edit .lab-field[data-panel].editing > .target {
-  outline: 2px solid var(--accent);
-}
-.lab-edit .lab-field[data-panel] > .target {
-  max-width: 100%;
+  position: relative;
+  display: block;
   cursor: pointer;
+}
+.lab-edit .lab-field[data-panel] > * {
+  pointer-events: none;
+}
+.lab-edit [data-panel]:has(.hero-logo) {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 1.4rem;
+}
+.lab-edit [data-panel] .hero-logo {
+  margin: 0;
+}
+.lab-edit .foot [data-panel] {
+  width: fit-content;
+}
+.lab-edit .print-window [data-panel] {
+  outline-offset: -2px;
+}
+.lab-edit .collaborators [data-panel] {
+  margin-bottom: 1.35rem;
+}
+.lab-edit .collaborators [data-panel] figure {
+  margin: 0;
 }
 .lab-edit .photo-hint {
   position: absolute;
@@ -299,87 +188,6 @@
 }
 .lab-edit .target:is(:hover, :focus-visible) .photo-hint {
   background: var(--ink);
-}
-.lab-edit .lab-field[data-panel] > .target > * {
-  pointer-events: none;
-}
-.lab-edit span[data-panel] > .target {
-  display: inline-block;
-  vertical-align: middle;
-}
-.lab-edit .collaborators :is(h3, strong, p) {
-  display: block;
-  margin: 0;
-}
-.lab-edit .collaborators article {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-}
-.lab-edit .collaborators article figure {
-  margin: 0;
-}
-.lab-edit .collaborators article > div:last-child {
-  gap: 0.65rem 1.1rem;
-}
-.lab-edit .collaborators a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
-.lab-edit .collaborators .target:has(figure) {
-  display: block;
-}
-.lab-edit .foot-contact > div {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  flex-direction: column;
-}
-.lab-edit .foot p {
-  margin: 0;
-}
-.lab-edit .foot .target:has(.logo) {
-  flex: none;
-}
-.lab-edit .foot .target:has(p) {
-  flex: 1 1 8rem;
-}
-.lab-edit .hero-logo {
-  margin-bottom: 0;
-}
-.lab-edit .target:has(.hero-logo) {
-  margin-bottom: 1.4rem;
-}
-.lab-edit .print-window {
-  overflow: visible;
-}
-.lab-edit .print-window .target {
-  display: block;
-}
-.lab-edit .instant-print figcaption .target {
-  display: grid;
-  place-items: center;
-  width: 100%;
-}
-.lab-edit .instant-print figcaption .target > span {
-  display: grid;
-  place-items: center;
-  width: 100%;
-}
-.lab-edit .newsletter-controls [hidden] {
-  display: none;
-}
-.lab-edit .newsletter-fields {
-  display: grid;
-  gap: 0.6rem;
-  min-width: 0;
-}
-.lab-edit .newsletter-label {
-  margin: 0;
-}
-.lab-edit .facts dt {
-  padding-block: 0.4rem;
 }
 .lab-bar .field-panel {
   display: grid;
@@ -497,29 +305,6 @@ body:has(.field-panel) {
   justify-content: center;
 }
 
-.lab-edit span[data-kind="link"] > .target,
-.lab-edit span[data-kind="link"].editing {
-  display: inline-block;
-  vertical-align: middle;
-  max-width: 100%;
-}
-.lab-edit .lab-field.editing[data-kind="link"] > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-width: 0;
-  max-width: 100%;
-}
-.lab-edit .lab-field.editing[data-kind="link"] input.native-copy {
-  min-width: min(4ch, 100%);
-  field-sizing: content;
-}
-.lab-edit .lab-field.editing[data-kind="link"] svg {
-  flex-shrink: 0;
-}
-.lab-edit .rich-copy a {
-  cursor: text;
-}
 .lab-bar .existing-url:empty {
   display: none;
 }
@@ -541,14 +326,4 @@ body:has(.field-panel) {
   min-height: 44px;
   border: 1px solid var(--line-color);
   border-radius: 18px;
-}
-.lab-edit .collaborators .editing[data-kind="link"] {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
-.lab-edit .collaborators .editing[data-kind="link"] input {
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 0.23em;
 }

@@ -18,27 +18,30 @@ import { FieldPanel } from "./field-panel";
 
 import { InstagramIcon } from "./ui";
 import { compoundValue } from "./fields";
-import dynamic from "next/dynamic";
+import { InlineCopy, type ClickPosition } from "./inline-copy";
 import { flushSync } from "react-dom";
 import AccountToolbar, { Icon } from "./account-toolbar";
 
-import { useState, useEffect, useRef, useId, type ReactNode } from "react";
-import { base, fields, isLocked, content, type Key } from "./fields";
-const ParagraphCopy = dynamic(() => import("./rich-text"), {
-  ssr: false,
-  loading: () => <span>Opening editor…</span>,
-});
-function centerControl(control: HTMLInputElement | HTMLTextAreaElement | null) {
-  if (!control) return;
-  if (control instanceof HTMLTextAreaElement) fitDescription(control);
-  control.focus({ preventScroll: true });
-  control.scrollIntoView({ block: "center", behavior: "instant" });
-}
-
-function fitDescription(control: HTMLTextAreaElement) {
-  control.style.height = "auto";
-  control.style.height = control.scrollHeight + "px";
-}
+import {
+  isValidElement,
+  useState,
+  useEffect,
+  useRef,
+  useId,
+  lazy,
+  Suspense,
+  type HTMLAttributes,
+  type ReactNode,
+} from "react";
+import {
+  base,
+  fields,
+  isLocked,
+  content,
+  type Key,
+  type LinkValue,
+} from "./fields";
+const ParagraphCopy = lazy(() => import("./rich-text"));
 
 // Each component opts in only the static copy it owns. The same key is the
 // accessible button text, storage key and API permission boundary.
@@ -58,8 +61,10 @@ export function Editable({
   const editor = useControls(field);
   const instance = useId();
   const touch = useRef(false);
-  const warmed = useRef<typeof ParagraphCopy | null>(null);
-  const [readyRich, setReadyRich] = useState<typeof ParagraphCopy | null>(null);
+  const cursor = useRef<ClickPosition | undefined>(undefined);
+  type Rich = typeof import("./rich-text").default;
+  const warmed = useRef<Rich | null>(null);
+  const [readyRich, setReadyRich] = useState<Rich | null>(null);
   const ParagraphEditor = readyRich ?? ParagraphCopy;
   const spec = fields[field];
   const panel = spec.kind === "picture";
@@ -79,6 +84,7 @@ export function Editable({
     (panel || editor.occurrence !== instance)
       ? editor.previewValue
       : saved;
+  const original = editor?.state.defaults[field] ?? spec.value;
   const body = (
     <FieldBody
       field={field}
@@ -88,7 +94,7 @@ export function Editable({
       kind={spec.kind}
       appearance={spec.appearance}
       value={value}
-      original={editor?.state.defaults[field] ?? spec.value}
+      original={original}
       editing={!!editor?.editing}
     >
       {children}
@@ -97,158 +103,180 @@ export function Editable({
   if (!editable) return body;
   const { active, busy, begin, change, selected, point, tap } = editor;
   const open = active === field && editor.occurrence === instance;
-  const destination = link && open ? JSON.parse(editor.previewValue) : null;
-  const plain = {
-    "aria-label": field,
-    className: "native-copy",
-    defaultValue: editor.previewValue,
-    readOnly: busy,
-    maxLength: spec.max,
-    ref: centerControl,
+  const props = {
+    id,
+    className: [
+      className,
+      "lab-field",
+      open ? "editing" : "target",
+      !open &&
+        selected === field &&
+        editor.occurrence === instance &&
+        "pointed",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    "data-field": field,
+    "data-occurrence": instance,
+    "data-instance": spec.instance,
+    "data-component-type": spec.type,
+    "data-kind": spec.kind,
+    "data-panel": panel || undefined,
   };
-  const Box = spec.block
-    ? "div"
-    : Tag === "span" || Tag === "em" || Tag === "strong"
-      ? "span"
-      : "div";
-  return (
-    <Box
-      className={
-        "lab-field" +
-        (open
-          ? " editing"
-          : selected === field && editor.occurrence === instance
-            ? " pointed"
-            : "")
+  const target: HTMLAttributes<HTMLElement> = {
+    role: "button",
+    "aria-label": field,
+    "aria-disabled": busy || !!active,
+    tabIndex: active || busy ? undefined : 0,
+    onPointerEnter: (event) => {
+      if (event.pointerType === "mouse" && !touch.current)
+        point(field, instance, "hover");
+    },
+    onPointerLeave: (event) => {
+      if (event.pointerType === "mouse") point(field, instance, "leave");
+    },
+    onPointerDown: (event) => {
+      touch.current =
+        event.pointerType === "touch" || event.pointerType === "pen";
+    },
+    onTouchStart: () => {
+      touch.current = true;
+    },
+    onPointerCancel: () => {
+      touch.current = false;
+    },
+    onFocus: (event) => {
+      if (!touch.current && event.currentTarget.matches(":focus-visible"))
+        point(field, instance, "focus");
+    },
+    onKeyDown: (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        cursor.current = undefined;
+        begin(field, instance);
       }
-      data-field={field}
-      data-occurrence={instance}
-      data-instance={spec.instance}
-      data-component-type={spec.type}
-      data-tag={Tag}
-      data-kind={spec.kind}
-      data-panel={panel || undefined}
-    >
-      {!open || panel ? (
-        <Box
-          className="target"
-          role="button"
-          aria-label={field}
-          aria-disabled={busy || !!active}
-          tabIndex={active || busy ? undefined : 0}
-          onPointerEnter={(event) => {
-            if (event.pointerType === "mouse" && !touch.current)
-              point(field, instance, "hover");
-          }}
-          onPointerLeave={(event) => {
-            if (event.pointerType === "mouse") point(field, instance, "leave");
-          }}
-          onPointerDown={(event) => {
-            touch.current =
-              event.pointerType === "touch" || event.pointerType === "pen";
-          }}
-          onTouchStart={() => {
-            touch.current = true;
-          }}
-          onPointerCancel={() => {
-            touch.current = false;
-          }}
-          onFocus={(event) => {
-            if (!touch.current && event.currentTarget.matches(":focus-visible"))
-              point(field, instance, "focus");
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              begin(field, instance);
-            }
-          }}
-          onClick={(event) => {
-            event.preventDefault();
-            // A tap can end in a compatibility MouseEvent, even with detail=0.
-            // Classify the gesture once. Only click can transition into editing.
-            const kind = (event.nativeEvent as PointerEvent).pointerType;
-            const direct =
-              touch.current ||
-              kind === "touch" ||
-              kind === "pen" ||
-              (!kind && window.matchMedia("(pointer: coarse)").matches);
-            touch.current = false;
-            if (!direct) return begin(field, instance);
-            if (paragraph && !busy && !active) {
-              if (warmed.current) {
-                const component = warmed.current;
-                flushSync(() => setReadyRich(() => component));
-              } else {
-                // Warm the client-only editor on selection without mounting or focusing it.
-                void import("./rich-text")
-                  .then((m) => {
-                    warmed.current = m.default;
-                  })
-                  .catch(() => {});
-              }
-            }
-            tap(field, instance);
-          }}
-        >
-          {body}
-          {panel && (
-            <span className="photo-hint" aria-hidden="true">
-              <Icon name="picture" />
-            </span>
-          )}
-        </Box>
-      ) : paragraph ? (
-        <ParagraphEditor
-          linkHost={editor.linkHost}
-          working={editor.working}
-          field={field}
-          value={editor.previewValue}
-          change={change}
-          immediate={!!readyRich}
-        />
-      ) : destination ? (
-        <span className={className}>
-          {className === "instagram" && <InstagramIcon />}
-          <input
-            {...plain}
-            aria-label="Display text"
-            defaultValue={destination.text}
-            type="text"
-            maxLength={160}
-            onChange={(event) =>
-              change(
-                JSON.stringify({
-                  ...destination,
-                  text: event.currentTarget.value,
-                }),
-              )
-            }
-          />
+    },
+    onClick: (event) => {
+      event.preventDefault();
+      // A tap can end in a compatibility MouseEvent, even with detail=0.
+      // Classify the gesture once. Only click can transition into editing.
+      cursor.current = { left: event.clientX, top: event.clientY };
+      const kind = (event.nativeEvent as PointerEvent).pointerType;
+      const direct =
+        touch.current ||
+        kind === "touch" ||
+        kind === "pen" ||
+        (!kind && window.matchMedia("(pointer: coarse)").matches);
+      touch.current = false;
+      if (!direct) return begin(field, instance);
+      if (paragraph && !busy && !active) {
+        if (warmed.current) {
+          const component = warmed.current;
+          flushSync(() => setReadyRich(() => component));
+        } else {
+          // Warm the client-only editor on selection without mounting or focusing it.
+          void import("./rich-text")
+            .then((m) => {
+              warmed.current = m.default;
+            })
+            .catch(() => {});
+        }
+      }
+      tap(field, instance);
+    },
+  };
+
+  // Decorate the page element itself. Its parent selectors, grid/flex slot,
+  // inline wrapping, margins and type must survive both selection and focus.
+  if (panel) {
+    const Box = spec.block ? "div" : "span";
+    return (
+      <Box {...props} {...target}>
+        {body}
+        <span className="photo-hint" aria-hidden="true">
+          <Icon name="picture" />
         </span>
-      ) : (
-        <Tag className={className} id={id}>
-          {Tag === "p" ||
-          spec.multiline ||
-          (spec.kind === "label" && spec.max > 120) ? (
-            <textarea
-              {...plain}
-              rows={1}
-              onChange={(event) => {
-                fitDescription(event.currentTarget);
-                change(event.currentTarget.value);
-              }}
+      </Box>
+    );
+  }
+  if (paragraph) {
+    const copy = <div inert dangerouslySetInnerHTML={{ __html: value }} />;
+    return (
+      <div
+        {...props}
+        {...(!open && target)}
+        className={props.className + " formatted"}
+      >
+        {open ? (
+          <Suspense fallback={copy}>
+            <ParagraphEditor
+              linkHost={editor.linkHost}
+              working={editor.working}
+              field={field}
+              value={editor.previewValue}
+              point={cursor.current}
+              change={change}
             />
-          ) : (
-            <input
-              {...plain}
-              type="text"
-              onChange={(event) => change(event.currentTarget.value)}
-            />
-          )}
-        </Tag>
-      )}
-    </Box>
+          </Suspense>
+        ) : (
+          copy
+        )}
+      </div>
+    );
+  }
+  if (link) {
+    const destination: LinkValue = JSON.parse(
+      open ? editor.previewValue : value,
+    );
+    return (
+      <a {...props} {...(!open && target)}>
+        {className === "instagram" && <InstagramIcon />}
+        {open ? (
+          <InlineCopy
+            aria-label="Display text"
+            className="link-copy"
+            initial={destination.text}
+            point={cursor.current}
+            limit={160}
+            busy={busy}
+            change={(text) => change(JSON.stringify({ ...destination, text }))}
+          />
+        ) : (
+          destination.text
+        )}
+      </a>
+    );
+  }
+  if (!open) {
+    return (
+      <Tag {...props} {...target}>
+        {children && value === original ? children : value}
+      </Tag>
+    );
+  }
+  // An illustrated default (the founder's signature) stays visible until
+  // typing replaces it. Keep the textbox mounted through edits and undo.
+  const illustrated = isValidElement(children);
+  const copy = (
+    <InlineCopy
+      {...(illustrated ? { className: "illustrated-copy" } : props)}
+      as={illustrated ? "span" : Tag}
+      aria-label={field}
+      initial={editor.previewValue}
+      selectAll={illustrated && saved === original}
+      point={cursor.current}
+      limit={spec.max}
+      multiline={spec.multiline}
+      busy={busy}
+      change={change}
+    />
+  );
+  if (!illustrated) return copy;
+  return (
+    <Tag {...props}>
+      {editor.previewValue === original && children}
+      {copy}
+    </Tag>
   );
 }
 export { extraFields } from "./fields";

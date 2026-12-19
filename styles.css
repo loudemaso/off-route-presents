@@ -163,7 +163,7 @@ nav a,
   font-weight: 700;
 }
 nav a:is(:hover, :focus-visible, [aria-current]),
-.back:hover {
+.back:where(:any-link):hover {
   color: var(--accent);
 }
 nav a[aria-current] {
@@ -264,14 +264,15 @@ nav a[aria-current] {
   border: 0;
   border-radius: 2px;
 }
-.button:hover {
+/* Only interactive links and buttons get the visitor hover and press effects. */
+.button:where(button, :any-link):hover {
   background: var(--paper);
 }
-.paper .button:hover {
+.paper .button:where(button, :any-link):hover {
   background: var(--ink);
   color: var(--paper);
 }
-.button:active {
+.button:where(button, :any-link):active {
   transform: translateY(2px);
 }
 .rule-link {
@@ -282,7 +283,7 @@ nav a[aria-current] {
   text-underline-offset: 0.32em;
   text-decoration-thickness: 2px;
 }
-.rule-link:is(:hover, :focus-visible) {
+.rule-link:where(:any-link):is(:hover, :focus-visible) {
   color: var(--accent);
 }
 .rule-link:after,
@@ -308,8 +309,8 @@ nav a[aria-current] {
 .back:before {
   transform: rotate(180deg);
 }
-.rule-link:hover:after,
-.button:hover:after {
+.rule-link:where(:any-link):hover:after,
+.button:where(button, :any-link):hover:after {
   transform: translateX(3px);
 }
 /* Keep the photograph stationary and shade only with neutral black. */
@@ -458,9 +459,9 @@ nav a[aria-current] {
   gap: .35rem;
   margin-top: 1rem;
 }
-.intro .instagram span { margin-right: .35rem; }
+.intro .instagram span:not(.link-copy) { margin-right: .35rem; }
 @media (max-width: 540px) {
-  .intro .instagram span { flex-basis: 100%; }
+  .intro .instagram span:not(.link-copy) { flex-basis: 100%; }
 }
 .contact-email {
   display: inline-block;
@@ -484,7 +485,8 @@ nav a[aria-current] {
 .newsletter-inner p { max-width: 46ch; margin: 0.5rem 0 0; }
 .newsletter-form label { display: block; margin-bottom: 0.4rem; font-weight: 700; }
 .newsletter-controls { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.newsletter-form input[type="email"] {
+.newsletter-form input[type="email"],
+.newsletter-controls .preview-placeholder {
   flex: 1 1 11rem;
   min-width: 0;
   min-height: 3.25rem;
@@ -1253,7 +1255,7 @@ html:has(.gallery-viewer[open]) { overflow: hidden; }
   text-decoration: underline;
   text-underline-offset: 0.25em;
 }
-.founder a:hover {
+.founder a:where(:not(.lab-field *)):hover {
   color: var(--paper);
 }
 @media (max-width: 760px) {
@@ -1278,7 +1280,7 @@ html:has(.gallery-viewer[open]) { overflow: hidden; }
   min-height: 44px;
   vertical-align: middle;
 }
-.instagram:hover, .foot-contact a:hover { color: var(--accent); }
+.instagram:where(:any-link):hover, .foot-contact a:where(:any-link):hover { color: var(--accent); }
 .foot-contact {
   display: flex;
   flex-wrap: wrap;
@@ -1295,7 +1297,7 @@ html:has(.gallery-viewer[open]) { overflow: hidden; }
   align-items: center;
   min-height: 44px;
 }
-.foot-contact a:hover { text-decoration: underline; text-underline-offset: .25em; }
+.foot-contact a:where(:any-link):hover { text-decoration: underline; text-underline-offset: .25em; }
 .hero-logo {
   width: clamp(16rem, 29vw, 24rem);
   margin: 0 auto 1.4rem;
@@ -1337,7 +1339,7 @@ html:has(.gallery-viewer[open]) { overflow: hidden; }
   text-decoration: underline;
   text-underline-offset: .23em;
 }
-.collaborators a:hover { color: var(--orange-on-light); }
+.collaborators a:where(:any-link):hover { color: var(--orange-on-light); }
 @media (max-width: 1120px) {
   .foot { flex-wrap: wrap; }
   .foot-contact { width: 100%; }

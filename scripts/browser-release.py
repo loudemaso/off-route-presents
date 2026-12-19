@@ -178,7 +178,7 @@ with sync_playwright() as tools:
         pointed = page.locator(".lab-field.pointed")
         if mobile:
             hit(key)
-            assert not page.locator(".native-copy").count()
+            assert not page.locator("[contenteditable=true]").count()
             assert pointed.get_attribute("data-field") == key and key in readout.inner_text()
         else:
             target.hover()
@@ -199,12 +199,12 @@ with sync_playwright() as tools:
             page.keyboard.press("Shift+Tab")
             assert pointed.get_attribute("data-field") == key and key in readout.inner_text()
             page.keyboard.press("Enter")
-            page.locator(".lab-field.editing .native-copy").wait_for()
+            page.locator(".lab-field.editing[contenteditable]").wait_for()
             hit("Cancel")
         hit(key)
-        control = page.locator(".lab-field.editing .native-copy")
+        control = page.locator(".lab-field.editing[contenteditable]")
         control.wait_for()
-        original = control.input_value()
+        original = control.text_content()
         click = page.touchscreen.tap if mobile else page.mouse.click
         control.tap() if mobile else control.click()
         assert control.is_visible()
@@ -219,7 +219,7 @@ with sync_playwright() as tools:
                 hit(key)
             hit(key)
             control.wait_for()
-            assert control.input_value() == original
+            assert control.text_content() == original
         reopen()
         control.fill("Unsaved changes")
         dialogs = []
@@ -228,7 +228,7 @@ with sync_playwright() as tools:
             dialog.dismiss() if len(dialogs) == 1 else dialog.accept()
         page.on("dialog", discard)
         click(2, 420)
-        assert len(dialogs) == 1 and control.input_value() == "Unsaved changes"
+        assert len(dialogs) == 1 and control.text_content() == "Unsaved changes"
         # Click a different field. The same gesture must not open it or follow a link.
         neighbor = page.get_by_role("button", name="collective.megan.email", exact=True)
         neighbor.scroll_into_view_if_needed()
@@ -244,7 +244,7 @@ with sync_playwright() as tools:
             page.mouse.move(2, 420)
             hit("Permissions for "+key)
             hit("Close permissions")
-            assert page.locator(".lab-field.editing .native-copy").input_value() == "Edited by "+user
+            assert page.locator(".lab-field.editing[contenteditable]").text_content() == "Edited by "+user
         hit("Save changes")
         page.locator(".lab-status").filter(has_text="Saved").wait_for()
         aligned(".lab-status")

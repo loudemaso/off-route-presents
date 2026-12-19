@@ -172,25 +172,40 @@ export default function AccountToolbar({
       el.style.setProperty("--keyboard", inset + "px");
       const input = document.activeElement;
       if (
-        input instanceof HTMLElement &&
-        input.matches(".lab-field .native-copy")
-      ) {
-        const box = input.getBoundingClientRect();
-        const bottom = el.getBoundingClientRect().top - 12;
-        if (box.bottom > bottom && box.top > viewport!.offsetTop + 12)
-          window.scrollBy({
-            top: Math.min(
-              box.bottom - bottom,
-              box.top - viewport!.offsetTop - 12,
-            ),
-            behavior: "instant",
-          });
-      }
+        !(input instanceof HTMLElement) ||
+        !input.closest(".lab-field.editing")
+      )
+        return;
+      const selection = window.getSelection();
+      if (
+        !selection?.isCollapsed ||
+        !selection.rangeCount ||
+        !input.contains(selection.anchorNode)
+      )
+        return;
+      const caret = selection.getRangeAt(0).getBoundingClientRect();
+      const box = caret.height ? caret : input.getBoundingClientRect();
+      const top = viewport!.offsetTop + 12;
+      const bottom =
+        Math.min(
+          el.getBoundingClientRect().top,
+          viewport!.offsetTop + viewport!.height,
+        ) - 12;
+      const delta =
+        box.top < top ? box.top - top : Math.max(0, box.bottom - bottom);
+      if (delta) window.scrollBy({ top: delta, behavior: "instant" });
     };
+    const resize = new ResizeObserver(reposition);
+    resize.observe(el);
+    document.addEventListener("input", reposition);
+    document.addEventListener("focusin", reposition);
     reposition();
     viewport.addEventListener("resize", reposition);
     viewport.addEventListener("scroll", reposition);
     return () => {
+      resize.disconnect();
+      document.removeEventListener("input", reposition);
+      document.removeEventListener("focusin", reposition);
       viewport.removeEventListener("resize", reposition);
       viewport.removeEventListener("scroll", reposition);
       el.style.removeProperty("--keyboard");

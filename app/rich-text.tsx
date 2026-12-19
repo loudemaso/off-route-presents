@@ -39,14 +39,14 @@ export default function ParagraphCopy({
   field,
   value,
   change,
-  immediate = false,
+  point,
   linkHost,
   working,
 }: {
   field: string;
   value: string;
   change: (value: string) => void;
-  immediate?: boolean;
+  point?: { left: number; top: number };
   linkHost?: RefObject<HTMLDivElement | null>;
   working?: (open: boolean) => void;
 }) {
@@ -54,7 +54,7 @@ export default function ParagraphCopy({
   const [address, setAddress] = useState<string | null>(null);
   const editor = useEditor({
     extensions,
-    immediatelyRender: immediate,
+    immediatelyRender: true,
     shouldRerenderOnTransaction: true,
     content: value,
     enableInputRules: false,
@@ -123,34 +123,13 @@ export default function ParagraphCopy({
   }, [editingURL, working]);
   useLayoutEffect(() => {
     if (!editor || editor.isDestroyed) return;
-    editor.view.dom.focus({ preventScroll: true });
-    function reveal() {
-      if (
-        !editor ||
-        editor.isDestroyed ||
-        !editor.isFocused ||
-        !editor.state.selection.empty
-      )
-        return;
-      const caret = editor.view.coordsAtPos(editor.state.selection.from);
-      const viewport = window.visualViewport;
-      const top = (viewport?.offsetTop ?? 0) + 16;
-      const bottom =
-        (viewport?.offsetTop ?? 0) + (viewport?.height ?? innerHeight) - 108;
-      if (caret.top < top || caret.bottom > bottom)
-        window.scrollBy({
-          top: caret.top - (top + bottom) / 2,
-          behavior: "instant",
-        });
+    if (point) {
+      const hit = editor.view.posAtCoords(point);
+      if (hit) editor.commands.setTextSelection(hit.pos);
     }
-    const frame = requestAnimationFrame(reveal);
-    window.visualViewport?.addEventListener("resize", reveal);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.visualViewport?.removeEventListener("resize", reveal);
-    };
-  }, [editor]);
-  if (!editor) return <span>Opening editor…</span>;
+    editor.view.dom.focus({ preventScroll: true });
+  }, [editor, point]);
+  if (!editor) return <div inert dangerouslySetInnerHTML={{ __html: value }} />;
   const href = editor.getAttributes("link").href;
   // Only a caret inside an existing link may change that link's destination.
   const existing = editor.state.selection.empty && typeof href === "string";
@@ -209,7 +188,7 @@ export default function ParagraphCopy({
           </form>,
           host,
         )}
-      <EditorContent className="formatted" editor={editor} />
+      <EditorContent editor={editor} />
     </div>
   );
 }
