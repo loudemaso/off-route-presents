@@ -102,6 +102,10 @@ for (const id of ["member", "owner", "staff"]) {
   const profile = await (
     await fetch(origin + "/api/account", { headers })
   ).json();
+  assert.equal(
+    profile.role,
+    { owner: "admin", staff: "editor", member: null }[id],
+  );
   assert.equal(profile.upload, id !== "member");
   const upload = await (
     await fetch(origin + "/media-upload/", { headers })

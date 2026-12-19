@@ -21,7 +21,10 @@ global.fetch = async (input, options) => {
     return Response.json({}, { status: 401 });
   return Response.json({
     id: testId,
-    email: testId + "@example.invalid",
+    email:
+      testId === "owner" && process.env.DEV_SITE_TEST === "1"
+        ? "loudemaso@gmail.com"
+        : testId + "@example.invalid",
     confirmed_at: "2026-01-01",
     user_metadata: { roles: ["admin"] },
     app_metadata: { roles: testId === "staff" ? ["editor"] : [] },

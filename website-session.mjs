@@ -1,3 +1,6 @@
+import { deployment } from "./generated/deployment.mjs";
+import { environments, target } from "./environments.mjs";
+
 // Fixed project Identity authority: never derive this host from a request,
 // forwarded header, token issuer or user-supplied URL. This is read-only auth.
 export const IDENTITY_AUTHORITY = "https://off-route-presents.netlify.app/.netlify/identity/user";
@@ -31,11 +34,16 @@ export async function websiteUser(_context, request, fetchImpl = fetch) {
 
 // Registration is separate from staff authorization. Read only verified
 // Identity properties and server-managed roles, never user_metadata.
-export function websitePermissions(user, env = process.env) {
+// Use the exact build target. PRs can render the dev UI without inheriting
+// its owner assignment. This module runs only on the server.
+const ownerByTarget = new Map([[environments.dev, "loudemaso@gmail.com"]]);
+
+export function websitePermissions(user, env = process.env, build = deployment) {
+  const owner = ownerByTarget.get(target(build)) ?? env.OFF_ROUTE_FIELD_ADMIN_EMAIL;
   const roles = user?.roles || [];
   const email = user?.confirmed ? user.email : "";
   const admin = roles.includes("admin") || Boolean(
-    email && email === env.OFF_ROUTE_FIELD_ADMIN_EMAIL?.trim().toLowerCase()
+    email && email === owner?.trim().toLowerCase()
   );
   const editor = roles.includes("editor") || email === "brie@offroutepresents.com";
   const upload = admin || editor || roles.includes("uploader");

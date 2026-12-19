@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ -n "${NETLIFY:-}" || "${CONTEXT:-}" == production ]]; then exit 1; fi
-export LOCAL_PORT=3144 RELEASE_TEST=1 OFF_ROUTE_FIELD_ADMIN_EMAIL=owner@example.invalid
+export LOCAL_PORT=3144 RELEASE_TEST=1
+if [[ "${DEV_SITE_TEST:-}" == 1 ]]; then
+  unset OFF_ROUTE_FIELD_ADMIN_EMAIL
+else
+  export OFF_ROUTE_FIELD_ADMIN_EMAIL=owner@example.invalid
+fi
 dir=$(mktemp -d)
 cleanup() {
   kill "$pid" 2>/dev/null || true

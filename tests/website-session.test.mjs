@@ -75,3 +75,25 @@ test("live account pages accept either trailing slash spelling on the approved o
       assert.equal(allowedAccountPage(site + path + extra), false, path + extra);
   }
 });
+
+test("only the permanent dev deployment maps the confirmed owner without a runtime setting", async () => {
+  const { websitePermissions } = await import("../website-session.mjs");
+  const dev = { ...testBuild, branch: "dev", context: "branch-deploy" };
+  const email = "loudemaso@gmail.com";
+  const viaIdentity = async (properties) =>
+    websiteUser(testRuntime, request("nf_jwt=" + token()), async () =>
+      Response.json({ id: "website-user", ...properties }));
+  const confirmed = await viaIdentity({ email: email.toUpperCase(), confirmed_at: "2026-01-01" });
+  const denied = { role: null, upload: false };
+  const full = { role: "admin", upload: true };
+  assert.deepEqual(websitePermissions(confirmed, {}, dev), full);
+  assert.deepEqual(websitePermissions(confirmed, { OFF_ROUTE_DISABLE_EDITS: "1" }, dev), {role:null, upload:true});
+  for (const build of [testBuild, {...dev,branch:"other"}, {...dev,context:"deploy-preview"}, {...dev,siteId:"other"}])
+    assert.deepEqual(websitePermissions(confirmed, {}, build), denied);
+  assert.deepEqual(websitePermissions(confirmed, {OFF_ROUTE_FIELD_ADMIN_EMAIL:email}, testBuild), full);
+  for (const record of [
+    {email},
+    {email:"other@example.invalid",confirmed_at:"2026-01-01",user_metadata:{email,roles:["admin"]}},
+    {email:email+".invalid",confirmed_at:"2026-01-01"}
+  ]) assert.deepEqual(websitePermissions(await viaIdentity(record), {}, dev), denied);
+});

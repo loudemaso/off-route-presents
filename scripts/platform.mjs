@@ -2,9 +2,19 @@
 import { mkdirSync, writeFileSync, copyFileSync, rmSync } from "node:fs";
 const { NETLIFY, SITE_ID, DEPLOY_ID, CONTEXT, BRANCH, COMMIT_REF } =
   process.env;
-import { buildPolicy, environments } from "../environments.mjs";
+import { buildPolicy, environments, siteId } from "../environments.mjs";
+// Exercise the hosted dev target in the isolated release suite, including
+// all server-side authorization checks that depend on the branch.
+const build =
+  !NETLIFY && process.env.DEV_SITE_TEST === "1"
+    ? {
+        siteId,
+        branch: environments.dev.branch,
+        context: environments.dev.context,
+      }
+    : { siteId: SITE_ID, branch: BRANCH, context: CONTEXT };
 export const selected = NETLIFY
-  ? buildPolicy({ siteId: SITE_ID, branch: BRANCH, context: CONTEXT })
+  ? buildPolicy(build)
   : process.env.RELEASE_TEST === "1" && process.env.DEV_SITE_TEST !== "1"
     ? environments.live
     : environments.dev;
@@ -16,9 +26,7 @@ writeFileSync(
   "generated/deployment.mjs",
   "export const deployment = " +
     JSON.stringify({
-      context: CONTEXT,
-      branch: BRANCH,
-      siteId: SITE_ID,
+      ...build,
       deployId: DEPLOY_ID,
       commit: COMMIT_REF,
     }) +
