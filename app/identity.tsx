@@ -1,5 +1,5 @@
 "use client";
-import { live, profiles, workspaceKey } from "./preview-config";
+import { sharedEditing, profiles, workspaceKey } from "./preview-config";
 import type { WebsiteAccount } from "./account-toolbar";
 import {
   createContext,
@@ -27,12 +27,12 @@ export function useEditorAccount() {
 // This marker only toggles the protected demo UI. Never send it to Identity or an API.
 const previewKey = workspaceKey + "-signed-in";
 function previewHost() {
-  if (live) return false;
+  if (sharedEditing) return false;
   const deploy = process.env.LAB_DEPLOY;
   return deploy === "local"
     ? ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
     : !!deploy &&
-        ["react-refactor", "dev", deploy].some(
+        ["react-refactor", deploy].some(
           (id) => location.hostname === id + "--off-route-presents.netlify.app",
         );
 }

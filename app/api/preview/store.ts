@@ -12,7 +12,19 @@ import {
   type Key,
 } from "../../fields.ts";
 
-export const publicWorkspace = "28e05163-bad8-45d3-8098-9ee8a188c883";
+// Never use the production workspace for dev, even on a database branch
+// initialized from a copy of production. The browser cannot select this ID.
+const devSite = process.env.SITE_MODE === "dev";
+export const publicWorkspace = devSite
+  ? "bdaa2eb7-a9cc-4780-a382-91329a889716"
+  : "28e05163-bad8-45d3-8098-9ee8a188c883";
+let devReady: Promise<void> | undefined;
+async function ensureDevWorkspace() {
+  const sql = sqlClient();
+  await sql`INSERT INTO field_workspaces (site_id,workspace_id,owner_hash,editor_hash)
+    VALUES (${site},${publicWorkspace},'identity:admin','identity:editor')
+    ON CONFLICT (site_id,workspace_id) DO NOTHING`;
+}
 const digest = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 // The owner can re-create an invitation. Neither bearer token is stored.
@@ -98,6 +110,13 @@ export async function read(
   // never valid for the shared site, even in a database copied for preview.
   if (verifiedRole && id !== publicWorkspace)
     throw Error("Unexpected workspace");
+  if (devSite && verifiedRole) {
+    devReady ??= ensureDevWorkspace().catch((error) => {
+      devReady = undefined;
+      throw error;
+    });
+    await devReady;
+  }
   const hash = verifiedRole ? "identity:" + verifiedRole : digest(token);
   const scopes = [
     ...new Set(

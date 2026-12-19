@@ -1,19 +1,19 @@
 import type { Access } from "../fields";
-import { live, workspaceKey as storageKey } from "../preview-config";
+import { sharedEditing, workspaceKey as storageKey } from "../preview-config";
 export type Session = Access & { editor?: string; admin: boolean };
 export function request(data: object, signal?: AbortSignal) {
-  return fetch(live ? "/api/fields" : "/api/preview", {
+  return fetch(sharedEditing ? "/api/fields" : "/api/preview", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data, (key, value) =>
-      live && (key === "id" || key === "token") ? undefined : value,
+      sharedEditing && (key === "id" || key === "token") ? undefined : value,
     ),
     signal,
   });
 }
 export async function post(data: object) {
   const r = await request(data);
-  if (live && r.status === 401)
+  if (sharedEditing && r.status === 401)
     window.dispatchEvent(new Event("website-session-ended"));
   if (!r.headers.get("content-type")?.includes("json"))
     throw Error("Site unavailable. Reload to reconnect.");

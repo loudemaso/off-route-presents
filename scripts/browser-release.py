@@ -3,11 +3,13 @@ import base64, json, os, time
 from playwright.sync_api import sync_playwright
 
 origin = "http://127.0.0.1:3144"
+dev_site = os.getenv("DEV_SITE_TEST") == "1"
 with sync_playwright() as tools:
     browser = tools.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"), args=["--no-proxy-server"])
     # Use the public URL in the browser but serve every request from the
     # disposable release server. No account data or traffic reaches production.
-    site = "https://www.offroutepresents.com"
+    site = ("https://dev--off-route-presents.netlify.app" if dev_site
+            else "https://www.offroutepresents.com")
     for mobile in (False, True):
         ctx = browser.new_context(viewport={"width": 390 if mobile else 1300, "height": 860},
                                   is_mobile=mobile, has_touch=mobile, service_workers="block")
@@ -58,10 +60,24 @@ with sync_playwright() as tools:
             b=page.get_by_role("button",name=name,exact=True).first
             b.tap() if mobile else b.click()
         page.get_by_role("button", name="Edit", exact=True).wait_for()
-        page.route("**/newsletter-form.html", lambda route: route.fulfill(status=200, body="Thanks"))
+        if dev_site:
+            page.goto(origin + "/media-upload/", wait_until="domcontentloaded")
+            page.get_by_role("button", name="Account: "+user).wait_for()
+            page.get_by_text("Dev site.", exact=False).wait_for()
+            page.locator("#upload-photos").set_input_files("Resources/Brand/brie-founder-portrait.jpg")
+            page.locator("#upload-start").wait_for()
+            assert not page.locator("#upload-start").is_enabled()
+            page.locator("#upload-cancel").click()
+            page.goto(origin + "/", wait_until="domcontentloaded")
+            page.get_by_role("button", name="Edit", exact=True).wait_for()
+        else:
+            page.route("**/newsletter-form.html", lambda route: route.fulfill(status=200, body="Thanks"))
         page.locator("#newsletter-email").fill("test@example.invalid")
         hit("Sign up")
-        page.get_by_text("You’re on the list!", exact=True).first.wait_for()
+        if dev_site:
+            page.locator(".newsletter-status.is-success").filter(has_text="No address was submitted").wait_for()
+        else:
+            page.get_by_text("You’re on the list!", exact=True).first.wait_for()
         hit("Edit")
         hit("Account: "+user)
         assert not page.get_by_label("View as").count()

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { useEditorAccount } from "../identity";
+import { devSite } from "../preview-config";
 import { uploader } from "./transfer.mjs";
 type Entry = {
   id: string;
@@ -83,7 +84,8 @@ function QueueItem({
   );
 }
 export default function Upload({ signedIn }: { signedIn: boolean }) {
-  const simulated = useEditorAccount()?.simulated;
+  const account = useEditorAccount();
+  const simulated = account?.simulated;
   const picker = useRef<HTMLInputElement>(null),
     choose = useRef<HTMLButtonElement>(null);
   const [items, setItems] = useState<Entry[]>([]),
@@ -115,7 +117,8 @@ export default function Upload({ signedIn }: { signedIn: boolean }) {
     }
     const session = uploader(refresh, end);
     engine.current = session;
-    if (signedIn)
+    if (signedIn && devSite) setMode("ready");
+    else if (signedIn)
       session
         .configure()
         .then(() => {
@@ -132,7 +135,7 @@ export default function Upload({ signedIn }: { signedIn: boolean }) {
       session.stop();
     };
   }, [signedIn]);
-  const disabled = mode !== "ready" || busy;
+  const disabled = mode !== "ready" || busy || (devSite && !account?.upload);
   const selected = items.some((i) => i.state !== "rejected"),
     done = selected && items.every((i) => i.state === "draft");
   function add(files: FileList | null) {
@@ -165,7 +168,7 @@ export default function Upload({ signedIn }: { signedIn: boolean }) {
     requestAnimationFrame(() => choose.current?.focus());
   }
   async function run(list: Entry[]) {
-    if (disabled || active.current) return;
+    if (devSite || disabled || active.current) return;
     if (done) {
       clear();
       return;
@@ -193,16 +196,18 @@ export default function Upload({ signedIn }: { signedIn: boolean }) {
           className="upload-notice"
           role="status"
           id="upload-notice"
-          hidden={mode === "ready" && !notice}
+          hidden={mode === "ready" && !notice && !devSite}
         >
-          {notice ||
-            (simulated
-              ? "Media Upload is view-only in this preview. No files will be sent."
-              : mode === "signin"
-                ? "Sign in to your website account to upload photos."
-                : mode === "setup"
-                  ? "Media Upload is currently unavailable. No files have been sent."
-                  : "")}
+          {devSite && mode === "ready"
+            ? "Dev site. You can review photos here. Uploads to Notion are disabled."
+            : notice ||
+              (simulated
+                ? "Media Upload is view-only in this preview. No files will be sent."
+                : mode === "signin"
+                  ? "Sign in to your website account to upload photos."
+                  : mode === "setup"
+                    ? "Media Upload is currently unavailable. No files have been sent."
+                    : "")}
           {!simulated && mode === "signin" && (
             <>
               {" "}
@@ -286,6 +291,7 @@ export default function Upload({ signedIn }: { signedIn: boolean }) {
               type="submit"
               id="upload-start"
               disabled={
+                devSite ||
                 disabled ||
                 (!done &&
                   !items.some((i) => ["queued", "failed"].includes(i.state)))

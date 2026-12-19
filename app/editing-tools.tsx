@@ -1,5 +1,5 @@
 "use client";
-import { live } from "./preview-config";
+import { sharedEditing } from "./preview-config";
 import { useEffect, useState, useRef } from "react";
 import { Lock, Icon, type ToolbarControls } from "./account-toolbar";
 import {
@@ -248,7 +248,7 @@ export function EditorMenu({ p, close }: { p: Preview; close: () => void }) {
           </select>
         </label>
       )}
-      {!live && p.owner && p.view === "admin" && (
+      {!sharedEditing && p.owner && p.view === "admin" && (
         <button
           type="button"
           disabled={p.busy}
@@ -305,8 +305,8 @@ export function SaveControl({ p }: { p: Preview }) {
           type="button"
           className="save-tool"
           disabled={p.busy || !draft.valid}
-          title={live ? "Save changes" : "Save preview"}
-          aria-label={live ? "Save changes" : "Save preview"}
+          title={sharedEditing ? "Save changes" : "Save preview"}
+          aria-label={sharedEditing ? "Save changes" : "Save preview"}
           onClick={draft.save}
         >
           <Icon name="check" />

@@ -10,6 +10,12 @@ The Next.js App Router serves the public site, newsletter receipt, sitemap, acco
 - The server verifies the website account against this site's Identity service. Admin and editor roles come from server-managed app metadata. A confirmed account matching the server setting OFF_ROUTE_FIELD_ADMIN_EMAIL has admin access and the confirmed Off Route founder address has editor access. Media Upload requires either of these permissions or an explicit uploader role. Self-registration alone grants no management rights. OFF_ROUTE_DISABLE_EDITS=1 disables edits on the next production deployment and keeps public reads working.
 - Shared site copy and locks use Netlify PostgreSQL. The legacy site identifier is retained to preserve registered field keys. Public values are loaded per request. Production uses one dedicated workspace and the off-route-public-fields-v1 image store. Browser workspaces stay separate. Only current public images can be retrieved. Changes to individual fields require no code deploy.
 
+## Permanent dev branch
+
+Open [dev sign-in](https://dev--off-route-presents.netlify.app/sign-in/) after the Netlify team access check. Use your regular website account. This branch uses the same sign-in page, Identity service, role checks, toolbar and logout as production. Password recovery affects the shared account and may return to the primary site. Each hostname has its own browser session.
+
+Dev reads the published Notion catalog. Its page edits, locks and field photos stay in a separate shared dev workspace. A code merge does not publish these edits. Newsletter submissions and Notion media transfers stay disabled. Other previews retain the demo workflow.
+
 ## Production architecture
 
 - `published-content` in the production Netlify Blobs store is the published CMS dataset. It contains current records and revision-bearing unpublish markers. There is no build seed or per-record override layer.
@@ -40,7 +46,7 @@ Invalid content preserves the last valid publication, returns `published: false`
 
 ## Code changes and development
 
-Use Node 24, npm ci, Python Playwright and Chromium. Run npm run verify:preview and npm run verify:release. The latter uses an isolated local database, a test Identity authority and fixture content. No tests send newsletter submissions or write to Notion. Review on dev, then use a merge commit into main and keep dev. Confirm the production deploy, seven migrations on initial rollout, the registered form, the published catalog and sign-in.
+Use Node 24, npm ci, Python Playwright and Chromium. Run npm run verify:preview and npm run verify:release. The latter tests the permanent dev build and the production build using an isolated local database, a test Identity authority and fixture content. No tests send newsletter submissions or write to Notion. Review on dev, then use a merge commit into main and keep dev. Confirm the production deploy, seven migrations on initial rollout, the registered form, the published catalog and sign-in.
 
 `NOTION_TOKEN` is used server-side by the publisher and, as authorized, the signed-in production/branch Draft uploader. `PUBLISH_SECRET` authenticates `/publish`. Keep both in Netlify, never in source or browser code. The production website must remain public for Notion webhook delivery; the publisher itself requires its secret.
 

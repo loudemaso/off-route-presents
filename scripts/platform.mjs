@@ -4,7 +4,10 @@ const { NETLIFY, SITE_ID, DEPLOY_ID, CONTEXT, BRANCH, COMMIT_REF } =
   process.env;
 export const production = CONTEXT === "production";
 export const release =
-  production || (!NETLIFY && process.env.RELEASE_TEST === "1");
+  production ||
+  (!NETLIFY &&
+    process.env.RELEASE_TEST === "1" &&
+    process.env.DEV_SITE_TEST !== "1");
 if (
   NETLIFY &&
   (!DEPLOY_ID ||

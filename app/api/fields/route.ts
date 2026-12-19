@@ -1,11 +1,12 @@
+import { devSite, sharedEditing } from "../../preview-config";
+import { DEV_ORIGIN } from "../../../media-upload-account.mjs";
 import { fieldAccount } from "../../content/access";
 import { sharedFields, reply } from "../../content/service";
 import { fields, pictureLimit, validKey } from "../../fields";
 import { publicFields } from "../../content/public-fields";
 
 export async function GET(req: Request) {
-  if (process.env.SITE_MODE !== "live")
-    return new Response(null, { status: 404 });
+  if (!sharedEditing) return new Response(null, { status: 404 });
   const params = new URL(req.url).searchParams;
   try {
     if (!params.size) return reply({ values: await publicFields() });
@@ -25,15 +26,16 @@ export async function GET(req: Request) {
   }
 }
 export async function POST(req: Request) {
-  if (process.env.SITE_MODE !== "live")
-    return new Response(null, { status: 404 });
+  if (!sharedEditing) return new Response(null, { status: 404 });
   // Next may normalize loopback or use the adapter's internal hostname.
   // Check the browser against the public host, never a forwarded origin.
   const host = req.headers.get("host");
   const allowed =
     process.env.LAB_DEPLOY === "local"
       ? ["127.0.0.1:3144", "localhost:3144"]
-      : ["www.offroutepresents.com", "off-route-presents.netlify.app"];
+      : devSite
+        ? [new URL(DEV_ORIGIN).host]
+        : ["www.offroutepresents.com", "off-route-presents.netlify.app"];
   const origin =
     (process.env.LAB_DEPLOY === "local" ? "http://" : "https://") + host;
   if (

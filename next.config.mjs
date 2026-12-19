@@ -2,7 +2,12 @@ import { favicon } from "./favicon.mjs";
 import { writeFileSync } from "node:fs";
 import { mkdirSync, copyFileSync, existsSync } from "node:fs";
 import { release } from "./scripts/platform.mjs";
-const { NETLIFY, DEPLOY_ID } = process.env;
+const { NETLIFY, DEPLOY_ID, CONTEXT, BRANCH } = process.env;
+// Only the persistent dev branch is an account environment. PR previews
+// and experimental branches retain isolated, simulated sessions.
+const devSite = NETLIFY
+  ? CONTEXT === "branch-deploy" && BRANCH === "dev"
+  : process.env.DEV_SITE_TEST === "1";
 mkdirSync("public", { recursive: true });
 for (const file of [
   "styles.css",
@@ -36,7 +41,7 @@ export default {
   devIndicators: false,
   poweredByHeader: false,
   env: {
-    SITE_MODE: release ? "live" : "lab",
+    SITE_MODE: release ? "live" : devSite ? "dev" : "lab",
     LAB_DEPLOY: NETLIFY ? DEPLOY_ID : "local",
   },
   async headers() {

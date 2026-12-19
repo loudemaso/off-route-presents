@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { scopeId, type Key, type LockScope } from "../fields";
 import type { View } from "../account-toolbar";
 import { applyPatch } from "./client";
-import { live } from "../preview-config";
+import { sharedEditing } from "../preview-config";
 import { post } from "./transport";
 export function useWriter(
   {
@@ -87,7 +87,7 @@ export function useWriter(
         say(
           action === "reset"
             ? "Preview restored"
-            : live
+            : sharedEditing
               ? "Saved"
               : "Saved to preview",
         );

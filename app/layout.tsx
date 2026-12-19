@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { publicFields } from "./content/public-fields";
-import { live } from "./preview-config";
+import { live, sharedEditing } from "./preview-config";
 import "./lab.css";
 import { contentService } from "./content/service";
 import Editor from "./site-frame";
@@ -25,7 +25,7 @@ export default async function Layout({
   children: React.ReactNode;
 }) {
   await connection();
-  const values = live
+  const values = sharedEditing
     ? await publicFields().catch((error) => {
         console.error(
           "Public field read unavailable, using registered copy",

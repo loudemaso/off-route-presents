@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+const devSite = process.env.DEV_SITE_TEST === "1";
 const origin = "http://127.0.0.1:3144";
 const page = async (path = "/") => {
   const response = await fetch(origin + path);
@@ -35,7 +36,7 @@ async function send(body, id, status = 200, source = origin) {
   return JSON.parse(txt);
 }
 const key = "homepage.hero.title";
-assert.doesNotMatch(await page(), /Preview only|No address was submitted/);
+if (!devSite) assert.doesNotMatch(await page(), /Preview only|No address was submitted/);
 const read = { action: "read", keys: [key] };
 assert.equal(
   (await fetch(origin + "/api/preview", { method: "POST" })).status,
@@ -58,10 +59,16 @@ for (const path of [
   const html = await page(path);
   assert.doesNotMatch(
     html,
-    /class="lab-bar"|name="robots" content="noindex|Sign in to preview/,
+    /class="lab-bar"|Sign in to preview/,
   );
+  assert.equal(html.includes('name="robots" content="noindex'), devSite);
 }
-assert.match(await page("/newsletter-form.html"), /off-route-updates/);
+if (devSite) {
+  assert.equal((await fetch(origin + "/newsletter-form.html")).status, 404);
+  assert.match(await page(), /No address will be submitted/);
+} else {
+  assert.match(await page("/newsletter-form.html"), /off-route-updates/);
+}
 for (const path of ["/media-upload/", "/reset-password/", "/sign-in/"])
   assert.match(await page(path), /noindex/);
 await send(read, null, 401);

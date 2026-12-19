@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
-import { live } from "../preview-config";
+import { sharedEditing } from "../preview-config";
 import { request, type Session } from "./transport";
 import type { Key } from "../fields";
 export const MediaContext = createContext<Session | null | undefined>(null);
@@ -9,7 +9,7 @@ export function usePicture(key: Key, src: string) {
   const session = useContext(MediaContext);
   const [resolved, set] = useState<{ src: string; url: string }>();
   useEffect(() => {
-    if (live || !session || !src.startsWith("media:")) return;
+    if (sharedEditing || !session || !src.startsWith("media:")) return;
     const controller = new AbortController();
     let url: string | undefined;
     request(
@@ -32,7 +32,7 @@ export function usePicture(key: Key, src: string) {
       if (url) URL.revokeObjectURL(url);
     };
   }, [key, src, session]);
-  if (live && src.startsWith("media:"))
+  if (sharedEditing && src.startsWith("media:"))
     return "/api/fields?" + new URLSearchParams({ key, src });
   return !src.startsWith("media:")
     ? src

@@ -74,9 +74,10 @@ test("live account pages accept either trailing slash spelling on the approved o
   const site = "https://www.offroutepresents.com";
   for (const path of ["/sign-in", "/reset-password"]) {
     for (const suffix of ["", "/", "?from=mail#forgot-password", "/#forgot-password"])
-      assert.equal(allowedAccountPage(site + path + suffix), true, path + suffix);
+      for (const base of [site, "https://dev--off-route-presents.netlify.app"])
+        assert.equal(allowedAccountPage(base + path + suffix), true, base + path + suffix);
     for (const origin of ["https://unrelated.example", "http://www.offroutepresents.com",
-      "https://dev--off-route-presents.netlify.app", "https://name@www.offroutepresents.com"])
+      "https://other--off-route-presents.netlify.app", "https://name@www.offroutepresents.com"])
       assert.equal(allowedAccountPage(origin + path), false, origin);
     for (const extra of ["//", "/other", "-extra"])
       assert.equal(allowedAccountPage(site + path + extra), false, path + extra);

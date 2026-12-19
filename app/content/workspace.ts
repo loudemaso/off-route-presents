@@ -8,7 +8,7 @@ import {
   post,
   type Session,
 } from "./transport";
-import { live } from "../preview-config";
+import { sharedEditing } from "../preview-config";
 import type { View } from "../account-toolbar";
 
 const base: State = {
@@ -47,10 +47,10 @@ export function useWorkspace(
 
   // Discard obsolete route loads, even when a previous request finishes last.
   useEffect(() => {
-    if (!keys.length || (live && (!preview || utility))) return;
+    if (!keys.length || (sharedEditing && (!preview || utility))) return;
     let cancelled = false;
     async function load() {
-      const access = live
+      const access = sharedEditing
         ? { id: "", token: "" }
         : preview
           ? credentials()
@@ -59,7 +59,7 @@ export function useWorkspace(
         ? await post({ ...access, action: "read", keys })
         : await post({ action: "catalog", keys });
       if (cancelled) return;
-      if (!live && access && r.status === 404) {
+      if (!sharedEditing && access && r.status === 404) {
         forgetExpired();
         setSession(null);
         setState(base);
@@ -88,7 +88,7 @@ export function useWorkspace(
   // Repack old uploads in bounded batches. A storage outage leaves every
   // unconverted original intact and a later visit resumes the work.
   useEffect(() => {
-    if (live || !session) return;
+    if (sharedEditing || !session) return;
     let stopped = false;
     async function migrate() {
       let more = true,
@@ -154,7 +154,7 @@ export function useWorkspace(
   async function workspace() {
     if (!preview) throw Error("Sign in to the preview to edit.");
     if (session) return session;
-    if (session === undefined || live)
+    if (session === undefined || sharedEditing)
       throw Error("Site unavailable. Reload to reconnect.");
     const created = await createWorkspace();
     setSession(created);

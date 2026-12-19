@@ -15,7 +15,7 @@ import AccountToolbar, {
   type WebsiteAccount,
 } from "./account-toolbar";
 import type { Key, State } from "./fields";
-import { isUtility, live } from "./preview-config";
+import { isUtility, sharedEditing } from "./preview-config";
 
 type Tools = typeof import("./editor");
 const empty: Key[] = [];
@@ -40,7 +40,7 @@ export default function SiteFrame({
   const account = useEditorAccount();
   const [published, setPublished] = useState(values);
   useEffect(() => {
-    if (!live || account || published === values) return;
+    if (!sharedEditing || account || published === values) return;
     const ctrl = new AbortController();
     fetch("/api/fields", { cache: "no-store", signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : null))
@@ -107,7 +107,8 @@ function Page({
   );
   const { session, state, owner, editing, busy } = reader;
   useLayoutEffect(() => {
-    if (live && session) onPublish({ ...state.defaults, ...state.edits });
+    if (sharedEditing && session)
+      onPublish({ ...state.defaults, ...state.edits });
   }, [state, session, onPublish]);
   useLayoutEffect(() => {
     if (!editing)

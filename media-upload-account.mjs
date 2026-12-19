@@ -1,6 +1,7 @@
 // Exact, canonical production callback. No redirect/next parameter is accepted.
 export const ACCOUNT_CALLBACK =
   "https://off-route-presents.netlify.app/reset-password/";
+export const DEV_ORIGIN = "https://dev--off-route-presents.netlify.app";
 export function allowedAccountPage(href) {
   try {
     const url = new URL(href);
@@ -9,6 +10,8 @@ export function allowedAccountPage(href) {
       url.pathname += "/";
     return (
       [
+        DEV_ORIGIN + "/sign-in/",
+        DEV_ORIGIN + "/reset-password/",
         "https://www.offroutepresents.com/sign-in/",
         "https://www.offroutepresents.com/reset-password/",
         ACCOUNT_CALLBACK,
@@ -75,7 +78,7 @@ export function accountFailureMessage(error, action) {
 export function accountLandingTarget(href) {
   let url;
   try { url = new URL(href); } catch { return null; }
-  if (![new URL(ACCOUNT_CALLBACK).origin,"https://www.offroutepresents.com"].includes(url.origin) || url.pathname !== "/" || url.username || url.password) return null;
+  if (![new URL(ACCOUNT_CALLBACK).origin, "https://www.offroutepresents.com", DEV_ORIGIN].includes(url.origin) || url.pathname !== "/" || url.username || url.password) return null;
   const hash = new URLSearchParams(url.hash.slice(1));
   const password = hash.has("recovery_token") || hash.has("invite_token");
   const account = hash.has("confirmation_token") || hash.has("email_change_token") || hash.has("access_token");

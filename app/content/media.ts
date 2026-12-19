@@ -29,7 +29,9 @@ function storage() {
     name:
       process.env.SITE_MODE === "live"
         ? "off-route-public-fields-v1"
-        : "off-route-react-refactor-images-v1",
+        : process.env.SITE_MODE === "dev"
+          ? "off-route-dev-fields-v1"
+          : "off-route-react-refactor-images-v1",
     consistency: "strong",
   });
   return {
